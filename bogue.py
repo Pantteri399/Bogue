@@ -43,6 +43,9 @@ class Player:
     stride: float = 0
     goal: complex | None = None
 
+    def travel_distance(self, dt):
+        return dt * 0.5 / self.speed
+
 
 @lru_cache(None)
 def tone(freq):
@@ -269,23 +272,26 @@ class Game:
 
     def drive_bot(self, i, p, dt):
         p.wait -= dt
-        if p.goal is None and p.wait <= 0:
-            d = self.bot(i)
-            if d and self.free(p.pos + d):
+        if p.wait > 0:
+            return
+        distance = p.travel_distance(dt)
+        # Carry unused movement through turns so bots never lose time at tile centers.
+        while distance > 1e-9:
+            if p.goal is None:
+                d = self.bot(i)
+                if not d or not self.free(p.pos + d):
+                    p.wait = (0.38, 0.16, 0.055)[self.level]
+                    return
                 p.goal = p.pos + d
-            else:
-                p.wait = (0.38, 0.16, 0.055)[self.level]
-        if p.goal in self.bombs and not overlaps(p.pos, p.goal):
-            p.goal = cell(p.pos)
-        if p.goal is not None:
+            if p.goal in self.bombs and not overlaps(p.pos, p.goal):
+                p.goal = cell(p.pos)
             delta = p.goal - p.pos
-            distance = dt / (p.speed * (1.9, 1.35, 1.03)[self.level])
-            if abs(delta) <= distance:
-                p.pos = p.goal
-                p.goal = None
-                p.wait = (0.10, 0.035, 0)[self.level]
-            else:
+            if abs(delta) > distance:
                 p.pos += delta * distance / abs(delta)
+                return
+            distance -= abs(delta)
+            p.pos = p.goal
+            p.goal = None
 
     def tick(self, dt, moves):
         if self.mode != "Playing":
@@ -316,7 +322,7 @@ class Game:
                     self.drive_bot(i, p, dt)
                 else:
                     d = moves.get(self.seats[i], 0)
-                    self.walk(p, d / max(1, abs(d)) * dt * 0.5 / p.speed)
+                    self.walk(p, d / max(1, abs(d)) * p.travel_distance(dt))
             travel = p.pos - old
             if travel:
                 p.facing = travel / abs(travel)
