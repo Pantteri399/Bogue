@@ -29,3 +29,5 @@ Move freely with WASD, arrows, D-pad or the analog stick. Diagonals have the sam
 In the lobby press Left or Right on the keyboard, D-pad or stick to change all bots. Easy bots react slowly and sometimes wander. Normal is the default. Hard bots move faster and check for an escape route before dropping a bomb.
 
 G toggles the original synthesized guitar loop, Drift. M mutes or restores all audio. Keep the audio folder alongside bogue.py.
+
+Bogue starts fullscreen with a 16:9 layout. Press F11 to toggle windowed mode. Other screen shapes use black bars to keep the picture proportional. Crates fill 75% of available floor outside protected start areas.

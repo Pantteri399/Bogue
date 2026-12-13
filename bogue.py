@@ -101,7 +101,8 @@ def maze():
             z + a * dx + b * dy for a in range(3) for b in range(3) if (a, b) != (1, 1)
         )
     floor.update(safe)
-    crates = {z for z in floor - safe if random.random() < 0.50}
+    eligible = sorted(floor - safe, key=lambda z: (z.imag, z.real))
+    crates = set(random.sample(eligible, round(0.75 * len(eligible))))
     return floor, crates
 
 
@@ -358,7 +359,7 @@ PAUSE = ["Resume", "Main Menu"]
 
 def button(i, paused=False):
     if paused:
-        return pg.Rect(242, 306 + 68 * i, 344, 54)
+        return pg.Rect(298, 306 + 68 * i, 344, 54)
     return pg.Rect(388, 374 + i * 74, 344, 56)
 
 
@@ -449,13 +450,13 @@ def burst(frame, variant):
 
 @lru_cache(None)
 def timber():
-    surface = pg.Surface((1120, 710))
+    surface = pg.Surface((1280, 720))
     rng = random.Random(27)
-    for y in range(0, 710, 79):
+    for y in range(0, 720, 79):
         base = rng.randint(35, 43)
-        surface.fill((base, base - 5, base - 11), (0, y, 1120, 79))
+        surface.fill((base, base - 5, base - 11), (0, y, 1280, 79))
         for _ in range(620):
-            x = rng.randrange(-130, 1120)
+            x = rng.randrange(-130, 1280)
             h = y + rng.randrange(79)
             v = base + rng.randint(-6, 6)
             pg.draw.line(
@@ -464,9 +465,9 @@ def timber():
                 (x, h),
                 (x + rng.randrange(10, 160), h + rng.randrange(-1, 2)),
             )
-        pg.draw.line(surface, "#161513", (0, y), (1120, y), 2)
-        pg.draw.line(surface, "#483e31", (0, y + 2), (1120, y + 2))
-        for x in (11, 1108):
+        pg.draw.line(surface, "#161513", (0, y), (1280, y), 2)
+        pg.draw.line(surface, "#483e31", (0, y + 2), (1280, y + 2))
+        for x in (11, 1268):
             pg.draw.circle(surface, "#181614", (x, y + 11), 3)
     return surface
 
@@ -562,6 +563,8 @@ def draw(s, g, pads):
         s.blit(im, im.get_rect(center=(x, y)))
 
     s.blit(timber(), (0, 0))
+    if g.mode in ("Menu", "Lobby", "Help"):
+        s = s.subsurface((80, 5, 1120, 710))
     if g.mode == "Lobby":
         muted = "#d3bea0"
         text("BATTLE LOBBY", 560, 76, 67, GOLD)
@@ -651,13 +654,13 @@ def draw(s, g, pads):
             "#d3bea0",
         )
         return
-    text("BOGUE", 122, 53, 71, "#855431")
-    text("BOGUE", 122, 49, 71, GOLD)
-    text("T H E    O L D    Q U A R R Y", 432, 49, 23, "#d3bea0")
+    text("BOGUE", 122, 36, 57, "#855431")
+    text("BOGUE", 122, 32, 57, GOLD)
+    text("T H E    O L D    Q U A R R Y", 470, 32, 23, "#d3bea0")
     t = max(0, math.ceil(g.time))
-    text(f"{t // 60}:{t % 60:02}", 732, 49, 45)
-    box("#a47c4b", 28, 87, 772, 556, 8)
-    box("#211e19", 31, 90, 766, 550, 6)
+    text(f"{t // 60}:{t % 60:02}", 844, 32, 41)
+    box("#a47c4b", 21, 54, 898, 646, 8)
+    box("#211e19", 24, 57, 892, 640, 6)
     window = s
     if g.landscape is None:
         g.landscape = landscape(g.floor)
@@ -707,20 +710,20 @@ def draw(s, g, pads):
             )
             if cell(p.pos) in g.bombs:
                 dot("#ff5326", x + 17, y - 15, 7)
-    window.blit(pg.transform.smoothscale(s, (756, 540)), (36, 95))
+    window.blit(pg.transform.smoothscale(s, (882, 630)), (29, 62))
     s = window
     for i, p in enumerate(g.players):
         col = COLORS[i]
         h = 197 + i * 55
-        box("#504536", 834, h - 23, 262, 46)
-        text(f"P{i + 1}", 862, h, 26, col)
+        box("#504536", 966, h - 23, 262, 46)
+        text(f"P{i + 1}", 994, h, 26, col)
         name = g.seats[i] if i < len(g.seats) else "CPU"
-        text(name if p.alive else "OUT", 958, h)
-        text(g.wins[i], 1066, h, 26, GOLD)
-    text(g.result or g.mode, 965, 65, 41, GOLD)
-    text(f"{len(pads)} gamepads connected", 965, 108, 23)
-    text("PLAYER           INPUT            WINS", 965, 153, 19, "#d3bea0")
-    box(GOLD, 834, 416, 262, 52, 12)
+        text(name if p.alive else "OUT", 1090, h)
+        text(g.wins[i], 1198, h, 26, GOLD)
+    text(g.result or g.mode, 1097, 65, 41, GOLD)
+    text(f"{len(pads)} gamepads connected", 1097, 108, 23)
+    text("PLAYER           INPUT            WINS", 1097, 153, 19, "#d3bea0")
+    box(GOLD, 966, 416, 262, 52, 12)
     text(
         {
             "Lobby": "Start battle",
@@ -728,13 +731,13 @@ def draw(s, g, pads):
             "Finished": "Rematch",
             "Playing": "Pause",
         }[g.mode],
-        965,
+        1097,
         442,
         30,
         INK,
     )
-    text("Enter / Start", 965, 492, 24)
-    text("Drop controls", 965, 534, 25, GOLD)
+    text("Enter / Start", 1097, 492, 24)
+    text("Drop controls", 1097, 534, 25, GOLD)
     for i, line in enumerate(
         [
             "WASD   +   Space",
@@ -742,21 +745,22 @@ def draw(s, g, pads):
             "Stick / D-pad   +   A / Cross",
         ]
     ):
-        text(line, 965, 562 + i * 27, 22)
-    text("+  Capacity       R  Range       >>  Speed", 242, 679, 23)
+        text(line, 1097, 562 + i * 27, 22)
+    text("+  Capacity       R  Range       >>  Speed", 262, 710, 21)
     text(
-        "F2  Menu     G  Guitar     M  Sound " + ("off" if g.mute else "on"),
-        890,
-        679,
-        23,
+        "F11  Fullscreen     F2  Menu     G  Guitar     M  Sound "
+        + ("off" if g.mute else "on"),
+        955,
+        710,
+        21,
         "#d7c8af",
     )
     if g.mode == "Paused":
-        shade = pg.Surface((796, 556), pg.SRCALPHA)
+        shade = pg.Surface((882, 630), pg.SRCALPHA)
         shade.fill((9, 10, 30, 155))
-        s.blit(shade, (16, 88))
-        box(INK, 206, 214, 416, 304, 20)
-        text("PAUSED", 414, 263, 48, GOLD)
+        s.blit(shade, (29, 62))
+        box(INK, 262, 214, 416, 304, 20)
+        text("PAUSED", 470, 263, 48, GOLD)
         for i, title in enumerate(PAUSE):
             area = button(i, True)
             active = i == g.choice
@@ -764,15 +768,15 @@ def draw(s, g, pads):
             text(title, *area.center, 31, INK if active else "white")
         text(
             "Ends battle and resets scores" if g.choice else "A / Enter to select",
-            414,
+            470,
             468,
             23,
             "#d7c8af",
         )
     elif g.mode == "Finished":
-        box(INK, 206, 315, 416, 100, 18)
-        text(g.result or g.mode, 414, 353, 44, GOLD)
-        text("Enter / Start to continue", 414, 389, 23)
+        box(INK, 262, 315, 416, 100, 18)
+        text(g.result or g.mode, 470, 353, 44, GOLD)
+        text("Enter / Start to continue", 470, 389, 23)
 
 
 def direction(pad):
@@ -798,11 +802,24 @@ def main():
     except pg.error as exc:
         print("Controller support unavailable:", exc)
     pg.display.set_caption("Bogue")
-    try:
-        screen = pg.display.set_mode((1120, 710), pg.SCALED)
-    except (pg.error, RuntimeError) as exc:
-        print("Using standard window:", exc)
-        screen = pg.display.set_mode((1120, 710))
+    desktop = pg.display.get_desktop_sizes()[0]
+    screen = pg.Surface((1280, 720))
+
+    def display(full):
+        if full:
+            try:
+                output = pg.display.set_mode((0, 0), pg.FULLSCREEN)
+            except (pg.error, RuntimeError) as exc:
+                print("Fullscreen unavailable:", exc)
+                return display(False)
+        else:
+            unit = max(1, min(80, int(min(desktop[0] / 16, desktop[1] / 9) * 0.88)))
+            output = pg.display.set_mode((unit * 16, unit * 9))
+        view = screen.get_rect().fit(output.get_rect())
+        output.fill("black")
+        return output, view, full
+
+    output, view, fullscreen = display(True)
     clock = pg.time.Clock()
     game = Game()
     game.mode = "Menu"
@@ -851,6 +868,17 @@ def main():
     while True:
         dt = min(0.06, clock.tick(60) / 1000)
         for e in pg.event.get():
+            if e.type == pg.KEYDOWN and e.key == pg.K_F11:
+                output, view, fullscreen = display(not fullscreen)
+                continue
+            if e.type in (pg.MOUSEMOTION, pg.MOUSEBUTTONDOWN):
+                x, y = e.pos
+                x = (x - view.x) * 1280 // view.w
+                y = (y - view.y) * 720 // view.h
+                if game.mode in ("Menu", "Lobby", "Help"):
+                    x -= 80
+                    y -= 5
+                e.pos = (x, y)
             if e.type == pg.KEYDOWN and e.key in (pg.K_m, pg.K_g):
                 if e.key == pg.K_m:
                     game.mute = not game.mute
@@ -911,7 +939,7 @@ def main():
                 or (
                     e.type == pg.MOUSEBUTTONDOWN
                     and e.button == 1
-                    and pg.Rect(834, 416, 262, 52).collidepoint(e.pos)
+                    and pg.Rect(966, 416, 262, 52).collidepoint(e.pos)
                 )
             ):
                 game.start()
@@ -959,7 +987,7 @@ def main():
                 game.mode != "Lobby"
                 and e.type == pg.MOUSEBUTTONDOWN
                 and e.button == 1
-                and pg.Rect(834, 416, 262, 52).collidepoint(e.pos)
+                and pg.Rect(966, 416, 262, 52).collidepoint(e.pos)
             ):
                 game.start()
             if e.type == pg.KEYDOWN and e.key not in held:
@@ -995,6 +1023,10 @@ def main():
             moves[name] = sum(d for key, d in zip(keys, DIR) if key in held)
         game.tick(dt, moves)
         draw(screen, game, pads)
+        if view.size == screen.get_size():
+            output.blit(screen, view)
+        else:
+            pg.transform.smoothscale(screen, view.size, output.subsurface(view))
         pg.display.flip()
 
 
