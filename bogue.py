@@ -35,7 +35,7 @@ KEYS = {
 class Player:
     pos: complex
     alive: bool = True
-    radius: int = 2
+    radius: int = 1
     capacity: int = 1
     speed: float = 0.16
     wait: float = 0
@@ -316,7 +316,7 @@ class Game:
                     self.drive_bot(i, p, dt)
                 else:
                     d = moves.get(self.seats[i], 0)
-                    self.walk(p, d / max(1, abs(d)) * dt / p.speed)
+                    self.walk(p, d / max(1, abs(d)) * dt * 0.5 / p.speed)
             travel = p.pos - old
             if travel:
                 p.facing = travel / abs(travel)
