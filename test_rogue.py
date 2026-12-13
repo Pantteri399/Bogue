@@ -493,7 +493,7 @@ class AscentTests(unittest.TestCase):
             if kind not in (
                 "Mimic",
                 "Mimicling",
-                "Ritual Demon",
+                "Thamiel",
                 "Dungeon Heart",
                 "The Forgotten Knight",
                 "Slime King",

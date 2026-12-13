@@ -428,7 +428,7 @@ def draw_guide(s, g, text):
         "Classes": "Round 2 / passive and active skill. Hold E, Right Ctrl or controller X.",
         "Auras": "Multiply rarity and aura costs. One aura from round 6, two from 16. Champion rooms may start earlier.",
         "Rarity": "All multipliers apply to the gray base stats and drops.",
-        "Bosses": "Defeat scheduled bosses to unlock echoes. The hall demon seals its room until it falls.",
+        "Bosses": "Thamiel drops a Broken Crucifix. Demon adds +1 bomb and skill damage per threat digit. See class tabs.",
         "Classic": "Break crates to find pickups for this round.",
     }
     text(
@@ -818,7 +818,7 @@ def draw(s, g, pads):
     text("BOGUE", 122, 32, 57, GOLD)
     text(
         (
-            f"ROGUE    /    Threat {encounters.threat(g.run.round, g.level):,}"
+            f"ROGUE    /    Threat {g.run.threat:,}"
             if g.run
             else "T H E    O L D    Q U A R R Y"
         ),
@@ -943,7 +943,11 @@ def draw(s, g, pads):
         box("#504536", 966, h - 23, 262, 46)
         text(f"P{i + 1}", 994, h, 26, col)
         name = g.seats[i] if i < len(g.seats) else "CPU"
-        text(name if p.alive else "OUT", 1090, h)
+        if g.run and p.alive and p.build.demon:
+            text(name, 1090, h - 8, 21)
+            text(f"Demon +{forge.bonus(g.run,p.build)}", 1090, h + 10, 18, "#ff9954")
+        else:
+            text(name if p.alive else "OUT", 1090, h)
         health = f"{p.hp:g}/{p.build.maxhp:g}" if g.run else str(g.wins[i])
         text(health, 1198, h, 19 if len(health) > 6 else 26, GOLD)
     text(g.result or g.mode, 1097, 65, 34 if g.run else 41, GOLD)

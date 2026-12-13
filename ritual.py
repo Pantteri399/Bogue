@@ -6,12 +6,39 @@ import random
 
 import pygame as pg
 
-import encounters
 import tactics
 
-KIND = "Ritual Demon"
+KIND = "Thamiel"
 RAYS = tuple(cmath.rect(1, j * math.tau / 6) for j in range(6))
 SLAM = 2.2
+
+
+CRUCIFIX = "Broken Crucifix"
+
+
+def roll_rarity(threat):
+    # Each threshold sets a floor and a fresh chance at the next tier.
+    tiers = (
+        (1, "Gray"),
+        (100, "Red"),
+        (1000, "Orange"),
+        (10000, "Yellow"),
+        (100000, "Blue"),
+    )
+    for (low, base), (high, better) in zip(tiers, tiers[1:]):
+        if threat < high:
+            chance = 0.2 + 0.8 * (threat - low) / (high - low)
+            return random.choices((base, better), (1 - chance, chance))[0]
+    return "Blue"
+
+
+def crucifix(s, x, y):
+    pg.draw.circle(s, "#482034", (x, y), 24)
+    pg.draw.circle(s, "#ff9e43", (x, y), 23, 2)
+    for color, w in (("#9b482b", 10), ("#ffe29a", 6)):
+        pg.draw.line(s, color, (x, y - 17), (x, y + 1), w)
+        pg.draw.line(s, color, (x - 13, y - 8), (x + 13, y - 8), w)
+        pg.draw.line(s, color, (x + 3, y + 7), (x, y + 18), w)
 
 
 class Shrine:
@@ -30,7 +57,8 @@ class Shrine:
             if not self.gate <= r.g.floor:
                 r.g.floor.update(self.gate)
                 r.g.landscape = None
-                r.hint, r.hint_time = "Ritual broken", 2
+                if r.hint_time <= 0:
+                    r.hint, r.hint_time = "Thamiel defeated", 2
             return False
         distance = min(abs(p.pos - self.center) for p in living)
         if distance > 1.15:
@@ -38,7 +66,7 @@ class Shrine:
                 r.hint, r.hint_time = "Enter ring to awaken", 0.4
             return False
 
-        rarity = random.choices(tuple(encounters.RARITIES), (70, 18, 8, 3, 1))[0]
+        rarity = roll_rarity(r.threat)
         self.demon = r.map.enemy(
             KIND, self.center, room=self.number, rarity=rarity, cooldown=1.1, roar=6
         )
@@ -50,7 +78,7 @@ class Shrine:
             p.immune = max(p.immune, 1)
         summon(r, self.demon, "Demon", "Gray", 2)
         r.g.sound("roar")
-        r.hint, r.hint_time = f"{rarity} demon enraged!", 2
+        r.hint, r.hint_time = f"{rarity} Thamiel!", 2
         return True
 
     def paint(self, s, xy, t, font):
@@ -71,7 +99,7 @@ class Shrine:
             d = cmath.rect(64, t * 0.3 + j * math.pi / 6)
             pg.draw.circle(s, "#ffe4a3", (x + d.real, y + d.imag), 3)
         sprite(s, x, y, t)
-        label = font(22).render("AWAKEN", True, "#ffe4a3", "#2c2034")
+        label = font(22).render("AWAKEN THAMIEL", True, "#ffe4a3", "#2c2034")
         s.blit(label, label.get_rect(center=(x, y + 86)))
 
 

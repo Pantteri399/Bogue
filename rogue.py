@@ -94,6 +94,7 @@ class Build:
         self.level = 1
         self.xp = 0
         self.job = None
+        self.demon = False
         self.offers = []
         self.blessings = set()
         self.stage = None
@@ -129,7 +130,7 @@ class Build:
         )
         p.speed = 0.16 / (
             1
-            + 0.1 * (self.job in ("Duelist", "Scout"))
+            + 0.1 * (self.job in ("Knight", "Scout"))
             + 0.1 * self.ranks["Trail boots"]
             + 0.1 * self.ranks["Speed"]
             + 0.05 * ("Fleet" in self.blessings)
@@ -143,6 +144,10 @@ class Ascent(Build):
         self.builds = [self] + [Build(g) for _ in g.seats[1:]]
         self.buttons = set()
         self.next_round()
+
+    @property
+    def threat(self):
+        return encounters.threat(self.round, self.g.level)
 
     def gain(self, e):
         self.popups.append((e.pos, XP[e.kind], 1.0))
@@ -184,6 +189,7 @@ class Ascent(Build):
         self.shake = 0
         self.devices = []
         self.beams = []
+        self.firebolts = []
         self.waves = []
         self.cracked = set()
         self.loot = []
@@ -679,6 +685,8 @@ class Ascent(Build):
                         if e.kind in ("Shield Skeleton", "Necromancer")
                         else "Blood"
                     )
+                if e.kind == ritual.KIND:
+                    self.loot.append((e.pos, ritual.CRUCIFIX))
                 if e.kind in encounters.BOSSES or e.kind == ritual.KIND:
                     loot = "Blood"
                 if e.kind == "Slime" and random.random() < (0.01, 0.03, 0.05)[g.level]:
@@ -723,7 +731,8 @@ class Ascent(Build):
                 (
                     p
                     for p in living
-                    if abs(p.pos - z)
+                    if (item != ritual.CRUCIFIX or not p.build.demon)
+                    and abs(p.pos - z)
                     < 0.76
                     + (p.build.job == "Scout")
                     + p.build.ranks["Far sight"]
@@ -737,6 +746,14 @@ class Ascent(Build):
             if picker:
                 b = picker.build
                 self.loot.remove((z, item))
+                if item == ritual.CRUCIFIX:
+                    b.demon = True
+                    self.hint = (
+                        f"P{self.builds.index(b)+1} Demon +{forge.bonus(self,b)} damage"
+                    )
+                    self.hint_time = 3
+                    g.sound("forge")
+                    continue
                 if item == "Key":
                     self.map.keys += 1
                     self.hint = "Key collected"
@@ -809,7 +826,7 @@ class Ascent(Build):
                 5,
             )
         for z, item in self.loot:
-            if item == "Key":
+            if item in ("Key", ritual.CRUCIFIX):
                 continue
             x, y = xy(z)
             y += int(math.sin(4 * self.elapsed + x) * 3)

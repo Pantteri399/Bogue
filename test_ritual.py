@@ -72,7 +72,7 @@ class Expedition(unittest.TestCase):
     def awaken(self, rarity):
         h = self.hall()
         self.g.players[0].pos = h.center
-        with patch("ritual.random.choices", return_value=[rarity]):
+        with patch("ritual.roll_rarity", return_value=rarity):
             self.g.tick(0.01, {})
         self.assertFalse(h.gate & self.g.floor)
         self.assertTrue(all(abs(p.pos - h.center) < 4 for p in self.g.players))
@@ -124,3 +124,23 @@ class Expedition(unittest.TestCase):
                 bats = [a for a in self.r.foes if a.kind == "Bat"]
                 self.assertEqual(len(bats), n)
                 self.assertTrue(all(a.rarity == rarity for a in bats))
+
+    def test_crucifix_is_personal_and_persists(self):
+        h = self.awaken("Blue")
+        self.assertEqual(h.demon.kind, "Thamiel")
+        h.demon.hp = 0
+        self.g.tick(0.02, {})
+        drops = [(z, item) for z, item in self.r.loot if item == "Broken Crucifix"]
+        self.assertEqual(len(drops), 1)
+        p, q = self.g.players[:2]
+        q.pos = drops[0][0]
+        self.g.tick(0.02, {})
+        self.assertTrue(q.build.demon)
+        self.assertFalse(p.build.demon)
+        self.assertNotIn(drops[0], self.r.loot)
+        self.r.loot.append(drops[0])
+        self.g.tick(0.02, {})
+        self.assertIn(drops[0], self.r.loot)
+        self.r.next_round()
+        self.assertTrue(q.build.demon)
+        self.assertFalse(p.build.demon)

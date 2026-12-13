@@ -1,5 +1,6 @@
 """Personal progression and active skills for Rogue."""
 
+from dataclasses import dataclass
 import math
 import random
 import pygame as pg
@@ -10,10 +11,19 @@ import encounters as enc
 CLASSES = {
     "Demolitionist": "+0.5 blast reach / burst nearby foes for 2 (6s)",
     "Engineer": "+1 bomb / build auto turret (7s)",
-    "Duelist": "+10% speed / dash and slash for 2 (1.2s)",
+    "Knight": "+10% speed / dash and slash for 2 (1.2s)",
     "Alchemist": "Bombs slow 1s / frost nova for 1, slow 3s (6s)",
     "Warden": "+1 HP / shield nearby party for 2s (9s)",
     "Scout": "+1 pickup range / sprint 3s and reveal secrets (8s)",
+}
+
+DEMON_TRAITS = {
+    "Demolitionist": "Burst radius +40% and cooldown reduced to 5s",
+    "Engineer": "Fire turret shoots every 0.8s for 2 base damage",
+    "Knight": "Flaming sword reaches 30% farther",
+    "Alchemist": "Nova reaches 1 tile farther and slows for 2s longer",
+    "Warden": "Shields last 1s longer and heal another 0.5 HP",
+    "Scout": "Sprint lasts 4s and grants 1s of protection",
 }
 
 TRAITS = {
@@ -31,7 +41,7 @@ TRAITS = {
         ("Long barrel", "+2 turret reach"),
         ("Cold coil", "Frostbite also slows turret targets"),
     ],
-    "Duelist": [
+    "Knight": [
         ("Tempered edge", "+1 slash damage"),
         ("Lunge", "+0.6 dash distance"),
         ("Cleave", "Slash all in front"),
@@ -217,9 +227,29 @@ def buy(b, i):
     return True
 
 
+def bonus(r, b):
+    return len(str(r.threat)) if b.demon else 0
+
+
+@dataclass(eq=False)
+class Device:
+    owner: object
+    pos: complex
+    mine: bool
+    cooldown: float = 0
+    aim: complex = -1j
+    flash: float = 0
+
+
 def bomb_hit(r, b, e, origin):
     k = b.ranks
-    damage = 1 + k["Overcharge"] + k["Catalyst"] * (e.slow > 0) + k["Echo"] * 0.5
+    damage = (
+        1
+        + bonus(r, b)
+        + k["Overcharge"]
+        + k["Catalyst"] * (e.slow > 0)
+        + k["Echo"] * 0.5
+    )
     if not tactics.hit(e, damage, origin):
         return False
     slow = max(int(b.job == "Alchemist"), 2 * k["Frostbite"], k["Glue"] * 1.5)
@@ -232,7 +262,7 @@ def bomb_hit(r, b, e, origin):
             if f is not e and abs(f.pos - e.pos) < 3 and r.line(e.pos, f.pos)
         ]
         for f in sorted(near, key=lambda f: abs(f.pos - e.pos))[: 1 + k["Arc flash"]]:
-            tactics.hit(f, 1, e.pos)
+            tactics.hit(f, 1 + bonus(r, b), e.pos)
             r.beams.append((e.pos, f.pos, 0.22))
     if k["Pulse"] and not e.big and e.kind != "Mimic":
         e.stun = max(e.stun, 0.35)
@@ -254,10 +284,10 @@ def action(r, p, dt, down):
             return
         p.charge = 0
         for mine in range(1 + k["Minefield"]):
-            own = [d for d in r.devices if d[0] is p and d[3] == mine]
+            own = [d for d in r.devices if d.owner is p and d.mine == mine]
             if len(own) >= (3 if mine else 1 + k["Twin rigs"]):
                 r.devices.remove(own[0])
-            r.devices.append([p, p.pos, 0, mine])
+            r.devices.append(Device(p, p.pos, bool(mine)))
         p.cool = 7 / (1 + k["Clockwork"])
         r.g.sound("forge")
         return
@@ -265,7 +295,7 @@ def action(r, p, dt, down):
         [e for e in r.foes if abs(e.pos - p.pos) < 7 and r.line(p.pos, e.pos)],
         key=lambda e: abs(e.pos - p.pos),
     )
-    if b.job == "Duelist":
+    if b.job == "Knight":
         p.cool = 1.2 - 0.3 * k["Footwork"]
         p.aim = tactics.unit(near[0].pos - p.pos if near else p.facing)
         p.slash = 0.22
@@ -273,10 +303,10 @@ def action(r, p, dt, down):
         r.g.walk(p, p.aim * (0.55 + 0.6 * k["Lunge"]))
         for e in near:
             if (
-                abs(e.pos - p.pos) < 2
+                abs(e.pos - p.pos) < (2.6 if b.demon else 2)
                 and ((e.pos - p.pos) * p.aim.conjugate()).real >= -0.4
             ):
-                tactics.hit(e, 2 + k["Tempered edge"], p.pos)
+                tactics.hit(e, 2 + k["Tempered edge"] + bonus(r, b), p.pos)
                 if not k["Cleave"]:
                     break
         r.g.sound("slash")
@@ -286,12 +316,14 @@ def action(r, p, dt, down):
         radius = 3 + k["Sanctuary"] * 2
         for q in r.alive():
             if abs(q.pos - p.pos) <= radius:
-                q.guard = max(q.guard, 2 + k["Bastion"])
-                q.hp = min(q.build.maxhp, q.hp + 0.5 * k["Mending"])
+                q.guard = max(q.guard, 2 + k["Bastion"] + b.demon)
+                q.hp = min(q.build.maxhp, q.hp + 0.5 * (k["Mending"] + b.demon))
         damage = k["Rebuke"]
     elif b.job == "Scout":
         p.cool = 8 - 2 * k["Quickstep"]
-        p.sprint = 3
+        p.sprint = 3 + b.demon
+        if b.demon:
+            p.guard = max(p.guard, 1)
         v = r.map.vault
         if v.state == "hidden":
             v.revealed = True
@@ -299,16 +331,17 @@ def action(r, p, dt, down):
         radius, damage = 3, 0
     elif b.job == "Alchemist":
         p.cool = 6
-        radius, damage = 3 + k["Frost ring"], 1
+        radius, damage = 3 + k["Frost ring"] + b.demon, 1
     else:
-        p.cool = 6
-        radius, damage = 2.5 + k["Wide burst"], 2
+        p.cool = 5 if b.demon else 6
+        radius, damage = (2.5 + k["Wide burst"]) * (1.4 if b.demon else 1), 2
+    damage += bonus(r, b)
     for e in near:
         if abs(e.pos - p.pos) <= radius:
             if damage:
                 tactics.hit(e, damage, p.pos)
             if b.job == "Alchemist":
-                e.slow = max(e.slow, 3 + 2 * k["Deep freeze"])
+                e.slow = max(e.slow, 3 + 2 * (k["Deep freeze"] + b.demon))
             if k["Tripwire"]:
                 e.slow = max(e.slow, 2)
     r.fields.append(tactics.Field("Skill", p.pos, radius, 0, 0.32))
@@ -317,46 +350,84 @@ def action(r, p, dt, down):
 
 def devices(r, dt):
     r.beams = [(a, b, t - dt) for a, b, t in r.beams if t > dt]
+    # Fire shots travel to their target and stop if cover closes in between.
+    active = []
+    for pos, target, device in r.firebolts:
+        if target.hp <= 0 or not r.line(pos, target.pos):
+            continue
+        delta = target.pos - pos
+        if abs(delta) <= dt * 13 + target.radius:
+            turret_hit(r, device, target, 2)
+        else:
+            active.append((pos + tactics.unit(delta) * dt * 13, target, device))
+    r.firebolts = active
     for device in r.devices[:]:
-        owner, z, t, mine = device
-        device[2] -= dt
-        if t > 0:
+        b, z = device.owner.build, device.pos
+        device.cooldown -= dt
+        device.flash = max(0, device.flash - dt)
+        reach = 1.1 if device.mine else 5.5 + 2 * b.ranks["Long barrel"]
+        target = min(
+            (
+                e
+                for e in r.foes
+                if e.hp > 0 and abs(e.pos - z) < reach and r.line(z, e.pos)
+            ),
+            key=lambda e: abs(e.pos - z),
+            default=None,
+        )
+        if target is None:
             continue
-        targets = [
-            e
-            for e in r.foes
-            if abs(e.pos - z)
-            < (1.1 if mine else 5.5 + 2 * owner.build.ranks["Long barrel"])
-            and r.line(z, e.pos)
-        ]
-        if not targets:
+        if not device.flash:
+            device.aim = tactics.unit(target.pos - z)
+        if device.cooldown > 0:
             continue
-        if mine:
+        if device.mine:
             for e in r.foes:
                 if abs(e.pos - z) < 2.3:
-                    tactics.hit(e, 3, z)
+                    tactics.hit(e, 3 + bonus(r, b), z)
             r.devices.remove(device)
             r.g.sound(110)
             for d in (1, -1):
                 r.effects.append((z, d, 0.35))
         else:
-            e = min(targets, key=lambda e: abs(e.pos - z))
-            if tactics.hit(e, 1, z) and owner.build.ranks["Cold coil"]:
-                e.slow = max(e.slow, 2)
-            r.beams.append((z, e.pos, 0.14))
-            device[2] = 1.25
+            device.flash = 0.14
+            device.cooldown = 0.8 if b.demon else 1.25
+            if b.demon:
+                r.firebolts.append((z, target, device))
+            else:
+                turret_hit(r, device, target, 1)
+                r.beams.append((z, target.pos, 0.14))
             r.g.sound(370)
 
 
+def turret_hit(r, device, target, base):
+    b = device.owner.build
+    if tactics.hit(target, base + bonus(r, b), device.pos) and b.ranks["Cold coil"]:
+        target.slow = max(target.slow, 2)
+
+
 def paint(r, s, xy):
-    for p, z, t, mine in r.devices:
+    for device in r.devices:
+        z = device.pos
         x, y = xy(z)
         pg.draw.circle(s, "#171922", (x, y), 19)
         pg.draw.circle(s, "#ba8856", (x, y), 15)
-        if not mine:
-            pg.draw.rect(s, "#728897", (x - 13, y - 17, 26, 23), border_radius=5)
-            pg.draw.line(s, "#263543", (x, y), (x, y - 30), 10)
-        pg.draw.circle(s, "#ff6553" if mine else "#76ffe5", (x, y), 6)
+        if device.mine:
+            pg.draw.circle(s, "#ff6553", (x, y), 6)
+            continue
+        color = "#ff8535" if device.owner.build.demon else "#76ffe5"
+        muzzle = xy(z + device.aim * (0.56 - device.flash))
+        pg.draw.line(s, "#18202e", (x, y), muzzle, 15)
+        pg.draw.line(s, "#8397a7", (x, y), muzzle, 9)
+        pg.draw.circle(s, "#334454", (x, y), 13)
+        pg.draw.circle(s, color, (x, y), 7)
+        if device.flash:
+            pg.draw.circle(s, color, muzzle, round(85 * device.flash))
+            pg.draw.circle(s, "#fffad2", muzzle, 5)
+    for pos, target, _ in r.firebolts:
+        d = tactics.unit(target.pos - pos)
+        for i, col in enumerate(("#fff5a8", "#ff9f20", "#e64416")):
+            pg.draw.circle(s, col, xy(pos - i * 0.14 * d), 9 - i * 2)
     for a, b, t in r.beams:
         pg.draw.line(s, "#a4fff9", xy(a), xy(b), 5)
     for p in r.alive():
@@ -365,20 +436,31 @@ def paint(r, s, xy):
             angle = (0.11 - p.slash) * 12 if cleave else 0
             d = p.aim * complex(math.cos(angle), math.sin(angle))
             h = p.pos + d * 0.46
-            tip = p.pos + d * (1.9 if cleave else 1.55)
+            reach = 2.6 if p.build.demon else 2
+            tip = p.pos + d * reach
+            if p.build.demon:
+                for i in range(10):
+                    point = h + (tip - h) * i / 10
+                    flame = point - d * 0.18 + d * 0.18j * math.sin(40 * r.elapsed + i)
+                    pg.draw.line(s, "#ff5425", xy(point), xy(flame), 14)
+                    pg.draw.circle(s, "#ffaa26", xy(point), 10)
             pg.draw.polygon(
-                s, "#d4f4ff", [xy(h + 0.11j * d), xy(tip), xy(h - 0.11j * d)]
+                s,
+                "#fff3a4" if p.build.demon else "#d4f4ff",
+                [xy(h + 0.11j * d), xy(tip), xy(h - 0.11j * d)],
             )
             pg.draw.line(s, "#e8ad51", xy(h + 0.19j * d), xy(h - 0.19j * d), 6)
             if cleave:
                 points = [
                     xy(
                         p.pos
-                        + 1.9 * d * complex(math.cos(i * 0.05), math.sin(i * 0.05))
+                        + reach * d * complex(math.cos(i * 0.05), math.sin(i * 0.05))
                     )
                     for i in range(-15, 1)
                 ]
-                pg.draw.lines(s, "#97dbdf", False, points, 4)
+                pg.draw.lines(
+                    s, "#ff862e" if p.build.demon else "#97dbdf", False, points, 4
+                )
         if p.charge:
             x, y = xy(p.pos)
             pg.draw.arc(
@@ -555,7 +637,9 @@ def guide_pages():
         pages[f"Loot {1+i//6}"] = entries(LOOT[i : i + 6])
     pages["Classes"] = [(name, desc, "Free", "1") for name, desc in CLASSES.items()]
     for job, pool in EXTRA.items():
-        pages[job] = entries(pool)
+        pages[job] = entries(pool) + [
+            ("Demon", DEMON_TRAITS[job], "Broken Crucifix", "1")
+        ]
     pages["Rarity"] = [
         (
             name,
@@ -589,7 +673,7 @@ def guide_pages():
     pages["Bosses"] = [(k, v[3], str(v[1]), str(v[0])) for k, v in enc.BOSSES.items()]
     pages["Bosses"].append(
         (
-            "Ritual Demon",
+            "Thamiel",
             "Enter ring to wake. Colored demons call 4 bats per slam.",
             "Optional",
             "Hall",

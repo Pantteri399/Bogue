@@ -566,6 +566,11 @@ class Chambers:
         for z, item in r.loot:
             if item == "Key":
                 key_icon(s, *xy(z))
+            elif item == ritual.CRUCIFIX:
+                x, y = xy(z)
+                ritual.crucifix(s, x, y + round(4 * math.sin(4 * r.elapsed)))
+                label = font(23).render(item, True, "#ffce71", "#211922")
+                s.blit(label, label.get_rect(center=(x, y - 41)))
 
 
 def key_icon(s, x, y):

@@ -152,9 +152,30 @@ Run `python -m unittest` from the repository root after installing the requireme
 
 ## Rooms and secrets
 
-Each hallway has two open side rooms. One holds a chest. The other contains a floating **Ritual Demon**. Step inside its glowing ring to wake it and bring all surviving players into the room. The gate locks until the demon dies. You can skip the fight and keep exploring.
+Each hallway has two open side rooms. One holds a chest. In the other, **Thamiel** floats in meditation. Step inside its glowing ring to wake it and bring all surviving players into the room. The gate locks until the demon dies. You can skip the fight and keep exploring.
 
-The demon starts with 5 base HP. It calls two guards immediately, then adds a guard every six seconds up to four live guards. Step outside the slam circle or stand between the six fireball paths. Both attacks deal 2 base damage. Rarity is rolled on awakening (70% gray, 18% red, 8% orange, 3% yellow, 1% blue). Normal rarity multipliers apply. Every slam by a colored demon also summons four bats of its color.
+Thamiel starts with 5 base HP. It calls two guards immediately, then adds a guard every six seconds up to four live guards. Step outside the slam circle or stand between the six fireball paths. Both attacks deal 2 base damage. Thamiel rolls rarity only when awakened. Normal rarity multipliers apply. Every colored slam also summons four bats of the same rarity.
+
+| Current threat | Minimum rarity | Possible upgrade |
+| --- | --- | --- |
+| 1–99 | Gray | Red |
+| 100–999 | Red | Orange |
+| 1,000–9,999 | Orange | Yellow |
+| 10,000–99,999 | Yellow | Blue |
+| 100,000+ | Blue | — |
+
+The upgrade chance starts at 20% and rises linearly toward 100% as threat approaches the next threshold. At exactly 100 threat, Thamiel has an 80% chance of red and a 20% chance of orange.
+
+**Broken Crucifix** drops once per Thamiel defeat, regardless of rarity. The closest eligible player in pickup range gains the Demon attribute for the rest of the run. It does not stack. You can pick it up before choosing a class. Each digit of current threat gives +1 damage to your bombs and class skills, including turrets and mines. At 100 threat the bonus is +3. The HUD shows your current bonus.
+
+| Class | Extra Demon effect |
+| --- | --- |
+| Demolitionist | Burst reaches 40% farther and recharges in 5s. |
+| Engineer | Turrets fire tracking fireballs for 2 base damage every 0.8s. |
+| Knight | Flaming sword reaches 2.6 tiles after the dash, up from 2. |
+| Alchemist | Nova reaches one tile farther and slows for two extra seconds. |
+| Warden | Shields last one extra second and heal an extra 0.5 HP. |
+| Scout | Sprint lasts four seconds and grants one second of protection. |
 
 Wide timber crates occupy two adjacent tiles. A blast on either half breaks the whole crate. Skeleton hits on either half count toward the same two-hit limit.
 
@@ -204,7 +225,7 @@ Hold **E** on WASD, **Right Ctrl** on arrows or **X** on a controller. Holding r
 | --- | --- | --- | ---: |
 | Demolitionist | +0.5 bomb reach | Burst for 2 damage within 2.5 tiles | 6s |
 | Engineer | One extra active bomb | Hold 0.65s to build a turret. It fires for 1 damage every 1.25s within 5.5 tiles | 7s |
-| Duelist | +10% movement speed | Dash 0.55 tiles and slash one target ahead for 2 damage within two tiles | 1.2s |
+| Knight | +10% movement speed | Dash 0.55 tiles and slash one target ahead for 2 damage within two tiles | 1.2s |
 | Alchemist | Bombs slow for 1s | Frost nova deals 1 damage and slows for 3s within three tiles | 6s |
 | Warden | +1 max HP | Shield yourself and allies within three tiles for 2s | 9s |
 | Scout | +1 tile pickup range | Sprint 55% faster for 3s and reveal the secret entrance if present | 8s |
@@ -277,11 +298,11 @@ Each costs **5 coins**, caps at **one rank** and requires the listed class. Cold
 | Engineer | Minefield | Also build a 3 damage mine |
 | Engineer | Long barrel | +2 turret reach |
 | Engineer | Cold coil | Frostbite also slows turret targets |
-| Duelist | Tempered edge | +1 slash damage |
-| Duelist | Lunge | +0.6 dash distance |
-| Duelist | Cleave | Slash all in front |
-| Duelist | Parry | Invulnerable for 0.3s on slash |
-| Duelist | Footwork | Slash cooldown falls to 0.9s |
+| Knight | Tempered edge | +1 slash damage |
+| Knight | Lunge | +0.6 dash distance |
+| Knight | Cleave | Slash all in front |
+| Knight | Parry | Invulnerable for 0.3s on slash |
+| Knight | Footwork | Slash cooldown falls to 0.9s |
 | Alchemist | Transmute | +1 blood each round |
 | Alchemist | Distill | Heal +1 HP each round |
 | Alchemist | Catalyst | +1 bomb damage vs slowed foes |
