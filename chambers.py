@@ -8,6 +8,7 @@ import pygame as pg
 import forge
 import vault
 import encounters
+import tactics
 
 GOLD = "#ffcf62"
 
@@ -28,6 +29,9 @@ class Room:
     pending: list = field(default_factory=list)
     delay: float = 0
     reserve: int = 0
+    add: str = "Demon"
+    event: str = ""
+    clock: float = 6
     opened: bool = False
     hall: bool = False
 
@@ -94,7 +98,8 @@ def make_room(room, boss):
 
 def deploy(room, enemy, active, blocked, players, others=()):
     """Place one batch on free tiles, keeping unplaced purchases for a retry."""
-    slots = room.cap - len(active)
+    # Leave space for the next scripted summon until its reserve is spent.
+    slots = room.cap - len(active) - min(2, room.reserve // encounters.BASE[room.add])
     if room.style == "Waves":
         slots = min(slots, 3)
     free = room.floor - blocked - room.thresholds
@@ -105,7 +110,7 @@ def deploy(room, enemy, active, blocked, players, others=()):
     batch = []
     while slots > 0 and room.pending:
         spec = room.pending[0]
-        big = spec.kind == "Big Demon"
+        big = spec.kind == "Big Demon" or spec.kind in encounters.BOSSES
 
         def safe(z):
             if big and not all(z + d in free for d in (1, 1j, 1 + 1j)):
@@ -132,18 +137,28 @@ def deploy(room, enemy, active, blocked, players, others=()):
     return batch
 
 
-def populate(room, enemy, number, boss):
+def populate(room, enemy, number, boss, defeated=()):
     room.budget = encounters.threat(number)
     room.cap = min(12, max(5, room.bounds.w * room.bounds.h // 40))
     room.style = random.choice(encounters.STYLES)
     if boss:
-        rarity = list(encounters.RARITIES)[min(4, number // 5 - 1)]
-        room.guards.append(
-            enemy("Big Demon", 9.5 + 4.5j, rarity=rarity, room=room.number, boss=True)
-        )
-        room.reserve = 2
-    room.pending = encounters.plan(room.budget - room.reserve, number, room.style)
-    starts = [complex(x, room.bounds.bottom - 3) for x in (6, 8, 10, 12)]
+        kind = encounters.milestone(number)
+        room.guards.append(enemy(kind, 9.5 + 4.5j, room=room.number, boss=True))
+        room.add = {
+            "Slime King": "Slime",
+            "Bone Emperor": "Skeleton",
+            "Dungeon Heart": "Shield Skeleton",
+        }.get(kind, "Demon")
+        count = 0 if number == 20 else 4 if number >= 25 else 2
+        room.reserve = count * encounters.BASE[room.add]
+    room.pending = encounters.plan(
+        room.budget - room.reserve, number, room.style, defeated
+    )
+    starts = (
+        [complex(x, room.bounds.bottom - 3) for x in (6, 8, 10, 12)]
+        if room.number == 1
+        else []
+    )
     room.guards.extend(deploy(room, enemy, room.guards, room.boxes, starts))
     if room.guards:
         room.guards[0].key = True
@@ -152,10 +167,14 @@ def populate(room, enemy, number, boss):
 def shape(room):
     l, t, w, h = room.bounds
     mid = l + w // 2
+    layout = random.choice(("Cloister", "Gallery", "Nest"))
+    room.event = random.choice(("", "", "Web", "Vent"))
+    if layout == "Gallery":
+        room.lamps.extend(complex(mid + side * 2, t + 2) for side in (-1, 1))
     # Recessed walls retain one clear cross aisle at each threshold.
     for y in range(t + 3, t + h - 3, 3):
         for edge, sign in ((l, 1), (l + w - 1, -1)):
-            depth = random.randint(0, max(1, w // 3))
+            depth = random.randint(0, max(1, w // (5 if layout == "Gallery" else 3)))
             removed = {
                 complex(edge + sign * j, y + k) for j in range(depth) for k in range(3)
             }
@@ -174,7 +193,8 @@ def shape(room):
         if (
             t + 2 < z.imag < t + h - 4
             and abs(z.real - mid) > 1
-            and random.random() < 0.24
+            and random.random()
+            < {"Gallery": 0.12, "Nest": 0.32, "Cloister": 0.21}[layout]
         ):
             room.boxes.add(z)
 
@@ -286,7 +306,11 @@ class Chambers:
         for room in self.rooms.values():
             if not room.hall:
                 populate(
-                    room, enemy, r.round, room.number == self.last and r.round % 5 == 0
+                    room,
+                    enemy,
+                    r.round,
+                    room.number == self.last and r.round % 5 == 0,
+                    r.defeated,
                 )
         sites = [
             (z, room.number)
@@ -333,11 +357,32 @@ class Chambers:
         r = self.run
         for num in self.order:
             room = self.rooms[num]
+            if room.event:
+                room.clock -= r.delta
+                if room.clock <= 0:
+                    sites = [
+                        z
+                        for z in room.floor - room.thresholds
+                        if r.clear(z)
+                        and all(r.clear(z + d) for d in (1, -1, 1j, -1j))
+                        and any(abs(z - p.pos) < 6 for p in living)
+                    ]
+                    if sites:
+                        r.fields.append(
+                            tactics.Field(
+                                room.event, random.choice(sites), 0.85, 1.6, 1.5
+                            )
+                        )
+                    room.clock = 7
             if not room.pending:
                 continue
             active = [e for e in r.foes if e.room == num]
-            if len(active) >= room.cap:
+            if len(active) >= room.cap - min(
+                2, room.reserve // encounters.BASE[room.add]
+            ):
                 continue
+            if room.delay > 1.5 >= room.delay - r.delta:
+                r.hint, r.hint_time = "Incoming wave!", 1.5
             room.delay -= r.delta
             if room.delay > 0:
                 continue

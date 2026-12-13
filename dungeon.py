@@ -85,7 +85,7 @@ def glow(radius, color):
 
 
 def lights(r, field, xy):
-    mask = pg.Surface((210, 150))
+    mask = pg.Surface((210, field.get_height() // 6))
     mask.fill((120, 128, 165))
 
     def light(z, rad, col):
@@ -96,7 +96,7 @@ def lights(r, field, xy):
 
     for z in r.torches:
         x, y = xy(z)
-        if not -80 < y < 980:
+        if not -80 < y < field.get_height() + 80:
             continue
         f = math.sin(r.elapsed * 11 + x + y * 0.01)
         light(z, 40 + round(f * 3), (246, 133, 35))
@@ -149,7 +149,7 @@ def boss_cues(r, s, xy):
                     s, "#ff8557", xy(e.pos + v), xy(e.pos + v + 6 * e.facing), 5
                 )
             pg.draw.circle(s, "#ffc174", end, 34, 4)
-    for z, d, t, _ in r.waves:
+    for z, d, t, _, _ in r.waves:
         for i in range(5):
             p = z + d * (0.42 - t) * 14 - i * 0.22 * d
             pg.draw.circle(s, "#ff762e", xy(p), 34 - i * 4, 5)

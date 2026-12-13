@@ -26,9 +26,12 @@ class EncounterTests(unittest.TestCase):
                 self.assertEqual(sum(s.cost for s in group), budget)
                 if number <= 5:
                     self.assertFalse(any(s.kind == "Big Demon" for s in group))
-        self.assertEqual(enc.plan(20, 6, "Elites")[0].cost, 20)
         self.assertTrue(
-            any(s.kind == "Big Demon" for s in enc.plan(20000, 6, "Elites"))
+            any(
+                s.kind == "Big Demon"
+                for _ in range(100)
+                for s in enc.plan(20, 6, "Elites")
+            )
         )
         self.assertEqual(enc.plan(5, 6, "Champion")[0].modifier, "Champion")
 
@@ -82,7 +85,7 @@ class EncounterTests(unittest.TestCase):
     def test_reinforcements_and_keys(self):
         g = start(4)
         r = g.run
-        for number in (5, 10, 20, 30):
+        for number in (5, 10, 15, 20, 25, 30):
             r.round = number - 1
             r.next_round()
             for num, room in r.map.rooms.items():
@@ -98,7 +101,8 @@ class EncounterTests(unittest.TestCase):
                 self.assertEqual(total, enc.threat(number))
                 self.assertLessEqual(len(room.guards), room.cap)
             boss = next(e for e in r.foes if e.boss)
-            self.assertEqual(boss.hp, {5: 5, 10: 7.5, 20: 25, 30: 80}[number])
+            self.assertEqual(boss.kind, enc.milestone(number))
+            self.assertEqual(boss.hp, enc.BOSSES[boss.kind][2])
             g.players[0].pos = complex(10, r.map.height - 3)
             for _ in range(100):
                 for e in r.foes:

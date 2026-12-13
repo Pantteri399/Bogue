@@ -4,38 +4,96 @@ import math
 import random
 import pygame as pg
 
-PATHS = {
-    "Miner": (
-        ("Driller", "Pierce one crate and extend the blast"),
-        ("Blaster", "Double bomb damage against enemies"),
-    ),
-    "Alchemist": (
-        ("Pyromancer", "Add four diagonal blast arms"),
-        ("Apothecary", "Heal an extra HP every round"),
-    ),
-    "Melee": (
-        ("Knight", "Cleave nearby enemies for 2 damage"),
-        ("Assassin", "Lunge and hit one enemy for 1 damage"),
-    ),
-    "Engineer": (
-        ("Gunner", "Build one automatic turret"),
-        ("Sapper", "Place up to 3 mines that deal 3 damage each"),
-    ),
+import tactics
+import encounters as enc
+
+CLASSES = {
+    "Demolitionist": "+0.5 blast reach / burst nearby foes for 2 (6s)",
+    "Engineer": "+1 bomb / build auto turret (7s)",
+    "Duelist": "+10% speed / dash and slash for 2 (1.2s)",
+    "Alchemist": "Bombs slow 1s / frost nova for 1, slow 3s (6s)",
+    "Warden": "+1 HP / shield nearby party for 2s (9s)",
+    "Scout": "+1 pickup range / sprint 3s and reveal secrets (8s)",
 }
+
+TRAITS = {
+    "Demolitionist": [
+        ("Pierce", "Blast through one crate"),
+        ("Starburst", "Add diagonal blast arms"),
+        ("Overcharge", "+1 bomb damage"),
+        ("Excavator", "50% extra coin from blasted crates"),
+        ("Wide burst", "+1 burst radius"),
+    ],
+    "Engineer": [
+        ("Clockwork", "Halve construction cooldown"),
+        ("Twin rigs", "Maintain two turrets"),
+        ("Minefield", "Also build a 3 damage mine"),
+        ("Long barrel", "+2 turret reach"),
+        ("Cold coil", "Frostbite also slows turret targets"),
+    ],
+    "Duelist": [
+        ("Tempered edge", "+1 slash damage"),
+        ("Lunge", "+0.6 dash distance"),
+        ("Cleave", "Slash all in front"),
+        ("Parry", "Invulnerable for 0.3s on slash"),
+        ("Footwork", "Slash cooldown falls to 0.9s"),
+    ],
+    "Alchemist": [
+        ("Transmute", "+1 blood each round"),
+        ("Distill", "Heal +1 HP each round"),
+        ("Catalyst", "+1 bomb damage vs slowed foes"),
+        ("Deep freeze", "+2s nova slow"),
+        ("Frost ring", "+1 nova radius"),
+    ],
+    "Warden": [
+        ("Sanctuary", "+2 shield radius"),
+        ("Mending", "Shield heals 0.5 HP"),
+        ("Bastion", "+1s shield duration"),
+        ("Rebuke", "Shield deals 1 to nearby foes"),
+        ("Bulwark", "+1 more maximum HP"),
+    ],
+    "Scout": [
+        ("Trail boots", "+10% movement speed"),
+        ("Prospector", "+1 coin per artifact"),
+        ("Far sight", "+1 pickup range"),
+        ("Quickstep", "Sprint cooldown falls to 6s"),
+        ("Tripwire", "Sprint slows foes within 3 tiles for 2s"),
+    ],
+}
+EXTRA = {
+    job: [(name, desc, 1, {"Coin": 5}) for name, desc in rows]
+    for job, rows in TRAITS.items()
+}
+REQUIRES = {
+    "Cold coil": "Frostbite",
+    "Permafrost": "Frostbite",
+    "Arc flash": "Shock",
+    "Echo": "Afterglow",
+}
+
+
+def eligible(b, name):
+    return name not in REQUIRES or b.ranks[REQUIRES[name]] > 0
+
+
+def control(seat):
+    return {"WASD": "E", "Arrows": "R Ctrl"}.get(seat, "X")
+
+
 CORE = [
     ("Blast size", "+25% of base reach", 1, {"Point": 1}),
     ("Capacity", "+1 active bomb", 1, {"Point": 1}),
     ("Speed", "+10% movement speed", 1, {"Point": 1}),
 ]
 LOOT = [
-    ("Blast guard", "Ignore all bomb damage", 1, {"Coin": 8, "Bone": 2}),
+    ("Blast guard", "Ignore player bomb damage", 1, {"Coin": 8, "Bone": 2}),
     ("Heart iron", "+1 maximum health", 3, {"Blood": 2}),
     ("Quick fuse", "Bombs burst 0.25 seconds earlier", 3, {"Coin": 4}),
     ("Lodestone", "Draw loot from two more tiles away", 2, {"Coin": 3}),
     ("Second wind", "Survive one lethal hit per round with 1 HP", 1, {"Blood": 2}),
     ("Scavenger", "Double coin pickups", 1, {"Bone": 1, "Coin": 3}),
     ("Scholar", "Earn 25% more XP", 1, {"Coin": 6}),
-    ("Afterglow", "Blasts linger 0.15 seconds longer", 2, {"Coin": 4}),
+    ("Afterglow", "Fire +0.15s and bomb slows +0.5s", 2, {"Coin": 4}),
     ("Bone ward", "Block the first bone each round", 1, {"Bone": 1}),
     ("Siphon", "Heal 1 HP every third enemy defeat", 1, {"Blood": 3}),
     ("Grace", "Gain 0.5 seconds of extra hit immunity", 2, {"Coin": 4}),
@@ -43,15 +101,19 @@ LOOT = [
     ("Frostbite", "Slow enemy movement by 45% for 2 seconds", 1, {"Coin": 5}),
     ("Rations", "Heal one extra HP between rounds", 1, {"Coin": 5}),
 ]
+LOOT += [
+    ("Shock", "Arc 1 damage to a second foe within 3", 1, {"Bone": 2}),
+    ("Arc flash", "Shock arcs to one more foe", 1, {"Coin": 6}),
+    ("Glue", "Bombs slow for 1.5s", 1, {"Coin": 3}),
+    ("Pulse", "Bombs stun small foes for 0.35s", 1, {"Blood": 3}),
+    ("Echo", "Lingering bombs deal +0.5 damage", 1, {"Coin": 6}),
+    ("Permafrost", "+1s to bomb slows", 1, {"Bone": 2}),
+    ("Tempo", "+12% skill cooldown recovery", 2, {"Coin": 5}),
+    ("Satchel", "+1 blood per round", 2, {"Bone": 2}),
+    ("Plating", "+0.25s immunity after damage", 2, {"Coin": 3}),
+    ("Compass", "+0.5 loot pickup range", 2, {"Coin": 2}),
+]
 BASE = CORE + LOOT
-EXTRA = {
-    "Miner": ("Excavator", "Your blasts give crates a 50% chance of +1 coin"),
-    "Alchemist": ("Transmute", "Gain one blood per round"),
-    "Melee": ("Tempered edge", "Deal +1 melee damage"),
-    "Engineer": ("Clockwork", "Halve construction cooldowns"),
-}
-
-
 BLESSINGS = {
     "Fleet": "+5% movement speed",
     "Spark": "+12.5% base blast reach",
@@ -72,7 +134,7 @@ def begin(b, number):
     b.ready = False
     b.choice = b.axis = 0
     b.offers = []
-    b.stage = "Blessing" if number <= 4 else "Path" if not b.path else "Shop"
+    b.stage = "Blessing" if number <= 4 else "Shop" if b.job else "Class"
     roll(b)
 
 
@@ -82,20 +144,12 @@ def roll(b, slot=None):
         b.offers = [(k, BLESSINGS[k], 1, {}) for k in random.sample(pool, 3)]
         b.message = "Choose one blessing for this run"
     elif b.stage == "Class":
-        old = {o[0] for o in b.offers}
-        pool = [k for k in PATHS if k not in old]
-        b.offers = [
-            (k, " or ".join(a for a, _ in PATHS[k]), 1, {})
-            for k in random.sample(pool, 2)
-        ]
-        b.message = "Choose a class or reroll for the other pair"
-    elif b.stage == "Path":
-        b.offers = [(k, d, 1, {}) for k, d in PATHS[b.job]]
-        b.message = "Choose your specialization to open the shops"
+        b.offers = [(k, d, 1, {}) for k, d in CLASSES.items()]
+        b.message = "Choose your class / passive and active skill"
     elif b.stage == "Shop":
         core = [o for o in CORE if not b.ranks[o[0]]]
         pool = [
-            o for o in LOOT + [(*EXTRA[b.job], 1, {"Coin": 5})] if b.ranks[o[0]] < o[2]
+            o for o in LOOT + EXTRA[b.job] if b.ranks[o[0]] < o[2] and eligible(b, o[0])
         ]
         # Keep the other loot slots on purchase. Prefer unseen offers on reroll.
         keep = [
@@ -107,6 +161,15 @@ def roll(b, slot=None):
         fallback = [o for o in pool if o in b.offers and o not in keep]
         random.shuffle(fresh)
         random.shuffle(fallback)
+        if slot is None:
+            # Give both collections space whenever possible.
+            classes = [o for o in fresh if o in EXTRA[b.job]]
+            general = [o for o in fresh if o in LOOT]
+            fresh = (
+                classes[:1]
+                + general[:1]
+                + [o for o in fresh if o not in classes[:1] + general[:1]]
+            )
         if slot is None:
             keep = (fresh + fallback)[:3]
         elif len(keep) < 3 and (fresh or fallback):
@@ -120,12 +183,18 @@ def buy(b, i):
     if b.ready or not 0 <= i < len(b.offers):
         return False
     name, _, cap, cost = b.offers[i]
-    if b.ranks[name] >= cap or any(b.bag[k] < v for k, v in cost.items()):
+    if (
+        not eligible(b, name)
+        or b.ranks[name] >= cap
+        or any(b.bag[k] < v for k, v in cost.items())
+    ):
         b.message = "Not enough resources"
         b.g.sound(180)
         return False
     b.g.sound("forge")
     if b.stage == "Shop":
+        if b.offers[i] not in CORE + LOOT + EXTRA[b.job]:
+            return False
         b.bag.subtract(cost)
         b.ranks[name] += 1
         if "Point" in cost:
@@ -142,60 +211,108 @@ def buy(b, i):
         b.stage = "Class" if b.reward_round == 2 else "Confirm"
     elif b.stage == "Class":
         b.job = name
-        b.stage = "Confirm"
-    elif b.stage == "Path":
-        b.path = name
-        passive = {
-            "Driller": "Pierce",
-            "Blaster": "Overcharge",
-            "Pyromancer": "Starburst",
-            "Apothecary": "Distill",
-        }
-        if name in passive:
-            b.ranks[passive[name]] = 1
-        b.stage = "Shop"
+        b.stage = "Confirm" if b.reward_round == 2 else "Shop"
     b.message = name + " unlocked"
     roll(b)
     return True
 
 
+def bomb_hit(r, b, e, origin):
+    k = b.ranks
+    damage = 1 + k["Overcharge"] + k["Catalyst"] * (e.slow > 0) + k["Echo"] * 0.5
+    if not tactics.hit(e, damage, origin):
+        return False
+    slow = max(int(b.job == "Alchemist"), 2 * k["Frostbite"], k["Glue"] * 1.5)
+    if slow:
+        e.slow = max(e.slow, slow + k["Permafrost"] + k["Afterglow"] * 0.5)
+    if k["Shock"]:
+        near = [
+            f
+            for f in r.foes
+            if f is not e and abs(f.pos - e.pos) < 3 and r.line(e.pos, f.pos)
+        ]
+        for f in sorted(near, key=lambda f: abs(f.pos - e.pos))[: 1 + k["Arc flash"]]:
+            tactics.hit(f, 1, e.pos)
+            r.beams.append((e.pos, f.pos, 0.22))
+    if k["Pulse"] and not e.big and e.kind != "Mimic":
+        e.stun = max(e.stun, 0.35)
+    return True
+
+
 def action(r, p, dt, down):
-    p.cool = max(0, p.cool - dt * (1.1 if "Haste" in p.build.blessings else 1))
-    if not down or p.cool or not p.alive:
+    b = p.build
+    k = b.ranks
+    p.cool = max(
+        0, p.cool - dt * (1 + 0.1 * ("Haste" in b.blessings) + 0.12 * k["Tempo"])
+    )
+    if not down or p.cool or not p.alive or not b.job:
         p.charge = 0
         return
-    if p.build.job == "Engineer":
+    if b.job == "Engineer":
         p.charge += dt
         if p.charge < 0.65:
             return
         p.charge = 0
-        mine = p.build.path == "Sapper"
-        own = [device for device in r.devices if device[0] is p]
-        if len(own) >= (3 if mine else 1):
-            r.devices.remove(own[0])
-        r.devices.append([p, p.pos, 0, mine])
-        p.cool = (2 if mine else 6) * (0.5 if p.build.ranks["Clockwork"] else 1)
+        for mine in range(1 + k["Minefield"]):
+            own = [d for d in r.devices if d[0] is p and d[3] == mine]
+            if len(own) >= (3 if mine else 1 + k["Twin rigs"]):
+                r.devices.remove(own[0])
+            r.devices.append([p, p.pos, 0, mine])
+        p.cool = 7 / (1 + k["Clockwork"])
         r.g.sound("forge")
-    if p.build.job == "Melee":
-        knight = p.build.path == "Knight"
-        p.cool = 0.78 if knight else 0.4
-        reach = 2 if knight else 1.65
-        nearby = sorted(
-            [e for e in r.foes if abs(e.pos - p.pos) < reach and r.line(p.pos, e.pos)],
-            key=lambda e: abs(e.pos - p.pos),
-        )
-        d = (nearby[0].pos - p.pos if nearby else p.facing) or -1j
-        d /= abs(d)
-        if not knight:
-            r.g.walk(p, 0.42 * d)
-        for e in nearby:
-            if ((e.pos - p.pos) * d.conjugate()).real >= -0.2:
-                e.hp -= (2 if knight else 1) + p.build.ranks["Tempered edge"]
-                if not knight:
-                    break
+        return
+    near = sorted(
+        [e for e in r.foes if abs(e.pos - p.pos) < 7 and r.line(p.pos, e.pos)],
+        key=lambda e: abs(e.pos - p.pos),
+    )
+    if b.job == "Duelist":
+        p.cool = 1.2 - 0.3 * k["Footwork"]
+        p.aim = tactics.unit(near[0].pos - p.pos if near else p.facing)
         p.slash = 0.22
-        p.aim = d
+        p.guard = max(p.guard, 0.3 * k["Parry"])
+        r.g.walk(p, p.aim * (0.55 + 0.6 * k["Lunge"]))
+        for e in near:
+            if (
+                abs(e.pos - p.pos) < 2
+                and ((e.pos - p.pos) * p.aim.conjugate()).real >= -0.4
+            ):
+                tactics.hit(e, 2 + k["Tempered edge"], p.pos)
+                if not k["Cleave"]:
+                    break
         r.g.sound("slash")
+        return
+    if b.job == "Warden":
+        p.cool = 9
+        radius = 3 + k["Sanctuary"] * 2
+        for q in r.alive():
+            if abs(q.pos - p.pos) <= radius:
+                q.guard = max(q.guard, 2 + k["Bastion"])
+                q.hp = min(q.build.maxhp, q.hp + 0.5 * k["Mending"])
+        damage = k["Rebuke"]
+    elif b.job == "Scout":
+        p.cool = 8 - 2 * k["Quickstep"]
+        p.sprint = 3
+        v = r.map.vault
+        if v.state == "hidden":
+            v.revealed = True
+            r.hint, r.hint_time = f"{v.kind} / left wall, first room", 3
+        radius, damage = 3, 0
+    elif b.job == "Alchemist":
+        p.cool = 6
+        radius, damage = 3 + k["Frost ring"], 1
+    else:
+        p.cool = 6
+        radius, damage = 2.5 + k["Wide burst"], 2
+    for e in near:
+        if abs(e.pos - p.pos) <= radius:
+            if damage:
+                tactics.hit(e, damage, p.pos)
+            if b.job == "Alchemist":
+                e.slow = max(e.slow, 3 + 2 * k["Deep freeze"])
+            if k["Tripwire"]:
+                e.slow = max(e.slow, 2)
+    r.fields.append(tactics.Field("Skill", p.pos, radius, 0, 0.32))
+    r.g.sound(850)
 
 
 def devices(r, dt):
@@ -208,21 +325,24 @@ def devices(r, dt):
         targets = [
             e
             for e in r.foes
-            if abs(e.pos - z) < (1.1 if mine else 5.5) and r.line(z, e.pos)
+            if abs(e.pos - z)
+            < (1.1 if mine else 5.5 + 2 * owner.build.ranks["Long barrel"])
+            and r.line(z, e.pos)
         ]
         if not targets:
             continue
         if mine:
             for e in r.foes:
                 if abs(e.pos - z) < 2.3:
-                    e.hp -= 3
+                    tactics.hit(e, 3, z)
             r.devices.remove(device)
             r.g.sound(110)
             for d in (1, -1):
                 r.effects.append((z, d, 0.35))
         else:
             e = min(targets, key=lambda e: abs(e.pos - z))
-            e.hp -= 1
+            if tactics.hit(e, 1, z) and owner.build.ranks["Cold coil"]:
+                e.slow = max(e.slow, 2)
             r.beams.append((z, e.pos, 0.14))
             device[2] = 1.25
             r.g.sound(370)
@@ -241,16 +361,16 @@ def paint(r, s, xy):
         pg.draw.line(s, "#a4fff9", xy(a), xy(b), 5)
     for p in r.alive():
         if p.slash:
-            knight = p.build.path == "Knight"
-            angle = (0.11 - p.slash) * 12 if knight else 0
+            cleave = bool(p.build.ranks["Cleave"])
+            angle = (0.11 - p.slash) * 12 if cleave else 0
             d = p.aim * complex(math.cos(angle), math.sin(angle))
             h = p.pos + d * 0.46
-            tip = p.pos + d * (1.9 if knight else 1.55)
+            tip = p.pos + d * (1.9 if cleave else 1.55)
             pg.draw.polygon(
                 s, "#d4f4ff", [xy(h + 0.11j * d), xy(tip), xy(h - 0.11j * d)]
             )
             pg.draw.line(s, "#e8ad51", xy(h + 0.19j * d), xy(h - 0.19j * d), 6)
-            if knight:
+            if cleave:
                 points = [
                     xy(
                         p.pos
@@ -284,7 +404,7 @@ def shop_command(g, b, key):
         b.choice = (b.choice + (1 if key == "down" else -1)) % (
             len(b.offers) + can_ready
         )
-    elif key == "reroll" and b.stage in ("Class", "Shop"):
+    elif key == "reroll" and b.stage == "Shop":
         roll(b)
     elif can_ready and (key == "done" or (key == "buy" and b.choice == len(b.offers))):
         b.ready = True
@@ -363,7 +483,7 @@ def workshop(g, text, box):
         w = min(rect.w - 34, 830)
         box("#242120", x - w // 2, y, w, 349, 12)
         text(
-            f"P{i + 1}   /   {g.seats[i]}    •    {b.path or b.job or 'The Forge'}    •    Level {b.level}",
+            f"P{i + 1}   /   {g.seats[i]}    •    {b.job or 'The Forge'}    •    Lv {b.level}   Skill {control(g.seats[i])}",
             x,
             y + 17,
             29,
@@ -390,10 +510,21 @@ def workshop(g, text, box):
             box(tint if active else "#4c4035", x - w // 2 + 12, yy, w - 24, 30, 7)
             price = " + ".join(f"{v} {k}" for k, v in cost.items())
             if cost:
-                section = "CORE" if "Point" in cost else "LOOT"
+                section = (
+                    "CORE"
+                    if "Point" in cost
+                    else "CLASS" if name in dict(TRAITS[b.job]) else "LOOT"
+                )
+                if name in REQUIRES:
+                    desc += f" (needs {REQUIRES[name]})"
+                name += f" {b.ranks[name]}/{cap}"
                 name = f"{section}  {name}   {price}"
-            text(f"{name}    /    {desc}", x, yy + 15, 19, col)
-        if b.stage != "Shop" and b.blessings:
+            line = f"{name}  /  {desc}"
+            size = 20
+            while pg.font.Font(None, size).size(line)[0] > w - 35:
+                size -= 1
+            text(line, x, yy + 15, size, col)
+        if b.stage in ("Blessing", "Confirm") and b.blessings:
             text("Your blessings", x, y + 230, 22, tint)
             text("   /   ".join(sorted(b.blessings)), x, y + 257, 21)
         controls = {
@@ -402,48 +533,55 @@ def workshop(g, text, box):
         }
         select, reroll = controls.get(g.seats[i], ("Stick   A", "Y"))
         hint = select + (" buy" if b.stage == "Shop" else " select")
-        if b.stage in ("Class", "Shop"):
-            hint += (
-                f"    {reroll} reroll "
-                + ("loot" if b.stage == "Shop" else "classes")
-                + " free"
-            )
+        if b.stage == "Shop":
+            hint += f"    {reroll} reroll loot free"
         text(hint, x, y + 330, 21)
 
 
 def guide_pages():
-    pages = {"Bombs": [], "Survival": [], "Loot & speed": []}
-    for name, effect, cap, cost in BASE:
-        if name in {
-            "Blast guard",
-            "Heart iron",
-            "Second wind",
-            "Bone ward",
-            "Siphon",
-            "Grace",
-            "Rations",
-        }:
-            group = "Survival"
-        elif name in {"Speed", "Lodestone", "Scavenger", "Scholar"}:
-            group = "Loot & speed"
-        else:
-            group = "Bombs"
-        price = " + ".join(
-            f"{n} {k.lower()}" + ("s" if n > 1 and k != "Blood" else "")
-            for k, n in cost.items()
+    def entries(pool):
+        return [
+            (
+                name,
+                desc + (" / needs " + REQUIRES[name] if name in REQUIRES else ""),
+                " + ".join(f"{n} {k}" for k, n in cost.items()),
+                str(cap),
+            )
+            for name, desc, cap, cost in pool
+        ]
+
+    pages = {"Core": entries(CORE)}
+    for i in range(0, len(LOOT), 6):
+        pages[f"Loot {1+i//6}"] = entries(LOOT[i : i + 6])
+    pages["Classes"] = [(name, desc, "Free", "1") for name, desc in CLASSES.items()]
+    for job, pool in EXTRA.items():
+        pages[job] = entries(pool)
+    pages["Rarity"] = [
+        (
+            name,
+            f"Speed {r.speed:g}x   HP {r.health:g}x   Damage {r.damage:g}x",
+            f"{r.cost}x",
+            f"{r.loot}x",
         )
-        pages[group].append((name, effect, price, str(cap)))
-    pages["Classes"] = [
-        (name, effect, job, "1") for job, (name, effect) in EXTRA.items()
+        for name, r in enc.RARITIES.items()
     ]
-    pages["Paths"] = [
-        (name, effect, job, "-")
-        for job, paths in PATHS.items()
-        for name, effect in paths
+    pages["Auras"] = [
+        (name, m.effect, f"{m.cost}x", f"{m.loot}x")
+        for name, m in enc.MODIFIERS.items()
     ]
+    notes = {
+        "Slime": "Avoid its hops",
+        "Demon": "Keep out of bite range",
+        "Skeleton": "Break line of sight to dodge bones",
+        "Big Demon": "After round 5 / sidestep the axe lane",
+    }
+    notes.update({k: v[3] for k, v in enc.CREATURES.items()})
+    enemies = [(k, v, str(enc.BASE[k]), "-") for k, v in notes.items()]
+    pages["Foes 1"], pages["Foes 2"] = enemies[:7], enemies[7:]
+    pages["Bosses"] = [(k, v[3], str(v[1]), str(v[0])) for k, v in enc.BOSSES.items()]
     pages["Classic"] = [
         ("+   Capacity", "Place one more bomb at a time", "Crate", "-"),
         ("R   Range", "Extend blast reach by one tile", "Crate", "-"),
-        (">>   Speed", "Move faster until you reach the speed limit", "Crate", "-"),
+        (">>   Speed", "Move faster until the speed limit", "Crate", "-"),
     ]
     return pages

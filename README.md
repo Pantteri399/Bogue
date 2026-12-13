@@ -22,7 +22,7 @@ Use Up and Down or the controller stick or D-pad to highlight a menu option. Pre
 
 During battle press Start or Escape to pause. Choose Resume or Main Menu with the stick, D-pad or arrow keys and press A / Cross or Enter. Start, B or Escape resumes directly. Main Menu ends the battle and resets scores.
 
-Open **Upgrades** in the main menu to browse effects, rank limits, costs, class paths, Classic pickups and the Rogue Bestiary. Switch tabs with Left or Right, the stick, D-pad, shoulder buttons or mouse. Press Escape or B to go back.
+Open **Upgrades** in the main menu to browse effects, rank limits, costs, class skills, Classic pickups and the Rogue field guide. Switch tabs with Left or Right, the stick, D-pad, shoulder buttons or mouse. Press Escape or B to go back.
 
 ## Movement, bots and audio
 
@@ -38,7 +38,7 @@ Bogue starts fullscreen with a 16:9 layout. Press F11 to toggle windowed mode. O
 
 ![Choose a locked wing in Rogue](doors.png)
 
-Every party starts unbound. Choose a class after round 2 and a specialization after round 5. Left and Right set difficulty. Bring one to four local players. There are no bot teammates.
+Every party starts unbound. Choose a class after round 2 and shop after round 5. Left and Right set difficulty. Bring one to four local players. There are no bot teammates.
 
 Rounds contain one to four rooms and span 37 to 76 rows. Blast through barricades and defeat the enemy marked with a gold key in each guarded room. Narrow halls are three to five tiles wide and automatically open a connected room. At a hallway fork, one wing opens at random. Walk over the key and approach a door to unlock it automatically. Closed rooms stay dark until opened. Keys are shared.
 
@@ -48,9 +48,9 @@ Walk onto a chest to launch an upgrade up to two tiles away. The player who pick
 
 ![One wing opened while the second stays dark](branch.png)
 
-The camera follows the group vertically. Stay within eight rows of one another. Each new round restores one HP to survivors and returns fallen teammates with three HP. Losing the whole party ends the run and resets progress on retry.
+The camera follows the midpoint of the living party and zooms out when players spread vertically. Open terrain stays walkable even when teammates are more than eight rows apart. Each new round restores one HP to survivors and returns fallen teammates with three HP. Losing the whole party ends the run and resets progress on retry.
 
-Enemies cross planted bombs freely. Demons bite, skeletons throw bones that crack a crate on the first hit and break it on the second, and slimes hop freely in any direction. Every fifth round, defeat the Big Demon before leaving. Dodge its marked axe swing, step sideways out of the long quake lane and watch for reinforcements when the camera shakes.
+Enemies cross planted bombs freely. Demons bite, skeletons throw bones that crack a crate on the first hit and break it on the second, and slimes hop freely in any direction. Every fifth round ends in a named boss fight. Watch for marked attack lanes and incoming waves.
 
 | Enemy | Shared XP | Loot |
 | --- | ---: | --- |
@@ -80,13 +80,30 @@ Each early round multiplies the previous rounded budget by 1.25 and rounds up. A
 | 9 | 15 | 19 | 556 | 29 | 84,168 |
 | 10 | 20 | 20 | 864 | 30 | 150,000 |
 
-Balanced groups mix types, swarms favor smaller enemies, elites spend heavily on individual enemies, ambushes favor the flanks and sieges prioritize Skeletons. Wave rooms deploy up to three at a time. Champion rooms prioritize a modified enemy when affordable. Each combat room supports one active guard per 40 tiles of room area, rounded down and limited to 5–12. When space opens, queued guards arrive after three seconds. If the key carrier falls with guards still queued, the next wave takes the key.
-
-Every fifth round ends with a scripted Big Demon in addition to the room budget. The boss counts toward the active limit. Two threat are reserved for its roar. If it falls before summoning both Demons, the remainder joins the queue. Round 5 keeps the original gray boss with 5 HP and only three threat for other guards. Bosses turn red at 10, orange at 15, yellow at 20 and blue from 25 onward. Ordinary Big Demons unlock in round 6 and cannot summon.
+Balanced groups mix types, swarms favor smaller enemies, elites spend heavily on individual enemies, ambushes favor the flanks and sieges prioritize Skeletons, Wisps and Bombardiers. Wave rooms deploy up to three at a time. Champion rooms prioritize a modified enemy when affordable. Each combat room supports one active guard per 40 tiles of room area, rounded down and limited to 5–12. When space opens, queued guards arrive after three seconds. If the key carrier falls with guards still queued, the next wave takes the key.
 
 ### Bestiary
 
-Open **Upgrades → Bestiary** for the multipliers. Gray Slimes and Demons cost 1, Skeletons cost 5 and Big Demons cost 20. Multiply the base cost by rarity and then by any modifier. Health bars show remaining HP rounded up. Combat preserves fractional HP. Loot multiplies the quantity of a successful drop, including a Slime’s artifact drop. Drop chances, shared XP and keys stay unchanged.
+Open **Upgrades** in the main menu. The Foes, Rarity, Auras and Bosses tabs explain attack cues and prices. Each health bar shows HP rounded up and, for rare foes, the loot multiplier. Combat keeps fractional HP. Loot multiplies the quantity of a successful drop, including Slime artifacts. Keys, drop chances and shared XP stay unchanged.
+
+| Enemy | Gray cost | Base HP | Behavior and counterplay |
+| --- | ---: | ---: | --- |
+| Slime | 1 | 1 | Dodge its hops |
+| Demon | 1 | 1 | Stay beyond bite range |
+| Skeleton | 5 | 2 | Use cover to stop bones |
+| Big Demon | 20 | 5 | From round 6. Step across the marked axe lane. Ordinary giants cannot summon |
+| Bat | 3 | 1 | Flies over crates. Step out of the dive line. |
+| Spider | 4 | 2 | Leaves slowing webs. Cross after the threads fade. |
+| Charger | 7 | 3 | Sidestep its rush. Wall impacts stun it. |
+| Shield Skeleton | 8 | 3 | Blocks front hits. Flank it or bait a missed bash. |
+| Necromancer | 12 | 4 | Interrupt its chant to prevent a skeleton revival. |
+| Burrower | 6 | 2 | Watch the moving dirt. Leave the emergence ring. |
+| Wisp | 6 | 2 | Floats over crates. Hit while charging a slow orb. |
+| Bombardier | 9 | 3 | Lure foes into its delayed blast and leave the ring. |
+| Mimicling | 3 | 2 | False coin. Back away when its teeth appear. |
+| Pack Howler | 8 | 3 | Hit during the howl before nearby foes rally. |
+
+The ten new species give 6 XP plus twice their base cost. Shield Skeletons and Necromancers drop bone, the others drop blood. A raised skeleton cannot drop another key, reward or corpse. A Mimicling disguises itself only as a coin. Its disguise and the sealed vault Mimic are separate encounters.
 
 | Rarity | Threat | Speed | HP | Damage | Loot |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -96,11 +113,56 @@ Open **Upgrades → Bestiary** for the multipliers. Gray Slimes and Demons cost 
 | Yellow | 125× | 1.4× | 5× | 2.5× | 8× |
 | Blue | 1,000× | 1.5× | 16× | 5× | 16× |
 
-A **Champion** has a + beside its HP. Its 5× cost buys a tougher target with an explicit 2× HP bonus. Speed, damage and loot stay at their rarity values. For example, a red Champion Demon costs 25 threat, has 3 HP and drops two Blood. Add entries to `MODIFIERS` in `encounters.py` to configure cost, health and loot independently. Each defaults to 1×.
+### Auras
+
+Room prices use integer multiplication. Multiply the gray price by rarity and by each named aura before checking affordability. A red Champion Demon costs 1 × 5 × 5 = 25, has 3 HP and drops two Blood. Add Armored and the price becomes 75, with the same HP and loot. Cost never grants stats automatically. The registry in `encounters.py` stores separate cost, health and loot factors.
+
+Champion rooms can spend five threat on a Champion early. Other auras begin in round 6. At most one aura applies before round 16, then at most two different auras. Each has a dark outline, colored particles and a label. All seven have a loot multiplier of 1×.
+
+| Modifier | Cost | Appearance and response |
+| --- | ---: | --- |
+| Champion | 5× | Gold beads / double HP |
+| Enraged | 3× | Orange flame / 20% faster, burning strike zones |
+| Windbound | 2× | White spiral / leave the pull ring or take cover |
+| Armored | 3× | Bronze / front hits quartered. Flank or bait a miss |
+| Frost | 2× | Cyan / avoid the slowing trail |
+| Vampiric | 3× | Crimson / heals up to 1 HP per damaging hit |
+| Unstable | 3× | Violet / step between linked lightning marks |
+
+Windbound checks line of sight before pulling. A missed bash or rear hit opens armor briefly. Vampiric healing stops at maximum HP. Unstable strikes the marked circles in sequence, leaving gaps between them.
+
+### Milestone bosses
+
+The last room of every fifth round adds one scripted boss to its guard budget. This keeps round 5 playable at five threat. The boss counts toward the room cap and carries its key. Summons spend reserved threat. Unused summons join the delayed queue on defeat. Watch the phase number by the boss name and attack during recovery.
+
+| Round | Boss | HP | Gray echo cost | Telegraph and response |
+| ---: | --- | ---: | ---: | --- |
+| 5 | The Enraged Demon | 5 | 7 | Leave the axe arc or cross the quake lane. The roar calls two Demons. Recovery shortens at half HP. |
+| 10 | Slime King | 12 | 18 | Move out of the landing ring. Two Slimes split off. Below half HP, dodge the second jump before attacking. |
+| 15 | Bone Emperor | 22 | 55 | Follow the safe gaps through three rotating volleys and watch for summoned Skeletons. The spokes reverse direction at half HP. |
+| 20 | The Forgotten Knight | 36 | 250 | Sidestep the shield charge, back out of the swing, then flank during recovery. Expect two swings at half HP. |
+| 25 | Dungeon Heart | 55 | 1,600 | A stationary heart calls Shield Skeletons. The changing vent pattern grows from five to seven spaced marks at half HP. |
+| 30 | The Abyss Lord | 85 | 12,000 | Dodge the leap and charge. Below two-thirds HP rotating bones follow. Below one-third, vents and a swing finish the faster sequence. |
+
+After a debut kill, later rooms in that run get a 12% chance to try buying one affordable **echo** from the unlocked roster. Echoes have 45% of milestone HP clamped to 3–9 before rarity and aura effects, one base damage for special moves, at most one aura and shorter combinations. They do not consume the scheduled boss’s summon reserve. After round 30 the Abyss Lord returns every fifth round. Ordinary Big Demons remain a separate enemy.
 
 Run `python -m unittest` from the repository root after installing the requirements.
 
-## Secret vaults
+## Rooms and secrets
+
+Galleries add lamps and lighter cover, nests have denser crates and cloisters have recessed edges. Some rooms periodically mark a vent or slowing web on open floor with adjacent escape tiles. Leave the gold warning ring before it fires.
+
+A cracked brick with a gold glint on the first room’s left wall marks a secret. Blast it open. The Scout can highlight it. A round rolls a 15% chance of the original vault and a further 25% chance of one of five optional rooms. Walk onto a labeled ring to claim a reward for your player. The first choice spends that room. None requires a key.
+
+| Room | Reward or challenge |
+| --- | --- |
+| Treasury | Choose ten coins or three bones. |
+| Shrine | Heal two HP or sacrifice one HP for twelve coins. The curse cannot take your last HP. |
+| Cache | Heal two HP and receive two bones and two blood. |
+| Archive | Keep an Amber relic worth +0.5 maximum HP and heal 0.5 HP. Relics stack for this run. |
+| Trial | Defeat up to three Demons outside within 15 seconds for 15 coins. They count toward the cap and disappear on timeout. The door stays open. |
+
+### Original vault and Mimic
 
 Each round has a 15% chance of hiding a vault. Look for a cracked brick and blast it open. A safe chest gives ten coins and an upgrade. The chance of a Mimic is 20% on Easy, 35% on Normal and 50% on Hard.
 
@@ -110,7 +172,7 @@ The Mimic pulls all surviving players into the vault and seals the entrance. Dod
 
 ## Early blessings and classes
 
-After each of rounds 1–4, every player picks one of three different blessings. These free choices last until the run ends. You cannot reroll blessings or get the same one twice. After round 2, pick your class immediately after your blessing. Reroll the class pair for free to see the other two. After round 5, choose one of your class’s two specializations, then shop before starting round 6.
+After rounds 1–4 each player picks one of three different blessings. These free choices last until the run ends. You cannot reroll blessings or get the same one twice. After the second blessing, choose one of six classes. All six are visible together. The choice lasts for the run, with no specialization step. After round 5 the Forge opens directly.
 
 | Blessing | Personal effect |
 | --- | --- |
@@ -126,14 +188,20 @@ After each of rounds 1–4, every player picks one of three different blessings.
 | Resolve | Take 5% less damage |
 | Reach | Collect dropped loot from half a tile farther away |
 
-| Class | First path | Second path |
-| --- | --- | --- |
-| Miner | Driller extends blasts through one crate | Blaster doubles bomb damage against enemies |
-| Alchemist | Pyromancer adds four diagonal blast arms | Apothecary restores an extra HP each round |
-| Melee | Knight swings a wide sword for two damage | Assassin lunges and strikes rapidly |
-| Engineer | Gunner builds an automatic turret | Sapper sets up to three proximity mines |
+### Classes and active controls
 
-Hold **Xbox X** (left face button), **E** (WASD) or **Right Ctrl** (arrows) to use Melee or Engineer skills. Melee auto-aims at nearby enemies. Engineers take 0.65 seconds to build. Each player can maintain one turret or three mines. New builds replace the oldest at the limit. Devices expire when the round ends.
+Hold **E** on WASD, **Right Ctrl** on arrows or **X** on a controller. Holding repeats the skill as its cooldown expires. Your HUD shows the control and remaining seconds. Each class gets a passive and one active immediately.
+
+| Class | Passive | Active | Cooldown |
+| --- | --- | --- | ---: |
+| Demolitionist | +0.5 bomb reach | Burst for 2 damage within 2.5 tiles | 6s |
+| Engineer | One extra active bomb | Hold 0.65s to build a turret. It fires for 1 damage every 1.25s within 5.5 tiles | 7s |
+| Duelist | +10% movement speed | Dash 0.55 tiles and slash one target ahead for 2 damage within two tiles | 1.2s |
+| Alchemist | Bombs slow for 1s | Frost nova deals 1 damage and slows for 3s within three tiles | 6s |
+| Warden | +1 max HP | Shield yourself and allies within three tiles for 2s | 9s |
+| Scout | +1 tile pickup range | Sprint 55% faster for 3s and reveal the secret entrance if present | 8s |
+
+Turrets and mines last until replaced or the round ends. The default limit is one turret and Minefield allows up to three mines. Devices belong to their builder. A Warden can protect teammates during a retreat, but fallen teammates still return only on the next round.
 
 ## Workshop
 
@@ -147,15 +215,80 @@ Spend one upgrade point per choice. Blast size adds 25% of base reach, Capacity 
 
 ### Loot shop
 
-Each player sees three rotating offers drawn from general upgrades and their class upgrade. Each row lists the items you must pay. For example, Scavenger costs one bone **and** three coins. Buying deducts those items from your own bag and refreshes just that slot. If you cannot afford an offer, you keep your items and the offer stays.
+Each player sees three rotating offers drawn from general upgrades and their five class upgrades. Each row lists the items you must pay. For example, Scavenger costs one bone **and** three coins. Buying deducts those items from your own bag and refreshes just that slot. If you cannot afford an offer, you keep your items and the offer stays.
 
 Use the reroll control below or click the controls at the bottom of your panel to refresh your loot offers for free. Rerolling leaves your core choices and other players’ shops untouched. The shop favors new offers, excludes maxed upgrades and shows fewer rows if fewer than three remain. See **Upgrades** in the main menu for prices and rank limits.
 
-- Blast guard costs eight coins and two bones and blocks bomb damage.
-- Heart iron, Second wind, Bone ward, Grace, Siphon and Rations improve survival.
-- Frostbite slows enemies, Shatter destroys incoming bones, Quick fuse shortens the timer and Afterglow extends blast duration.
-- Lodestone increases pickup distance, Scholar boosts XP and Scavenger doubles coin pickups.
-- Class-specific upgrades include Excavator for extra coins, Transmute for blood each round, Tempered edge for melee damage and Clockwork for faster builds.
+Rows show current rank / cap and the cost per purchase. Prerequisites are personal. An upgrade enters the pool only after you meet its requirements. A fresh roll favors at least one class option and one general option when available. Regular chests skip upgrades with prerequisites.
+
+**Combos.** Afterglow adds half a second per rank to bomb slows. Frostbite and Glue use the longer slow. Permafrost extends it further. Catalyst rewards a second hit while the target is slowed. Cold coil lets an Engineer apply Frostbite with turret shots. Arc flash sends Shock to a second neighbor.
+
+#### General loot upgrades
+
+| Upgrade | Effect per rank | Cost | Cap | Requires |
+| --- | --- | --- | ---: | --- |
+| Blast guard | Ignore player bomb damage | 8 Coin + 2 Bone | 1 | — |
+| Heart iron | +1 maximum health | 2 Blood | 3 | — |
+| Quick fuse | Bombs burst 0.25 seconds earlier | 4 Coin | 3 | — |
+| Lodestone | Draw loot from two more tiles away | 3 Coin | 2 | — |
+| Second wind | Survive one lethal hit per round with 1 HP | 2 Blood | 1 | — |
+| Scavenger | Double coin pickups | 1 Bone + 3 Coin | 1 | — |
+| Scholar | Earn 25% more XP | 6 Coin | 1 | — |
+| Afterglow | Fire +0.15s and bomb slows +0.5s | 4 Coin | 2 | — |
+| Bone ward | Block the first bone each round | 1 Bone | 1 | — |
+| Siphon | Heal 1 HP every third enemy defeat | 3 Blood | 1 | — |
+| Grace | Gain 0.5 seconds of extra hit immunity | 4 Coin | 2 | — |
+| Shatter | Destroy bones caught in blasts | 4 Coin | 1 | — |
+| Frostbite | Slow enemy movement by 45% for 2 seconds | 5 Coin | 1 | — |
+| Rations | Heal one extra HP between rounds | 5 Coin | 1 | — |
+| Shock | Arc 1 damage to a second foe within 3 | 2 Bone | 1 | — |
+| Arc flash | Shock arcs to one more foe | 6 Coin | 1 | Shock |
+| Glue | Bombs slow for 1.5s | 3 Coin | 1 | — |
+| Pulse | Bombs stun small foes for 0.35s | 3 Blood | 1 | — |
+| Echo | Lingering bombs deal +0.5 damage | 6 Coin | 1 | Afterglow |
+| Permafrost | +1s to bomb slows | 2 Bone | 1 | Frostbite |
+| Tempo | +12% skill cooldown recovery | 5 Coin | 2 | — |
+| Satchel | +1 blood per round | 2 Bone | 2 | — |
+| Plating | +0.25s immunity after damage | 3 Coin | 2 | — |
+| Compass | +0.5 loot pickup range | 2 Coin | 2 | — |
+
+
+#### Class upgrades
+
+Each costs **5 coins**, caps at **one rank** and requires the listed class. Cold coil also requires Frostbite.
+
+| Class | Upgrade | Effect |
+| --- | --- | --- |
+| Demolitionist | Pierce | Blast through one crate |
+| Demolitionist | Starburst | Add diagonal blast arms |
+| Demolitionist | Overcharge | +1 bomb damage |
+| Demolitionist | Excavator | 50% extra coin from blasted crates |
+| Demolitionist | Wide burst | +1 burst radius |
+| Engineer | Clockwork | Halve construction cooldown |
+| Engineer | Twin rigs | Maintain two turrets |
+| Engineer | Minefield | Also build a 3 damage mine |
+| Engineer | Long barrel | +2 turret reach |
+| Engineer | Cold coil | Frostbite also slows turret targets |
+| Duelist | Tempered edge | +1 slash damage |
+| Duelist | Lunge | +0.6 dash distance |
+| Duelist | Cleave | Slash all in front |
+| Duelist | Parry | Invulnerable for 0.3s on slash |
+| Duelist | Footwork | Slash cooldown falls to 0.9s |
+| Alchemist | Transmute | +1 blood each round |
+| Alchemist | Distill | Heal +1 HP each round |
+| Alchemist | Catalyst | +1 bomb damage vs slowed foes |
+| Alchemist | Deep freeze | +2s nova slow |
+| Alchemist | Frost ring | +1 nova radius |
+| Warden | Sanctuary | +2 shield radius |
+| Warden | Mending | Shield heals 0.5 HP |
+| Warden | Bastion | +1s shield duration |
+| Warden | Rebuke | Shield deals 1 to nearby foes |
+| Warden | Bulwark | +1 more maximum HP |
+| Scout | Trail boots | +10% movement speed |
+| Scout | Prospector | +1 coin per artifact |
+| Scout | Far sight | +1 pickup range |
+| Scout | Quickstep | Sprint cooldown falls to 6s |
+| Scout | Tripwire | Sprint slows foes within 3 tiles for 2s |
 
 | Player | Select | Buy | Reroll | Ready |
 | --- | --- | --- | --- | --- |
@@ -163,4 +296,4 @@ Use the reroll control below or click the controls at the bottom of your panel t
 | Arrows | Up / Down | Right Shift | Slash | Right Ctrl |
 | Controller | Stick or D-pad | A | Y | Start |
 
-In solo play Enter confirms the selected option. Each player has their own loot, points, upgrades, class and specialization. Everyone earns XP from defeated enemies. Returning to the main menu or restarting after defeat resets them.
+In solo play Enter confirms the selected option. Each player has their own loot, points, upgrades, class and blessings. Everyone earns XP from defeated enemies. Returning to the main menu or restarting after defeat resets them.

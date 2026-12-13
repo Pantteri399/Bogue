@@ -33,11 +33,10 @@ class AscentTests(unittest.TestCase):
                 self.assertEqual(b.stage, "Class")
                 forge.shop_command(g, b, "buy")
                 self.assertTrue(b.job)
-                self.assertIsNone(b.path)
+                self.assertEqual(b.stage, "Confirm")
             if g.run.round == 5:
-                self.assertEqual(b.stage, "Path")
-                forge.shop_command(g, b, "buy")
-                self.assertTrue(b.path)
+                self.assertEqual(b.stage, "Shop")
+                self.assertTrue(b.job)
             forge.shop_command(g, b, "done")
         self.assertEqual(g.mode, "Playing")
 
@@ -47,26 +46,17 @@ class AscentTests(unittest.TestCase):
         g.mode = "Upgrades"
         g.page = 0
         names = [row[0] for page in bogue.GUIDE.values() for row in page]
-        expected = (
-            [row[0] for row in forge.BASE]
-            + [row[0] for row in forge.EXTRA.values()]
-            + [row[0] for paths in forge.PATHS.values() for row in paths]
-        )
-        self.assertCountEqual(
-            names,
+        expected = [o[0] for o in forge.BASE] + [
+            o[0] for rows in forge.EXTRA.values() for o in rows
+        ]
+        for name in (
             expected
-            + [
-                "+   Capacity",
-                "R   Range",
-                ">>   Speed",
-                "Gray",
-                "Red",
-                "Orange",
-                "Yellow",
-                "Blue",
-                "Champion +",
-            ],
-        )
+            + list(forge.CLASSES)
+            + list(bogue.encounters.BASE)
+            + list(bogue.encounters.MODIFIERS)
+            + list(bogue.encounters.BOSSES)
+        ):
+            self.assertIn(name, names)
         for i, tab in enumerate(bogue.TABS):
             bogue.guide_input(
                 g, pg.event.Event(pg.MOUSEBUTTONDOWN, button=1, pos=tab.center)
@@ -84,8 +74,6 @@ class AscentTests(unittest.TestCase):
         g.seats = ["WASD", "Arrows", "Pad 1", "Pad 2"]
         r = g.run
         r.round = 5
-        for b in r.builds:
-            b.job = "Miner"
         m = r.map
         for n in m.rooms:
             m.open_room(n)
@@ -94,25 +82,25 @@ class AscentTests(unittest.TestCase):
             p.pos = m.exit.center + 1j
         m.process(g.players)
         self.assertEqual(g.mode, "Shop")
-        self.assertTrue(all(len(b.offers) == 2 for b in r.builds))
+        self.assertTrue(all(len(b.offers) == 6 for b in r.builds))
         pg = bogue.pg
         forge.shop_event(g, pg.event.Event(pg.KEYDOWN, key=pg.K_RSHIFT), {})
-        self.assertTrue(r.builds[1].path)
-        self.assertIsNone(r.path)
+        self.assertTrue(r.builds[1].job)
+        self.assertIsNone(r.job)
         forge.shop_event(
             g,
             pg.event.Event(pg.CONTROLLERBUTTONDOWN, instance_id=2, button=0),
             {2: ("Pad 2", None)},
         )
-        self.assertTrue(r.builds[3].path)
-        self.assertIsNone(r.builds[2].path)
+        self.assertTrue(r.builds[3].job)
+        self.assertIsNone(r.builds[2].job)
         r.builds[1].bag["Point"] = 1
         self.assertTrue(r.builds[1].buy(1))
         self.assertNotIn("Capacity", [o[0] for o in r.builds[1].offers])
         self.assertIn("Capacity", [o[0] for o in r.builds[3].offers])
         for b in r.builds:
             self.assertEqual(g.mode, "Shop")
-            if not b.path:
+            if not b.job:
                 forge.shop_command(g, b, "done")
                 self.assertFalse(b.ready)
                 forge.shop_command(g, b, "buy")
@@ -310,7 +298,7 @@ class AscentTests(unittest.TestCase):
         z = g.players[0].pos - 1j
         g.crates.add(z)
         for _ in range(2):
-            g.run.shots = [(z - 0.6j, 5j, 1, 1)]
+            g.run.shots = [(z - 0.6j, 5j, 1, 1, None)]
             g.tick(0.05, {})
             if not g.run.loot:
                 self.assertIn(z, g.run.cracked)
@@ -395,10 +383,9 @@ class AscentTests(unittest.TestCase):
         r.buy(0)
         r.round = 5
         forge.begin(r, 5)
-        self.assertEqual(len(r.offers), 2)
-        r.buy(0)
-        self.assertIsNotNone(r.path)
-        r.bag.update(Point=100, Coin=100, Blood=100, Bone=100)
+        self.assertEqual(r.stage, "Shop")
+        self.assertEqual(r.job, "Demolitionist")
+        r.bag.update(Point=100, Coin=500, Blood=100, Bone=100)
         self.assertEqual(r.offers[:3], forge.CORE)
         self.assertEqual(len(r.offers), 6)
         first, *others = r.offers[3:]
@@ -415,7 +402,7 @@ class AscentTests(unittest.TestCase):
         r.next_round()
         p = g.players[0]
         self.assertEqual(
-            (p.radius, p.capacity), (1.25 + 0.125 * ("Spark" in r.blessings), 2)
+            (p.radius, p.capacity), (1.75 + 0.125 * ("Spark" in r.blessings), 2)
         )
         hp = p.hp
         g.fire[p.pos] = 0.38
@@ -424,40 +411,28 @@ class AscentTests(unittest.TestCase):
         r.hurt(p)
         self.assertAlmostEqual(p.hp, hp - (0.95 if "Resolve" in r.blessings else 1))
 
-    def test_paths(self):
-        for job, paths in forge.PATHS.items():
-            for i, (path, _) in enumerate(paths):
-                g = start()
-                r = g.run
-                r.round = 2
-                forge.begin(r, 2)
-                r.buy(0)
-                if job not in [o[0] for o in r.offers]:
-                    forge.roll(r)
-                r.buy([o[0] for o in r.offers].index(job))
-                r.round = 5
-                forge.begin(r, 5)
-                r.buy(i)
-                self.assertEqual(r.path, path)
-                r.next_round()
-                p = g.players[0]
-                r.buttons = {"0"}
-                r.foes = []
-                for _ in range(40 if job == "Engineer" else 0):
-                    g.tick(0.02, {})
-                if job == "Engineer":
-                    self.assertEqual(len(r.devices), 1)
-                    self.assertEqual(r.devices[0][-1], path == "Sapper")
-                if job in ("Engineer", "Melee"):
-                    r.foes = [Enemy("Demon", p.pos + 1)]
-                    for _ in range(10):
-                        g.tick(0.02, {})
-                    self.assertFalse(r.foes, path)
-                if path == "Pyromancer":
-                    self.assertIn(p.pos + 1 + 1j, g.reach(p.pos, 1))
-                if path == "Driller":
-                    g.crates.add(p.pos + 1)
-                    self.assertIn(p.pos + 2, g.reach(p.pos, 1))
+    def test_classes(self):
+        self.assertEqual(len(forge.CLASSES), 6)
+        for i, job in enumerate(forge.CLASSES):
+            g = start()
+            r = g.run
+            forge.begin(r, 2)
+            r.buy(0)
+            r.buy(i)
+            self.assertEqual(r.job, job)
+            r.next_round()
+            p = g.players[0]
+            r.foes = [Enemy("Demon", p.pos + 1)]
+            forge.action(r, p, 0.7, True)
+            self.assertGreater(p.cool, 0)
+            if job == "Engineer":
+                self.assertEqual(len(r.devices), 1)
+            elif job == "Warden":
+                self.assertEqual(p.guard, 2)
+            elif job == "Scout":
+                self.assertEqual(p.sprint, 3)
+            else:
+                self.assertLessEqual(r.foes[0].hp, 0)
 
     def test_quake(self):
         g = start()
@@ -490,7 +465,15 @@ class AscentTests(unittest.TestCase):
             self.assertTrue(g.run.fits(e, 10 + 16j))
             goal = g.run.route(e, g.players[0].pos)
             self.assertEqual(goal, g.players[0].pos)
-            if kind != "Mimic":
+            if kind not in (
+                "Mimic",
+                "Mimicling",
+                "Dungeon Heart",
+                "The Forgotten Knight",
+                "Slime King",
+                "Bone Emperor",
+                "The Abyss Lord",
+            ):
                 e.cooldown = 2
                 g.run.update_enemy(e, 0.02)
                 self.assertGreater(e.pos.real, 9)

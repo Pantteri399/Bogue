@@ -321,6 +321,7 @@ class Game:
             ):
                 if self.run:
                     self.run.owners[m] = owner
+                    self.run.origins[m] = z
                 self.fire[m] = 0.38 + (
                     0.15 * self.run.builds[owner].ranks["Afterglow"] if self.run else 0
                 )
@@ -382,20 +383,7 @@ def font(size):
 
 
 GUIDE = forge.guide_pages()
-GUIDE["Bestiary"] = [
-    (
-        name,
-        f"Speed {r.speed:g}x    HP {r.health:g}x    Damage {r.damage:g}x",
-        f"{r.cost}x",
-        f"{r.loot}x",
-    )
-    for name, r in encounters.RARITIES.items()
-] + [
-    (f"{name} +", f"Modifier / HP {mod.health:g}x", f"{mod.cost}x", f"{mod.loot}x")
-    for name, mod in encounters.MODIFIERS.items()
-    if name
-]
-TABS = [pg.Rect(26 + i * 153, 114, 147, 46) for i in range(len(GUIDE))]
+TABS = [pg.Rect(26 + i % 9 * 119, 99 + i // 9 * 37, 114, 33) for i in range(len(GUIDE))]
 BACK = pg.Rect(897, 635, 196, 48)
 
 
@@ -430,45 +418,51 @@ def guide_input(g, e):
 
 def draw_guide(s, g, text):
     title = list(GUIDE)[g.page]
-    text("UPGRADES", 560, 43, 59, GOLD)
+    text("FIELD GUIDE", 560, 31, 51, GOLD)
     note = {
-        "Bestiary": "Base threat   /   Slime 1     Demon 1     Skeleton 5     Big Demon 20 (after round 5)",
-        "Classes": "Rogue   /   Each class unlocks one exclusive upgrade for 5 coins.",
-        "Paths": "Rogue   /   Choose one path for free. Hold X, E or Right Ctrl for active skills.",
-        "Classic": "Classic   /   Break crates to find pickups. Bonuses last until the round ends.",
+        "Classes": "Round 2 / passive and active skill. Hold E, Right Ctrl or controller X.",
+        "Auras": "Multiply rarity and aura costs. One aura from round 6, two from 16. Champion rooms may start earlier.",
+        "Rarity": "All multipliers apply to the gray base stats and drops.",
+        "Bosses": "Defeat on debut to unlock rare echoes in later rooms. Cost is for a gray echo.",
+        "Classic": "Break crates to find pickups for this round.",
     }
     text(
         note.get(
-            title, "Rogue   /   Effects and prices are per rank. Max is the rank limit."
+            title,
+            (
+                "Base threat before rarity and auras"
+                if title.startswith("Foes")
+                else "Prices and effects per rank. Class tabs require that class. Max is the rank limit."
+            ),
         ),
         560,
-        85,
-        24,
+        73,
+        23,
         "#dcc7a8",
     )
     for i, (name, area) in enumerate(zip(GUIDE, TABS)):
         active = i == g.page
         pg.draw.rect(s, GOLD if active else "#514433", area, border_radius=9)
-        text(name, *area.center, 26, INK if active else "white")
+        text(name, *area.center, 18, INK if active else "white")
 
     def row(y, values, color, size):
-        for x, value in zip((44, 256, 818, 1018), values):
-            im = font(size).render(value, True, color)
+        for x, w, value in zip((38, 248, 816, 1018), (205, 555, 192, 75), values):
+            fit = size
+            while font(fit).size(value)[0] > w:
+                fit -= 1
+            im = font(fit).render(value, True, color)
             s.blit(im, im.get_rect(midleft=(x, y)))
 
-    source = (
-        "Class"
-        if title in ("Classes", "Paths")
-        else "Source" if title == "Classic" else "Cost"
-    )
-    headers = (
-        ("Rarity", "Stats", "Threat", "Loot")
-        if title == "Bestiary"
-        else ("Name", "Effect", source, "Max")
-    )
-    row(189, headers, GOLD, 24)
+    headers = ("Name", "Effect", "Cost", "Max")
+    if title in ("Rarity", "Auras"):
+        headers = ("Name", "Effect", "Threat", "Loot")
+    if title == "Bosses":
+        headers = ("Boss", "Dodge and phase changes", "Echo cost", "Round")
+    if title.startswith("Foes"):
+        headers = ("Enemy", "Counterplay", "Threat", "")
+    row(199, headers, GOLD, 24)
     for i, entry in enumerate(GUIDE[title]):
-        y = 232 + i * 51
+        y = 246 + i * 54
         pg.draw.rect(
             s, ("#40362b", "#302921")[i % 2], (26, y - 23, 1067, 46), border_radius=6
         )
@@ -841,7 +835,9 @@ def draw(s, g, pads):
             else landscape(g.floor)
         )
     offset = round(g.run.top * 60) if g.run else 0
-    s = g.landscape.subsurface((0, offset, W * 60, H * 60)).copy()
+    s = g.landscape.subsurface(
+        (0, offset, W * 60, (g.run.view if g.run else H) * 60)
+    ).copy()
 
     def xy(z):
         return round(30 + 60 * z.real), round(30 + 60 * z.imag) - offset
@@ -897,13 +893,21 @@ def draw(s, g, pads):
         # Keep the HUD sharp while quantizing the arena to a two-pixel art grid.
         dungeon.lights(g.run, s, xy)
         g.run.map.paint(s, xy, font)
-        rogue.bars(s, g, xy, COLORS)
         shake = g.run.shake * 8
-        pixels = pg.transform.smoothscale(s, (441, 315))
+        width = round(882 * 15 / g.run.view)
+        pixels = pg.transform.smoothscale(s, (width // 2, 315))
+        arena = pg.transform.scale(pixels, (width, 630))
+        factor = 630 / s.get_height()
+
+        def screen(z):
+            x, y = xy(z)
+            return round(x * width / 1260), round(y * factor)
+
+        rogue.bars(arena, g, screen, COLORS, factor)
         window.blit(
-            pg.transform.scale(pixels, (882, 630)),
+            arena,
             (
-                29 + round(shake * math.sin(119 * g.run.elapsed)),
+                29 + (882 - width) // 2 + round(shake * math.sin(119 * g.run.elapsed)),
                 62 + round(shake * math.cos(87 * g.run.elapsed)),
             ),
         )
@@ -922,20 +926,24 @@ def draw(s, g, pads):
     text(g.result or g.mode, 1097, 65, 34 if g.run else 41, GOLD)
     text(
         (
-            g.run.hint
-            if g.run.hint_time > 0
-            else f"Rooms {len(g.run.map.order)}/{len(g.run.map.rooms)}    Keys {g.run.map.keys}"
-        )
-        if g.run
-        else f"{len(pads)} gamepads connected",
+            (
+                g.run.hint
+                if g.run.hint_time > 0
+                else f"Rooms {len(g.run.map.order)}/{len(g.run.map.rooms)}    Keys {g.run.map.keys}"
+            )
+            if g.run
+            else f"{len(pads)} gamepads connected"
+        ),
         1097,
         108,
         23,
     )
     text(
-        "PLAYER           INPUT             HP"
-        if g.run
-        else "PLAYER           INPUT            WINS",
+        (
+            "PLAYER           INPUT             HP"
+            if g.run
+            else "PLAYER           INPUT            WINS"
+        ),
         1097,
         153,
         19,
@@ -958,10 +966,10 @@ def draw(s, g, pads):
     if g.run:
         for i, (name, b) in enumerate(zip(g.seats, g.run.builds)):
             text(
-                f"P{i + 1}  {b.path or b.job or 'Unbound'}   Lv {b.level}   {b.bag['Point']} pts",
+                f"P{i + 1}  {b.job or 'Unbound'}  {forge.control(name)} {math.ceil(g.players[i].cool)}s   {b.bag['Point']} pt",
                 1097,
                 533 + 42 * i,
-                22,
+                19,
                 COLORS[i],
             )
             box("#493e30", 972, 547 + i * 42, 250, 6, 3)

@@ -43,7 +43,7 @@ class ProgressionTests(unittest.TestCase):
             self.assertEqual(g.run.round, number + 1)
         self.assertIsNot(a.blessings, b.blessings)
         self.assertEqual(len(a.blessings), 4)
-        self.assertFalse(a.path)
+        self.assertEqual(a.job, "Demolitionist")
 
     def test_personal_income(self):
         g = start(2)
@@ -59,6 +59,7 @@ class ProgressionTests(unittest.TestCase):
         g.tick(0.01, {})
         self.assertEqual(a.bag["Coin"], 10)
         v = g.run.map.vault
+        v.kind = "Vault"
         v.state, v.mimic, v.center = "open", False, g.players[0].pos
         v.tick(g.players, 0.01)
         self.assertEqual((a.bag["Coin"], b.bag["Coin"]), (22.5, 6))
@@ -97,9 +98,8 @@ class ProgressionTests(unittest.TestCase):
         g = start(2)
         a, b = g.run.builds
         for player in (a, b):
-            player.job = "Miner"
+            player.job = "Demolitionist"
             forge.begin(player, 5)
-            player.buy(0)
         original = b.offers.copy()
         self.assertFalse(a.buy(0))
         a.bag.update(Point=3, Coin=20, Bone=10, Blood=10)
@@ -123,12 +123,12 @@ class ProgressionTests(unittest.TestCase):
             self.assertEqual(a.bag, bag)
         self.assertEqual(b.offers, original)
         self.assertFalse(b.bag)
-        self.assertEqual(b.ranks, {"Pierce": 1})
+        self.assertEqual(b.ranks, {})
 
     def test_mouse_ready_and_reroll(self):
         g = start(4)
         b = g.run.builds[3]
-        b.job = "Miner"
+        b.job = "Demolitionist"
         forge.begin(b, 5)
         pg = bogue.pg
 
