@@ -2,9 +2,9 @@
 
 On Windows install Python 3.12 or 3.13 and double-click Play.bat. First launch needs internet to install pygame-ce locally in .venv. For manual setup run `python -m pip install -r requirements.txt` and `python bogue.py`. The previous browser version remains available in index.html.
 
-Join in the lobby with your drop button. Press it again to leave. Up to four people can share one PC. Unclaimed seats become bots. Starting without joining assigns WASD, or the controller that pressed Start.
+Choose Battle lobby. Press A / Cross or Space to join. For the arrow-key player hold Right Shift and press Space. Repeat to leave. Up to four people can share one PC. Unclaimed seats become bots. After at least one player joins, press Enter or controller Start to begin. Escape or B returns to the main menu.
 
-| Input | Move | Drop / join |
+| Input | Move | Drop |
 | --- | --- | --- |
 | Keyboard 1 | WASD | Space |
 | Keyboard 2 | Arrow keys | Right Shift |

@@ -69,15 +69,16 @@ class Game:
         self.time = 90
         self.result = ""
 
-    def start(self, device="WASD"):
+    def start(self):
+        if self.mode == "Lobby" and not self.seats:
+            self.sound(180)
+            return
         if self.mode == "Playing":
             self.mode = "Paused"
             self.choice = 0
         else:
             if self.mode == "Finished":
                 self.board()
-            if not self.seats:
-                self.seats.append(device)
             self.mode = "Playing"
         self.sound(800)
 
@@ -286,6 +287,58 @@ def draw(s, g, pads):
         s.blit(im, im.get_rect(center=(x, y)))
 
     s.fill(INK)
+    if g.mode == "Lobby":
+        muted = "#b7b9df"
+        for x in range(0, 1120, 32):
+            for y in range(0, 710, 32):
+                dot("#343758", x, y, 1)
+        text("BATTLE LOBBY", 560, 76, 67, GOLD)
+        text(
+            f"{len(g.seats)} / 4 joined      •      {len(pads)} controllers connected",
+            560,
+            130,
+            26,
+            muted,
+        )
+        for i, col in enumerate(COLORS):
+            x = 176 + i * 256
+            ready = i < len(g.seats)
+            box(col if ready else "#3b3e62", x - 116, 177, 232, 284, 21)
+            box("#303254" if ready else "#20223e", x - 113, 180, 226, 278, 18)
+            text(f"P{i + 1}", x, 216, 34, col)
+            robot(s, x, 306, i, 2, dance=ready)
+            text(
+                g.seats[i] if ready else "Open seat",
+                x,
+                384,
+                29,
+                "white" if ready else muted,
+            )
+            text(
+                "READY" if ready else "Bot if empty",
+                x,
+                427,
+                23,
+                col if ready else muted,
+            )
+        text("Press A / Cross or Space to join or leave", 560, 508, 32)
+        text(
+            "Second keyboard player: hold Right Shift and press Space",
+            560,
+            544,
+            23,
+            muted,
+        )
+        box(GOLD if g.seats else "#343759", 320, 577, 480, 60, 15)
+        text(
+            "Enter / Start to begin" if g.seats else "Waiting for a player",
+            560,
+            607,
+            33,
+            INK if g.seats else muted,
+        )
+        text("Esc / B to return", 560, 674, 23, muted)
+        return
     if g.mode in ("Menu", "Help"):
         for x in range(0, 1120, 32):
             for y in range(0, 710, 32):
@@ -295,7 +348,7 @@ def draw(s, g, pads):
             for i, line in enumerate(
                 [
                     "Last robot standing wins. Empty seats become bots.",
-                    "Press your drop button in the lobby to join or leave.",
+                    "Join with A / Cross or Space. Use Right Shift + Space for arrows.",
                     "WASD + Space     /     Arrow keys + Right Shift",
                     "Controller stick or D-pad + A / Cross",
                     "Drop a bomb and move around a corner to dodge the blast.",
@@ -415,7 +468,7 @@ def draw(s, g, pads):
         INK,
     )
     text("Enter / Start", 965, 492, 24)
-    text("Join or drop", 965, 534, 25, GOLD)
+    text("Drop controls", 965, 534, 25, GOLD)
     for i, line in enumerate(
         [
             "WASD   +   Space",
@@ -551,6 +604,12 @@ def main():
             ):
                 reset_menu()
                 continue
+            if game.mode == "Lobby" and (
+                (e.type == pg.KEYDOWN and e.key == pg.K_ESCAPE)
+                or (e.type == pg.CONTROLLERBUTTONDOWN and e.button == 1)
+            ):
+                reset_menu()
+                continue
             paused = game.mode == "Paused"
             if paused and (
                 (e.type == pg.KEYDOWN and e.key == pg.K_ESCAPE)
@@ -597,13 +656,14 @@ def main():
                 if e.button == 0:
                     game.action(name)
                 if e.button == 6:
-                    game.start(name)
+                    game.start()
             if e.type == pg.WINDOWFOCUSLOST:
                 held.clear()
                 if game.mode == "Playing":
                     game.start()
             if (
-                e.type == pg.MOUSEBUTTONDOWN
+                game.mode != "Lobby"
+                and e.type == pg.MOUSEBUTTONDOWN
                 and e.button == 1
                 and pg.Rect(834, 416, 262, 52).collidepoint(e.pos)
             ):
@@ -611,8 +671,12 @@ def main():
             if e.type == pg.KEYDOWN and e.key not in held:
                 held.append(e.key)
                 if e.key == pg.K_SPACE:
-                    game.action("WASD")
-                if e.key == pg.K_RSHIFT:
+                    game.action(
+                        "Arrows"
+                        if game.mode == "Lobby" and pg.K_RSHIFT in held
+                        else "WASD"
+                    )
+                if e.key == pg.K_RSHIFT and game.mode != "Lobby":
                     game.action("Arrows")
                 if e.key == pg.K_RETURN or (
                     e.key == pg.K_ESCAPE and game.mode in ("Playing", "Paused")
