@@ -190,6 +190,7 @@ class Ascent(Build):
         self.devices = []
         self.beams = []
         self.firebolts = []
+        self.throws = []
         self.waves = []
         self.cracked = set()
         self.loot = []

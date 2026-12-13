@@ -30,7 +30,7 @@ class DashTests(unittest.TestCase):
         b.stage = "Shop"
         b.bag["Coin"] = 24
         for rank, distance in enumerate((2.5, 2.8), 1):
-            for offer in forge.LOOT:
+            for offer in forge.EXTRA["Scout"]:
                 if offer[0].startswith("Dash "):
                     b.offers = [offer]
                     self.assertTrue(b.buy(0))
@@ -61,3 +61,62 @@ class DashTests(unittest.TestCase):
         self.assertEqual(p.dash_charges, 1)
         g.move_player(0, 0, 3)
         self.assertEqual(p.dash_charges, 2)
+
+    def test_only_scout_can_buy_dash_upgrades(self):
+        g = start()
+        b = g.run.builds[0]
+        b.stage = "Shop"
+        b.bag["Coin"] = 20
+        for job in forge.CLASSES:
+            if job == "Scout":
+                continue
+            b.job = job
+            for offer in forge.SCOUT_DASH:
+                self.assertNotIn(offer, forge.LOOT + forge.EXTRA[job])
+                b.offers = [offer]
+                self.assertFalse(b.buy(0))
+        self.assertEqual(b.bag["Coin"], 20)
+
+    def test_only_scout_throws_once_per_dash(self):
+        g = start(2)
+        p, q = g.players
+        p.build.job = "Scout"
+        q.build.job = "Knight"
+        g.dash_requests.update(g.seats)
+        g.move_player(0, 1, 0.03)
+        g.move_player(1, 1, 0.03)
+        g.dash_requests.add(g.seats[0])
+        g.move_player(0, -1, 0.03)
+        self.assertEqual(q.dash_charges, 0)
+        stone, = g.run.throws
+        self.assertFalse(stone.javelin)
+        self.assertEqual((stone.direction, stone.damage), (1, 1))
+        g.run.next_round()
+        self.assertFalse(g.run.throws)
+
+    def test_javelin_hits_first_foe_and_respects_cover(self):
+        from rogue import Enemy
+
+        g = start()
+        r = g.run
+        p = g.players[0]
+        p.build.job = "Scout"
+        p.build.demon = True
+        origin = p.pos
+        g.floor.update(origin + i for i in range(5))
+        g.crates.clear()
+        first = Enemy("Skeleton", origin + 2)
+        second = Enemy("Skeleton", origin + 3)
+        r.foes = [second, first]
+        g.dash_requests.add(g.seats[0])
+        g.move_player(0, 1, 0.03)
+        shot, = r.throws
+        self.assertTrue(shot.javelin)
+        forge.devices(r, 0.25)
+        self.assertEqual(first.hp, first.maxhp - 2 - forge.bonus(r, p.build))
+        self.assertEqual(second.hp, second.maxhp)
+        self.assertFalse(r.throws)
+        g.crates.add(origin + 1)
+        blocked = forge.ScoutThrow(origin, 1, True, 5)
+        self.assertFalse(blocked.advance(r, 0.25))
+        self.assertEqual(second.hp, second.maxhp)

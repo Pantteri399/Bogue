@@ -16,7 +16,7 @@ Choose Classic or Rogue. Press A / Cross or Space to join. For the arrow-key pla
 
 Press Left Alt (WASD), Right Alt (arrows) or B / Circle (controller) to dash two tiles in your movement direction or last facing direction. Each press spends one charge. Both modes start with one charge that refills in 5 seconds.
 
-In the Rogue shop, each dash upgrade costs 4 coins per rank. Dash cooldown reduces recharge to 4 then 3 seconds. Dash charge raises capacity to 2 then 3. Charges refill one at a time and reset each round. Dash distance adds 25% then 40% over base distance. The Knight slash remains independent.
+Only Scouts can buy dash upgrades in Rogue. Each dash upgrade costs 4 coins per rank. Dash cooldown reduces recharge to 4 then 3 seconds. Dash charge raises capacity to 2 then 3. Charges refill one at a time and reset each round. Dash distance adds 25% then 40% over base distance. The Knight slash remains independent.
 
 Press M to toggle audio. Connect SDL-compatible controllers via USB or Bluetooth and press a button with the game focused. Enter or Start begins, pauses, resumes or replays. Escape also pauses and resumes. F2 or controller Back returns to the main menu and clears scores and players.
 
@@ -179,7 +179,7 @@ The upgrade chance starts at 20% and rises linearly toward 100% as threat approa
 | Knight | Flaming sword reaches 2.6 tiles after the dash, up from 2. |
 | Alchemist | Nova reaches one tile farther and slows for two extra seconds. |
 | Warden | Shields last one extra second and heal an extra 0.5 HP. |
-| Scout | Sprint lasts four seconds and grants one second of protection. |
+| Scout | Dash throws a javelin for 2 damage plus Demon bonus. Sprint lasts four seconds and grants one second of protection. |
 
 Wide timber crates occupy two adjacent tiles. A blast on either half breaks the whole crate. Skeleton hits on either half count toward the same two-hit limit.
 
@@ -232,7 +232,7 @@ Hold **E** on WASD, **Right Ctrl** on arrows or **X** on a controller. Holding r
 | Knight | +10% movement speed | Dash 0.55 tiles and slash one target ahead for 2 damage within two tiles | 1.2s |
 | Alchemist | Bombs slow for 1s | Frost nova deals 1 damage and slows for 3s within three tiles | 6s |
 | Warden | +1 max HP | Shield yourself and allies within three tiles for 2s | 9s |
-| Scout | +1 tile pickup range | Sprint 55% faster for 3s and reveal the secret entrance if present | 8s |
+| Scout | +1 tile pickup range and a stone thrown on every dash | Sprint 55% faster for 3s and reveal the secret entrance if present | 8s |
 
 Turrets and mines last until replaced or the round ends. The default limit is one turret and Minefield allows up to three mines. Devices belong to their builder. A Warden can protect teammates during a retreat, but fallen teammates still return only on the next round.
 
@@ -248,7 +248,7 @@ Spend one upgrade point per choice. Blast size adds 25% of base reach, Capacity 
 
 ### Loot shop
 
-Each player sees three rotating offers drawn from general upgrades and their five class upgrades. Each row lists the items you must pay. For example, Scavenger costs one bone **and** three coins. Buying deducts those items from your own bag and refreshes just that slot. If you cannot afford an offer, you keep your items and the offer stays.
+Each player sees three rotating offers drawn from general upgrades and their class upgrades. Each row lists the items you must pay. For example, Scavenger costs one bone **and** three coins. Buying deducts those items from your own bag and refreshes just that slot. If you cannot afford an offer, you keep your items and the offer stays.
 
 Use the reroll control below or click the controls at the bottom of your panel to refresh your loot offers for free. Rerolling leaves your core choices and other players’ shops untouched. The shop favors new offers, excludes maxed upgrades and shows fewer rows if fewer than three remain. See **Upgrades** in the main menu for prices and rank limits.
 
@@ -288,7 +288,9 @@ Rows show current rank / cap and the cost per purchase. Prerequisites are person
 
 #### Class upgrades
 
-Each costs **5 coins**, caps at **one rank** and requires the listed class. Cold coil also requires Frostbite.
+Scout also has three exclusive dash upgrades listed under controls above. Each dash throws one stone in the dash direction for 1 damage. Stones and javelins travel up to six tiles and stop at cover or the first foe.
+
+Each upgrade in the table costs **5 coins**, caps at **one rank** and requires the listed class. Cold coil also requires Frostbite.
 
 | Class | Upgrade | Effect |
 | --- | --- | --- |

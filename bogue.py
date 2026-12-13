@@ -316,6 +316,8 @@ class Game:
                 if p.dash_charges == p.dash_max:
                     p.dash_recovery = p.dash_cooldown
                 p.dash_charges -= 1
+                if self.run:
+                    forge.on_dash(self.run, p)
 
         if p.dash_time:
             step = min(dt, p.dash_time)
@@ -480,6 +482,7 @@ def draw_guide(s, g, text):
         "Auras": "Multiply rarity and aura costs. One aura from round 6, two from 16. Champion rooms may start earlier.",
         "Rarity": "All multipliers apply to the gray base stats and drops.",
         "Bosses": "Thamiel drops a Broken Crucifix. Demon adds +1 bomb and skill damage per threat digit. See class tabs.",
+        "Scout dash": "Scout only. Dash to throw a stone for 1 damage. Broken Crucifix replaces it with a javelin for 2 plus Demon bonus.",
         "Classic": "Break crates to find pickups for this round.",
     }
     text(

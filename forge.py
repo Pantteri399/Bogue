@@ -14,7 +14,7 @@ CLASSES = {
     "Knight": "+10% speed / dash and slash for 2 (1.2s)",
     "Alchemist": "Bombs slow 1s / frost nova for 1, slow 3s (6s)",
     "Warden": "+1 HP / shield nearby party for 2s (9s)",
-    "Scout": "+1 pickup range / sprint 3s and reveal secrets (8s)",
+    "Scout": "Throw a stone on dash / sprint and reveal secrets (8s)",
 }
 
 DEMON_TRAITS = {
@@ -23,7 +23,7 @@ DEMON_TRAITS = {
     "Knight": "Flaming sword reaches 30% farther",
     "Alchemist": "Nova reaches 1 tile farther and slows for 2s longer",
     "Warden": "Shields last 1s longer and heal another 0.5 HP",
-    "Scout": "Sprint lasts 4s and grants 1s of protection",
+    "Scout": "Javelin on dash / sprint 4s with 1s protection",
 }
 
 TRAITS = {
@@ -74,6 +74,12 @@ EXTRA = {
     job: [(name, desc, 1, {"Coin": 5}) for name, desc in rows]
     for job, rows in TRAITS.items()
 }
+SCOUT_DASH = [
+    ("Dash cooldown", "Recharge in 4s, then 3s (base 5s)", 2, {"Coin": 4}),
+    ("Dash charge", "Store 2 charges, then 3", 2, {"Coin": 4}),
+    ("Dash distance", "Dash 25% farther, then 40% total", 2, {"Coin": 4}),
+]
+EXTRA["Scout"].extend(SCOUT_DASH)
 REQUIRES = {
     "Cold coil": "Frostbite",
     "Permafrost": "Frostbite",
@@ -121,9 +127,6 @@ LOOT += [
     ("Tempo", "+12% skill cooldown recovery", 2, {"Coin": 5}),
     ("Satchel", "+1 blood per round", 2, {"Bone": 2}),
     ("Plating", "+0.25s immunity after damage", 2, {"Coin": 3}),
-    ("Dash cooldown", "Recharge in 4s, then 3s (base 5s)", 2, {"Coin": 4}),
-    ("Dash charge", "Store 2 charges, then 3", 2, {"Coin": 4}),
-    ("Dash distance", "Dash 25% farther, then 40% total", 2, {"Coin": 4}),
     ("Compass", "+0.5 loot pickup range", 2, {"Coin": 2}),
 ]
 BASE = CORE + LOOT
@@ -351,7 +354,40 @@ def action(r, p, dt, down):
     r.g.sound(850)
 
 
+@dataclass
+class ScoutThrow:
+    pos: complex
+    direction: complex
+    javelin: bool
+    damage: int
+    remaining: float = 6
+
+    def advance(self, r, dt):
+        # Sample the path so fast throws cannot skip cover or small foes.
+        distance = min(self.remaining, 18 * dt)
+        steps = max(1, math.ceil(distance / 0.1))
+        for _ in range(steps):
+            previous = self.pos
+            self.pos += self.direction * (distance / steps)
+            if not r.clear(tactics.cell(self.pos)):
+                return False
+            for foe in r.foes:
+                if foe.hp > 0 and abs(foe.pos - self.pos) <= foe.radius + 0.1:
+                    tactics.hit(foe, self.damage, previous)
+                    return False
+        self.remaining -= distance
+        return self.remaining > 0
+
+
+def on_dash(r, p):
+    b = p.build
+    if b.job == "Scout":
+        damage = (2 if b.demon else 1) + bonus(r, b)
+        r.throws.append(ScoutThrow(p.pos, p.dash_direction, b.demon, damage))
+
+
 def devices(r, dt):
+    r.throws = [shot for shot in r.throws if shot.advance(r, dt)]
     r.beams = [(a, b, t - dt) for a, b, t in r.beams if t > dt]
     # Fire shots travel to their target and stop if cover closes in between.
     active = []
@@ -410,6 +446,18 @@ def turret_hit(r, device, target, base):
 
 
 def paint(r, s, xy):
+    for shot in r.throws:
+        z, d = shot.pos, shot.direction
+        if shot.javelin:
+            pg.draw.line(s, "#ff8542", xy(z - 0.55 * d), xy(z), 4)
+            pg.draw.polygon(s, "#ffe8a6", [
+                xy(z + 0.12 * d), xy(z - (0.13 + 0.09j) * d),
+                xy(z - (0.13 - 0.09j) * d),
+            ])
+        else:
+            pg.draw.circle(s, "#292630", xy(z), 8)
+            pg.draw.circle(s, "#bbb2a5", xy(z), 6)
+            pg.draw.circle(s, "#fff3d4", xy(z - 0.035 - 0.04j), 2)
     for device in r.devices:
         z = device.pos
         x, y = xy(z)
@@ -640,9 +688,10 @@ def guide_pages():
         pages[f"Loot {1+i//6}"] = entries(LOOT[i : i + 6])
     pages["Classes"] = [(name, desc, "Free", "1") for name, desc in CLASSES.items()]
     for job, pool in EXTRA.items():
-        pages[job] = entries(pool) + [
+        pages[job] = entries([o for o in pool if o not in SCOUT_DASH]) + [
             ("Demon", DEMON_TRAITS[job], "Broken Crucifix", "1")
         ]
+    pages["Scout dash"] = entries(SCOUT_DASH)
     pages["Rarity"] = [
         (
             name,
