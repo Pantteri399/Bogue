@@ -6,7 +6,11 @@ import math
 import random
 
 
-def threat(round_number):
+def threat(round_number, level=0):
+    return base_threat(round_number) + (0, 2, 4)[level]
+
+
+def base_threat(round_number):
     value = 1
     for _ in range(1, min(round_number, 5)):
         value = math.ceil(value * 1.25)
@@ -147,6 +151,17 @@ class Spawn:
         )
 
 
+def unlock_round(kind):
+    return 6 if kind == "Big Demon" else 1
+
+
+def first_round(kind, level):
+    number = unlock_round(kind)
+    while threat(number, level) < BASE[kind]:
+        number += 1
+    return number
+
+
 def plan(budget, number, style, defeated=()):
     group = []
     # Roll a small shared palette once per room. Integer pricing applies
@@ -176,7 +191,7 @@ def plan(budget, number, style, defeated=()):
     choices = [
         Spawn(k, rarity, m)
         for k in BASE
-        if k != "Big Demon" or number > 5
+        if number >= unlock_round(k)
         for rarity in RARITIES
         for m in mods
     ]

@@ -8,7 +8,6 @@ import pygame as pg
 import forge
 import vault
 import encounters
-import tactics
 
 GOLD = "#ffcf62"
 
@@ -30,8 +29,6 @@ class Room:
     delay: float = 0
     reserve: int = 0
     add: str = "Demon"
-    event: str = ""
-    clock: float = 6
     opened: bool = False
     hall: bool = False
 
@@ -137,8 +134,8 @@ def deploy(room, enemy, active, blocked, players, others=()):
     return batch
 
 
-def populate(room, enemy, number, boss, defeated=()):
-    room.budget = encounters.threat(number)
+def populate(room, enemy, number, boss, defeated=(), level=0):
+    room.budget = encounters.threat(number, level)
     room.cap = min(12, max(5, room.bounds.w * room.bounds.h // 40))
     room.style = random.choice(encounters.STYLES)
     if boss:
@@ -168,7 +165,6 @@ def shape(room):
     l, t, w, h = room.bounds
     mid = l + w // 2
     layout = random.choice(("Cloister", "Gallery", "Nest"))
-    room.event = random.choice(("", "", "Web", "Vent"))
     if layout == "Gallery":
         room.lamps.extend(complex(mid + side * 2, t + 2) for side in (-1, 1))
     # Recessed walls retain one clear cross aisle at each threshold.
@@ -311,6 +307,7 @@ class Chambers:
                     r.round,
                     room.number == self.last and r.round % 5 == 0,
                     r.defeated,
+                    r.g.level,
                 )
         sites = [
             (z, room.number)
@@ -357,23 +354,6 @@ class Chambers:
         r = self.run
         for num in self.order:
             room = self.rooms[num]
-            if room.event:
-                room.clock -= r.delta
-                if room.clock <= 0:
-                    sites = [
-                        z
-                        for z in room.floor - room.thresholds
-                        if r.clear(z)
-                        and all(r.clear(z + d) for d in (1, -1, 1j, -1j))
-                        and any(abs(z - p.pos) < 6 for p in living)
-                    ]
-                    if sites:
-                        r.fields.append(
-                            tactics.Field(
-                                room.event, random.choice(sites), 0.85, 1.6, 1.5
-                            )
-                        )
-                    room.clock = 7
             if not room.pending:
                 continue
             active = [e for e in r.foes if e.room == num]

@@ -40,6 +40,31 @@ class AscentTests(unittest.TestCase):
             forge.shop_command(g, b, "done")
         self.assertEqual(g.mode, "Playing")
 
+    def test_starting_threat(self):
+        for level, budget in enumerate((1, 3, 5)):
+            g = bogue.Game()
+            g.level = level
+            g.rogue = True
+            g.action("0")
+            g.start()
+            self.assertEqual(g.run.map.rooms[1].budget, budget)
+            self.assertEqual(g.run.round, 1)
+
+    def test_guide_rounds_and_pause(self):
+        rows = bogue.GUIDE["Foes 1"] + bogue.GUIDE["Foes 2"]
+        rounds = {row[0]: row[2] for row in rows}
+        self.assertEqual(rounds["Skeleton"], "5 / 3 / 1")
+        self.assertEqual(rounds["Spider"], "4 / 2 / 1")
+        g = start()
+        g.mode = "Upgrades"
+        g.guide_return = "Paused"
+        g.page = 0
+        pg = bogue.pg
+        bogue.guide_input(g, pg.event.Event(pg.KEYDOWN, key=pg.K_DOWN))
+        self.assertEqual(g.page, 9)
+        bogue.guide_input(g, pg.event.Event(pg.KEYDOWN, key=pg.K_ESCAPE))
+        self.assertEqual(g.mode, "Paused")
+
     def test_upgrade_guide(self):
         pg = bogue.pg
         g = bogue.Game()

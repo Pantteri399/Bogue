@@ -12,7 +12,7 @@ from pygame._sdl2 import controller
 from pathlib import Path
 
 AUDIO = Path(__file__).resolve().parent / "audio"
-LEVELS = ("Easy", "Normal", "Hard")
+LEVELS = ("Easy", "Medium", "Hard")
 
 
 def cell(z):
@@ -119,6 +119,7 @@ def maze():
 class Game:
     def __init__(self):
         self.choice = 0
+        self.guide_return = "Menu"
         self.rogue = False
         self.run = None
         self.seats = []
@@ -391,14 +392,16 @@ def guide_input(g, e):
     step = 0
     if e.type == pg.KEYDOWN:
         if e.key in (pg.K_ESCAPE, pg.K_BACKSPACE, pg.K_RETURN):
-            g.mode = "Menu"
-        elif e.key in (pg.K_LEFT, pg.K_a, pg.K_UP):
+            g.mode = g.guide_return
+        elif e.key in (pg.K_UP, pg.K_DOWN):
+            step = 9
+        elif e.key in (pg.K_LEFT, pg.K_a):
             step = -1
-        elif e.key in (pg.K_RIGHT, pg.K_d, pg.K_DOWN, pg.K_TAB, pg.K_SPACE):
+        elif e.key in (pg.K_RIGHT, pg.K_d, pg.K_TAB, pg.K_SPACE):
             step = 1
     elif e.type == pg.CONTROLLERBUTTONDOWN:
         if e.button == 1:
-            g.mode = "Menu"
+            g.mode = g.guide_return
         elif e.button in (0, 10):
             step = 1
         elif e.button == 9:
@@ -407,11 +410,11 @@ def guide_input(g, e):
         step = -e.y
     elif e.type == pg.MOUSEBUTTONDOWN and e.button == 1:
         if BACK.collidepoint(e.pos):
-            g.mode = "Menu"
+            g.mode = g.guide_return
         for i, area in enumerate(TABS):
             if area.collidepoint(e.pos):
                 step = i - g.page
-    if step or g.mode == "Menu":
+    if step or g.mode != "Upgrades":
         g.page = (g.page + step) % len(GUIDE)
         g.sound(550)
 
@@ -430,7 +433,7 @@ def draw_guide(s, g, text):
         note.get(
             title,
             (
-                "Base threat before rarity and auras"
+                "Earliest possible room rolls on Easy / Medium / Hard. Each room spends its threat differently."
                 if title.startswith("Foes")
                 else "Prices and effects per rank. Class tabs require that class. Max is the rank limit."
             ),
@@ -459,7 +462,7 @@ def draw_guide(s, g, text):
     if title == "Bosses":
         headers = ("Boss", "Dodge and phase changes", "Echo cost", "Round")
     if title.startswith("Foes"):
-        headers = ("Enemy", "Counterplay", "Threat", "")
+        headers = ("Enemy", "Counterplay", "Round E / M / H", "Threat")
     row(199, headers, GOLD, 24)
     for i, entry in enumerate(GUIDE[title]):
         y = 246 + i * 54
@@ -468,7 +471,7 @@ def draw_guide(s, g, text):
         )
         row(y, entry, "#fff1d9", 25)
     text(
-        "Left / Right or stick to browse     •     Click a tab     •     Esc / B to return",
+        "Left / Right or stick to browse    •    Up / Down swaps rows    •    Esc / B to return",
         425,
         659,
         23,
@@ -478,10 +481,10 @@ def draw_guide(s, g, text):
     text("Back", *BACK.center, 28, INK)
 
 
-MENU = ["Classic", "Rogue", "How to play", "Upgrades", "Quit"]
+MENU = ["Classic", "Rogue", "How to play", "Field Guide", "Quit"]
 
 
-PAUSE = ["Resume", "Main Menu"]
+PAUSE = ["Resume", "Field Guide", "Main Menu"]
 
 
 def button(i, paused=False):
@@ -756,7 +759,8 @@ def draw(s, g, pads):
         )
         text("Esc / B back", 158, 674, 23, muted)
         text(
-            f"<   {'Enemies' if g.rogue else 'Bots'}   {LEVELS[g.level]}   >",
+            (f"<   {LEVELS[g.level]}   /   Starting threat {encounters.threat(1, g.level)}   >"
+             if g.rogue else f"<   Bots   {LEVELS[g.level]}   >"),
             560,
             674,
             29,
@@ -809,7 +813,7 @@ def draw(s, g, pads):
     text("BOGUE", 122, 32, 57, GOLD)
     text(
         (
-            f"ROGUE    /    Threat {encounters.threat(g.run.round):,}"
+            f"ROGUE    /    Threat {encounters.threat(g.run.round, g.level):,}"
             if g.run
             else "T H E    O L D    Q U A R R Y"
         ),
@@ -894,7 +898,7 @@ def draw(s, g, pads):
         dungeon.lights(g.run, s, xy)
         g.run.map.paint(s, xy, font)
         shake = g.run.shake * 8
-        width = round(882 * 15 / g.run.view)
+        width = 882
         pixels = pg.transform.smoothscale(s, (width // 2, 315))
         arena = pg.transform.scale(pixels, (width, 630))
         factor = 630 / s.get_height()
@@ -907,7 +911,7 @@ def draw(s, g, pads):
         window.blit(
             arena,
             (
-                29 + (882 - width) // 2 + round(shake * math.sin(119 * g.run.elapsed)),
+                29 + round(shake * math.sin(119 * g.run.elapsed)),
                 62 + round(shake * math.cos(87 * g.run.elapsed)),
             ),
         )
@@ -998,7 +1002,7 @@ def draw(s, g, pads):
         shade = pg.Surface((882, 630), pg.SRCALPHA)
         shade.fill((9, 10, 30, 155))
         s.blit(shade, (29, 62))
-        box(INK, 262, 214, 416, 304, 20)
+        box(INK, 262, 214, 416, 370, 20)
         text("PAUSED", 470, 263, 48, GOLD)
         for i, title in enumerate(PAUSE):
             area = button(i, True)
@@ -1006,9 +1010,9 @@ def draw(s, g, pads):
             pg.draw.rect(s, GOLD if active else "#554935", area, border_radius=12)
             text(title, *area.center, 31, INK if active else "white")
         text(
-            "Ends battle and resets scores" if g.choice else "A / Enter to select",
+            "Ends battle and resets scores" if g.choice == 2 else "A / Enter to select",
             470,
-            468,
+            536,
             23,
             "#d7c8af",
         )
@@ -1086,6 +1090,11 @@ def main():
         if game.mode == "Paused":
             if game.choice == 0:
                 game.start()
+            elif game.choice == 1:
+                game.guide_return = "Paused"
+                game.mode = "Upgrades"
+                game.page = list(GUIDE).index("Foes 1" if game.run else "Classic")
+                held.clear()
             else:
                 reset_menu()
             return
@@ -1095,6 +1104,7 @@ def main():
             pg.event.post(pg.event.Event(pg.QUIT))
         else:
             game.rogue = game.choice == 1
+            game.guide_return = "Menu"
             game.page = 0
             game.mode = ["Lobby", "Lobby", "Help", "Upgrades"][game.choice]
         game.sound(800)
@@ -1268,6 +1278,9 @@ def main():
             game.sound(550)
         horizontal = side
         vertical = menu_axis(d.imag for d in moves.values())
+        if game.mode == "Upgrades" and vertical and vertical != previous and not side:
+            game.page = (game.page + 9) % len(GUIDE)
+            game.sound(550)
         if game.mode in ("Menu", "Paused") and vertical and vertical != previous:
             navigate(vertical)
         previous = vertical

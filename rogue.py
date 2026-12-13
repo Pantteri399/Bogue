@@ -623,7 +623,6 @@ class Ascent(Build):
         living = self.alive()
         if living:
             ys = [p.pos.imag for p in living]
-            self.view = min(self.map.height, max(15, math.ceil(max(ys) - min(ys) + 4)))
             self.top = max(
                 0,
                 min(

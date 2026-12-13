@@ -573,10 +573,14 @@ def guide_pages():
         "Slime": "Avoid its hops",
         "Demon": "Keep out of bite range",
         "Skeleton": "Break line of sight to dodge bones",
-        "Big Demon": "After round 5 / sidestep the axe lane",
+        "Big Demon": "Sidestep the axe lane",
     }
     notes.update({k: v[3] for k, v in enc.CREATURES.items()})
-    enemies = [(k, v, str(enc.BASE[k]), "-") for k, v in notes.items()]
+    enemies = [
+        (kind, notes[kind], " / ".join(str(enc.first_round(kind, level))
+                                      for level in range(3)), str(cost))
+        for kind, cost in sorted(enc.BASE.items(), key=lambda item: item[1])
+    ]
     pages["Foes 1"], pages["Foes 2"] = enemies[:7], enemies[7:]
     pages["Bosses"] = [(k, v[3], str(v[1]), str(v[0])) for k, v in enc.BOSSES.items()]
     pages["Classic"] = [

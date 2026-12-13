@@ -22,13 +22,13 @@ Use Up and Down or the controller stick or D-pad to highlight a menu option. Pre
 
 During battle press Start or Escape to pause. Choose Resume or Main Menu with the stick, D-pad or arrow keys and press A / Cross or Enter. Start, B or Escape resumes directly. Main Menu ends the battle and resets scores.
 
-Open **Upgrades** in the main menu to browse effects, rank limits, costs, class skills, Classic pickups and the Rogue field guide. Switch tabs with Left or Right, the stick, D-pad, shoulder buttons or mouse. Press Escape or B to go back.
+Open **Field Guide** from the main menu or while paused to browse effects, rank limits, costs, class skills, Classic pickups and the Rogue field guide. Switch tabs with Left or Right, the stick, D-pad, shoulder buttons or mouse. Up and Down switch tab rows. Foes 1 and 2 list the earliest possible room rolls for Easy, Medium and Hard. Press Escape or B to go back.
 
 ## Movement, bots and audio
 
 Move freely with WASD, arrows, D-pad or the analog stick. Diagonals have the same maximum speed as straight movement. Bombs land at the nearest arena square.
 
-In the lobby press Left or Right on the keyboard, D-pad or stick to change all bots. Easy bots react slowly and sometimes wander. Normal is the default. All bots move at the same base speed as human players and receive identical speed boosts. Hard bots check for an escape route before dropping a bomb.
+In the lobby press Left or Right on the keyboard, D-pad or stick to change all bots. Easy bots react slowly and sometimes wander. Medium is the default. All bots move at the same base speed as human players and receive identical speed boosts. Hard bots check for an escape route before dropping a bomb.
 
 G toggles the music. Classic uses the acoustic Drift loop and Rogue uses the heavier Iron loop. M mutes or restores all audio. Keep the audio folder alongside bogue.py.
 
@@ -48,13 +48,13 @@ Walk onto a chest to launch an upgrade up to two tiles away. The player who pick
 
 ![One wing opened while the second stays dark](branch.png)
 
-The camera follows the midpoint of the living party and zooms out when players spread vertically. Open terrain stays walkable even when teammates are more than eight rows apart. Each new round restores one HP to survivors and returns fallen teammates with three HP. Losing the whole party ends the run and resets progress on retry.
+The camera follows the midpoint of the living party at a fixed height of 15 rows. Players can move off screen. Open terrain stays walkable even when teammates are more than eight rows apart. Each new round restores one HP to survivors and returns fallen teammates with three HP. Losing the whole party ends the run and resets progress on retry.
 
 Enemies cross planted bombs freely. Demons bite, skeletons throw bones that crack a crate on the first hit and break it on the second, and slimes hop freely in any direction. Every fifth round ends in a named boss fight. Watch for marked attack lanes and incoming waves.
 
 | Enemy | Shared XP | Loot |
 | --- | ---: | --- |
-| Slime | 6 | Artifact chance of 1% / 3% / 5% on Easy / Normal / Hard |
+| Slime | 6 | Artifact chance of 1% / 3% / 5% on Easy / Medium / Hard |
 | Demon | 10 | Blood |
 | Skeleton | 16 | Bone |
 | Big Demon | 45 | Blood |
@@ -65,7 +65,9 @@ XP is credited on defeat. Each level gives one point. The first level costs 20 X
 
 The HUD shows the full threat budget for each combat room in the round. Hallways and secret vaults have separate rules. Each room buys its own group. A 5-threat room might buy one gray Skeleton, one red Demon or five gray Slimes.
 
-Each early round multiplies the previous rounded budget by 1.25 and rounds up. After round 5, growth starts gently and accelerates toward 150,000. For `x = round - 5`, the budget through round 30 is `ceil(5 × exp(0.24x + kx²))`, where `k = (ln(30000) - 6) / 625`. Beyond 30 the logarithmic growth rate stays at its round 30 value.
+The table shows Easy. Medium adds 2 threat and Hard adds 4 to each round, giving starting budgets of 1, 3 and 5 respectively.
+
+Each early Easy round multiplies the previous rounded budget by 1.25 and rounds up. After round 5, growth starts gently and accelerates toward 150,000. For `x = round - 5`, the budget through round 30 is `ceil(5 × exp(0.24x + kx²))`, where `k = (ln(30000) - 6) / 625`. Beyond 30 the logarithmic growth rate stays at its round 30 value.
 
 | Round | Threat | Round | Threat | Round | Threat |
 | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -84,7 +86,7 @@ Balanced groups mix types, swarms favor smaller enemies, elites spend heavily on
 
 ### Bestiary
 
-Open **Upgrades** in the main menu. The Foes, Rarity, Auras and Bosses tabs explain attack cues and prices. Each health bar shows HP rounded up and, for rare foes, the loot multiplier. Combat keeps fractional HP. Loot multiplies the quantity of a successful drop, including Slime artifacts. Keys, drop chances and shared XP stay unchanged.
+Open **Field Guide** from the main menu or while paused. The Foes, Rarity, Auras and Bosses tabs explain attack cues and prices. Each health bar shows HP rounded up and, for rare foes, the loot multiplier. Combat keeps fractional HP. Loot multiplies the quantity of a successful drop, including Slime artifacts. Keys, drop chances and shared XP stay unchanged.
 
 | Enemy | Gray cost | Base HP | Behavior and counterplay |
 | --- | ---: | ---: | --- |
@@ -150,7 +152,7 @@ Run `python -m unittest` from the repository root after installing the requireme
 
 ## Rooms and secrets
 
-Galleries add lamps and lighter cover, nests have denser crates and cloisters have recessed edges. Some rooms periodically mark a vent or slowing web on open floor with adjacent escape tiles. Leave the gold warning ring before it fires.
+Galleries add lamps and lighter cover, nests have denser crates and cloisters have recessed edges. Webs and vents come from enemy attacks. Leave the warning ring before the attack lands.
 
 A cracked brick with a gold glint on the first room’s left wall marks a secret. Blast it open. The Scout can highlight it. A round rolls a 15% chance of the original vault and a further 25% chance of one of five optional rooms. Walk onto a labeled ring to claim a reward for your player. The first choice spends that room. None requires a key.
 
@@ -164,7 +166,7 @@ A cracked brick with a gold glint on the first room’s left wall marks a secret
 
 ### Original vault and Mimic
 
-Each round has a 15% chance of hiding a vault. Look for a cracked brick and blast it open. A safe chest gives ten coins and an upgrade. The chance of a Mimic is 20% on Easy, 35% on Normal and 50% on Hard.
+Each round has a 15% chance of hiding a vault. Look for a cracked brick and blast it open. A safe chest gives ten coins and an upgrade. The chance of a Mimic is 20% on Easy, 35% on Medium and 50% on Hard.
 
 The Mimic pulls all surviving players into the vault and seals the entrance. Dodge the fan of damaging silver coins. Defeating it reopens the vault and awards 40 XP. Open the ruby chest for 20 coins and a premium upgrade.
 

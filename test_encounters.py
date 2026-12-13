@@ -98,7 +98,7 @@ class EncounterTests(unittest.TestCase):
                     for e in room.guards
                     if not e.boss
                 )
-                self.assertEqual(total, enc.threat(number))
+                self.assertEqual(total, enc.threat(number, g.level))
                 self.assertLessEqual(len(room.guards), room.cap)
             boss = next(e for e in r.foes if e.boss)
             self.assertEqual(boss.kind, enc.milestone(number))

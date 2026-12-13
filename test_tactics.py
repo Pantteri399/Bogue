@@ -32,6 +32,20 @@ class Arena(unittest.TestCase):
         self.r.foes.append(e)
         return e
 
+    def test_offscreen_movement(self):
+        self.p.pos = 10 + 3j
+        self.q.pos = 10 + 26j
+        self.r.tick(0.1, {"1": 1j})
+        self.assertEqual(self.r.view, 15)
+        self.assertGreater(self.q.pos.imag, self.r.top + self.r.view)
+        self.assertGreater(self.q.pos.imag, 26)
+
+    def test_empty_room_has_no_periodic_fields(self):
+        self.r.delta = 1
+        for _ in range(30):
+            self.r.map.reinforce([self.p, self.q])
+        self.assertFalse(self.r.fields)
+
     def test_camera_and_solids(self):
         self.q.pos = 10 + 20j
         self.r.tick(0.1, {"0": -1j})
