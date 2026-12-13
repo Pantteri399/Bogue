@@ -3,6 +3,7 @@
 import math
 import forge
 import chambers
+import ritual
 import encounters
 import tactics
 from tactics import cell, unit
@@ -22,6 +23,8 @@ HP = {"Mimic": 6, "Demon": 1, "Slime": 1, "Skeleton": 2, "Big Demon": 5}
 XP = {"Mimic": 40, "Slime": 6, "Demon": 10, "Skeleton": 16, "Big Demon": 45}
 
 
+HP[ritual.KIND] = 5
+XP[ritual.KIND] = 45
 HP.update({k: v[1] for k, v in encounters.CREATURES.items()})
 HP.update({k: v[2] for k, v in encounters.BOSSES.items()})
 XP.update({k: min(55, 6 + v * 2) for k, v in encounters.BASE.items() if k not in XP})
@@ -62,7 +65,9 @@ class Enemy:
             base * self.stats.health * math.prod(m.health for m in effects)
         )
         self.drops = self.stats.loot * math.prod(m.loot for m in effects)
-        self.power = self.stats.damage * (2 if self.boss else 1)
+        self.power = self.stats.damage * (
+            2 if self.boss or self.kind == ritual.KIND else 1
+        )
         self.phase = 1
         self.combo = []
         self.cast = ""
@@ -186,6 +191,7 @@ class Ascent(Build):
         self.effects = []
         self.foes = []
         self.map = chambers.Chambers(self, Enemy)
+        self.left = 0
         self.top = self.map.height - 15
         self.popups = []
         self.delta = 0
@@ -253,6 +259,10 @@ class Ascent(Build):
 
     def break_box(self, z, owner=None):
         if z in self.g.crates:
+            mate = self.map.pairs.get(z)
+            if mate is not None:
+                self.g.crates.discard(mate)
+                self.cracked.discard(mate)
             self.g.crates.remove(z)
             self.cracked.discard(z)
             self.loot.append((z, "Coin"))
@@ -264,7 +274,7 @@ class Ascent(Build):
                 self.loot.append((z, "Coin"))
 
     def bone_hit(self, z):
-        if z in self.cracked:
+        if z in self.cracked or self.map.pairs.get(z) in self.cracked:
             self.break_box(z)
         else:
             self.cracked.add(z)
@@ -362,7 +372,9 @@ class Ascent(Build):
                     q.append(m)
         # Prefer off-camera tiles. A sealed summit still needs real floor.
         sites = sorted(
-            q, key=lambda z: self.top - 1.6 <= z.imag <= self.top + self.view + 0.6
+            q,
+            key=lambda z: self.top - 1.6 <= z.imag <= self.top + self.view + 0.6
+            and self.left - 1.6 <= z.real <= self.left + 21.6,
         )
         if room.add == "Slime":
             sites.sort(key=lambda z: abs(z - boss.pos))
@@ -430,6 +442,9 @@ class Ascent(Build):
         e.flash -= dt
         if e.kind == "Mimic":
             self.map.vault.attack(e, diff, dt)
+            return
+        if e.kind == ritual.KIND:
+            ritual.attack(self, e, dt)
             return
         if tactics.think(self, e, target, dt):
             return
@@ -620,15 +635,6 @@ class Ascent(Build):
                 abs(p.pos - z) < 0.66 or abs(old - z) < 0.66 for z in g.fire
             ):
                 self.hurt(p)
-        living = self.alive()
-        if living:
-            ys = [p.pos.imag for p in living]
-            self.top = max(
-                0,
-                min(
-                    self.map.height - self.view, (min(ys) + max(ys) + 1 - self.view) / 2
-                ),
-            )
         for e in self.foes[:]:
             e.immune -= dt
             hit = next((z for z in g.fire if abs(z - e.pos) < 0.5 + e.radius), None)
@@ -673,7 +679,7 @@ class Ascent(Build):
                         if e.kind in ("Shield Skeleton", "Necromancer")
                         else "Blood"
                     )
-                if e.kind in encounters.BOSSES:
+                if e.kind in encounters.BOSSES or e.kind == ritual.KIND:
                     loot = "Blood"
                 if e.kind == "Slime" and random.random() < (0.01, 0.03, 0.05)[g.level]:
                     loot = "Artifact"
@@ -758,6 +764,32 @@ class Ascent(Build):
             g.sound(145)
         else:
             self.map.process(living)
+            self.follow_party()
+
+    def fits_camera(self, player, dest):
+        # Keep a sprite margin at both edges of the moving viewport.
+        return all(
+            abs(dest.real - other.pos.real) <= 19.8
+            and abs(dest.imag - other.pos.imag) <= self.view - 1.6
+            for other in self.alive()
+            if other is not player
+        )
+
+    def follow_party(self):
+        positions = [p.pos for p in self.alive()]
+        xs = [z.real for z in positions]
+        ys = [z.imag for z in positions]
+        self.left = max(
+            self.map.left - 0.5,
+            min(self.map.right - 20.5, (min(xs) + max(xs) - 20) / 2),
+        )
+        self.top = max(
+            0,
+            min(
+                self.map.height - self.view + 0.5,
+                (min(ys) + max(ys) + 1 - self.view) / 2,
+            ),
+        )
 
     def paint(self, s, xy, font):
         dark = "#242427"
@@ -793,7 +825,14 @@ class Ascent(Build):
                     s, col, [(x, y - 14), (x + 10, y + 3), (x, y + 12), (x - 10, y + 3)]
                 )
         for z, v, _, _, source in self.shots:
-            if source and source.kind == "Wisp":
+            if source and source.kind == ritual.KIND:
+                for offset, radius, col in (
+                    (0.07, 8, "#cc462b"),
+                    (0.03, 12, "#ff852c"),
+                    (0, 8, "#fff398"),
+                ):
+                    pg.draw.circle(s, col, xy(z - offset * v), radius)
+            elif source and source.kind == "Wisp":
                 heraldry.ring(s, xy(z), 10, "#8af9ff")
             else:
                 bone(s, *xy(z), self.elapsed * 10)
@@ -853,6 +892,9 @@ def bone(s, x, y, a):
 
 
 def enemy_sprite(s, x, y, e, t):
+    if e.kind == ritual.KIND:
+        ritual.sprite(s, x, y, t, e)
+        return
     if e.kind == "Mimic":
         vault.sprite(s, x, y, e)
         return
@@ -973,7 +1015,7 @@ def bars(s, g, xy, colors, scale=1):
     for e in g.run.foes:
         x, y = xy(e.pos)
         y -= round((81 if e.radius > 0.6 else 48) * scale)
-        if not 0 <= y <= s.get_height():
+        if not (0 <= y <= s.get_height() and -50 <= x <= s.get_width() + 50):
             continue
         if e.kind == "Mimicling" and not e.revealed:
             continue

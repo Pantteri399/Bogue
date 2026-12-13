@@ -40,15 +40,15 @@ Bogue starts fullscreen with a 16:9 layout. Press F11 to toggle windowed mode. O
 
 Every party starts unbound. Choose a class after round 2 and shop after round 5. Left and Right set difficulty. Bring one to four local players. There are no bot teammates.
 
-Rounds contain one to four rooms and span 37 to 76 rows. Blast through barricades and defeat the enemy marked with a gold key in each guarded room. Narrow halls are three to five tiles wide and automatically open a connected room. At a hallway fork, one wing opens at random. Walk over the key and approach a door to unlock it automatically. Closed rooms stay dark until opened. Keys are shared.
+Rounds contain one to four rooms. The route can go left, up or right. The direction below the arena points toward the nearest available doorway. Blast through barricades and defeat the enemy marked with a gold key in each guarded room. Narrow halls are three tiles wide and automatically open a connected room. At a hallway fork, one wing opens at random. Walk over the key and approach a door to unlock it automatically. Closed rooms stay dark until opened. Keys are shared.
 
 Some four-room layouts let you pick either wing first. Use its key at the connecting side door, or return to the fork. Both wings must be opened before you can enter the last room. Gather all survivors at the final door with the last key to finish the round. The first four exits grant blessings. Every fifth exit opens the Forge.
 
-Walk onto a chest to launch an upgrade up to two tiles away. The player who picks it up keeps it. Each round has a 40% chance of no chests, a 50% chance of one and a 10% chance of two.
+Walk onto a chest to launch an upgrade up to two tiles away. The player who picks it up keeps it. In addition to hallway treasure, each round has a 40% chance of no extra chests, a 50% chance of one and a 10% chance of two.
 
 ![One wing opened while the second stays dark](branch.png)
 
-The camera follows the midpoint of the living party at a fixed height of 15 rows. Players can move off screen. Open terrain stays walkable even when teammates are more than eight rows apart. Each new round restores one HP to survivors and returns fallen teammates with three HP. Losing the whole party ends the run and resets progress on retry.
+The camera follows the midpoint of the living party at a fixed height of 15 rows. The screen edges block movement. Move together to scroll farther in either axis. Each new round restores one HP to survivors and returns fallen teammates with three HP. Losing the whole party ends the run and resets progress on retry.
 
 Enemies cross planted bombs freely. Demons bite, skeletons throw bones that crack a crate on the first hit and break it on the second, and slimes hop freely in any direction. Every fifth round ends in a named boss fight. Watch for marked attack lanes and incoming waves.
 
@@ -151,6 +151,12 @@ After a debut kill, later rooms in that run get a 12% chance to try buying one a
 Run `python -m unittest` from the repository root after installing the requirements.
 
 ## Rooms and secrets
+
+Each hallway has two open side rooms. One holds a chest. The other contains a floating **Ritual Demon**. Step inside its glowing ring to wake it and bring all surviving players into the room. The gate locks until the demon dies. You can skip the fight and keep exploring.
+
+The demon starts with 5 base HP. It calls two guards immediately, then adds a guard every six seconds up to four live guards. Step outside the slam circle or stand between the six fireball paths. Both attacks deal 2 base damage. Rarity is rolled on awakening (70% gray, 18% red, 8% orange, 3% yellow, 1% blue). Normal rarity multipliers apply. Every slam by a colored demon also summons four bats of its color.
+
+Wide timber crates occupy two adjacent tiles. A blast on either half breaks the whole crate. Skeleton hits on either half count toward the same two-hit limit.
 
 Galleries add lamps and lighter cover, nests have denser crates and cloisters have recessed edges. Webs and vents come from enemy attacks. Leave the warning ring before the attack lands.
 

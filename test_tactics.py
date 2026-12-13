@@ -32,13 +32,25 @@ class Arena(unittest.TestCase):
         self.r.foes.append(e)
         return e
 
-    def test_offscreen_movement(self):
+    def test_camera_edges(self):
         self.p.pos = 10 + 3j
-        self.q.pos = 10 + 26j
-        self.r.tick(0.1, {"1": 1j})
+        self.q.pos = 10 + 15j
+        self.g.walk(self.q, 7j)
+        self.r.follow_party()
         self.assertEqual(self.r.view, 15)
-        self.assertGreater(self.q.pos.imag, self.r.top + self.r.view)
-        self.assertGreater(self.q.pos.imag, 26)
+        self.assertGreater(self.q.pos.imag, 16)
+        self.assertLess(self.q.pos.imag, self.r.top + 14)
+        self.assertGreaterEqual(self.p.pos.imag, self.r.top + 0.3)
+        self.g.walk(self.p, 2j)
+        self.g.walk(self.q, 2j)
+        self.assertGreater(self.q.pos.imag, 18)
+        self.p.pos, self.q.pos = 1 + 8j, 18 + 8j
+        self.g.floor.update(complex(x, 8) for x in range(21, 31))
+        self.g.walk(self.q, 10)
+        self.assertLessEqual(self.q.pos.real - self.p.pos.real, 19.8)
+        self.p.alive = False
+        self.g.walk(self.q, 4)
+        self.assertGreater(self.q.pos.real, 24)
 
     def test_empty_room_has_no_periodic_fields(self):
         self.r.delta = 1

@@ -3,6 +3,7 @@
 import math
 import pygame as pg
 import encounters as enc
+import ritual
 
 INK = "#211b24"
 GOLD = "#ffda77"
@@ -45,7 +46,10 @@ def tells(r, s, xy):
         x, y = xy(e.pos)
         m = xy(e.mark)
         fraction = e.timer / e.duration
-        if e.cast in ("Dive", "Rush", "Charge", "Orb"):
+        if e.cast == "Six flames":
+            for ray in ritual.RAYS:
+                pg.draw.line(s, GOLD, (x, y), xy(e.pos + ray * 4), 3)
+        elif e.cast in ("Dive", "Rush", "Charge", "Orb"):
             for side in (-1, 1):
                 off = e.facing * 1j * side * (e.radius + 0.35)
                 pg.draw.line(s, RED, xy(e.pos + off), xy(e.mark + off), 4)

@@ -6,13 +6,13 @@ from functools import lru_cache
 import pygame as pg
 
 
-def background(floor, height):
+def background(floor, height, left=0, right=21):
     rng = random.Random(826)
-    s = pg.Surface((1260, height * 60))
+    s = pg.Surface(((right - left) * 60, height * 60))
     s.fill("#181a25")
-    for x in range(21):
+    for x in range(left, right):
         for y in range(height):
-            a, b = x * 60, y * 60
+            a, b = (x - left) * 60, y * 60
             z = complex(x, y)
             if z in floor:
                 for i in range(2):
@@ -53,14 +53,18 @@ def background(floor, height):
                         2,
                     )
             else:
-                pg.draw.rect(s, "#191724", (a, b, 60, 60))
-                pg.draw.rect(s, "#474353", (a + 1, b + 3, 57, 51), border_radius=3)
-                for i in range(2):
-                    pg.draw.rect(s, "#252333", (a + 2, b + 23 + i * 15, 55, 13))
-                pg.draw.rect(s, "#9691a0", (a + 1, b, 58, 25), border_radius=4)
-                pg.draw.rect(s, "#656272", (a + 3, b + 4, 54, 22), border_radius=3)
-                for j in (6, 48):
-                    pg.draw.rect(s, "#b19b7c", (a + j, b + 8, 5, 6))
+                # Continuous dressed stone with a bevel only at exposed edges.
+                s.blit(
+                    masonry(
+                        z - 1 in floor,
+                        z + 1 in floor,
+                        z - 1j in floor,
+                        z + 1j in floor,
+                        y % 2,
+                    ),
+                    (a, b),
+                )
+                continue
             for _ in range(24):
                 u, v = rng.randrange(54), rng.randrange(56)
                 pg.draw.rect(
@@ -154,3 +158,59 @@ def boss_cues(r, s, xy):
             p = z + d * (0.42 - t) * 14 - i * 0.22 * d
             pg.draw.circle(s, "#ff762e", xy(p), 34 - i * 4, 5)
             pg.draw.circle(s, "#ffda80", xy(p), 17 - i * 3)
+
+
+@lru_cache(32)
+def masonry(west, east, north, south, odd):
+    tile = pg.Surface((60, 60))
+    for y in range(60):
+        v = 89 - y // 6
+        if north and y < 5:
+            v += (67, 45, 28, 15, 6)[y]
+        if south and y >= 36:
+            v = 112 if y == 36 else 66 - (y - 37) * 2
+        pg.draw.line(tile, (v, v - 2, v + 14), (0, y), (59, y))
+    for x, edge in ((0, west), (59, east)):
+        if edge:
+            pg.draw.line(tile, "#9995aa", (x, 0), (x, 59), 3)
+    seam = 30 if odd else 0
+    pg.draw.line(tile, "#454354", (seam, 2), (seam, 59))
+    pg.draw.line(tile, "#6a687a", (seam + 1, 3), (seam + 1, 35))
+    if not north:
+        pg.draw.line(tile, "#424050", (0, 0), (59, 0))
+        pg.draw.line(tile, "#706e80", (0, 1), (59, 1))
+    return tile
+
+
+@lru_cache(34)
+def crate(wide, variant):
+    width = 120 if wide else 60
+    tile = pg.Surface((width, 60), pg.SRCALPHA)
+    rng = random.Random(variant)
+    tint = rng.randint(-10, 10)
+    pg.draw.rect(tile, "#362324", (2, 3, width - 4, 57), border_radius=5)
+    for i in range(4):
+        value = tint + rng.randrange(-8, 9)
+        y = 6 + i * 12
+        pg.draw.rect(
+            tile, (157 + value, 94 + value, 50 + value), (6, y, width - 12, 11)
+        )
+        for _ in range(width // 9):
+            x = rng.randrange(7, width - 20)
+            pg.draw.line(tile, "#784328", (x, y + 5), (x + 12, y + 5))
+    for i in range(width // 60):
+        a, b = i * 60 + 10, i * 60 + 50
+        if (variant + i) % 2:
+            a, b = b, a
+        pg.draw.line(tile, "#60371e", (a, 48), (b, 10), 12)
+        pg.draw.line(tile, "#cd9053", (a, 46), (b, 8), 8)
+    for y in (5, 45):
+        pg.draw.rect(tile, (183 + tint, 121 + tint, 65 + tint), (5, y, width - 10, 9))
+        pg.draw.line(tile, "#ecc389", (6, y), (width - 7, y))
+        for x in (10, width - 10):
+            pg.draw.circle(tile, "#432d20", (x, y + 4), 2)
+    if wide:
+        pg.draw.rect(tile, "#49404a", (56, 4, 8, 51))
+        for y in (10, 49):
+            pg.draw.circle(tile, "#d4b68f", (60, y), 2)
+    return tile

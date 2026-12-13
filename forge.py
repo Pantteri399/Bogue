@@ -577,12 +577,24 @@ def guide_pages():
     }
     notes.update({k: v[3] for k, v in enc.CREATURES.items()})
     enemies = [
-        (kind, notes[kind], " / ".join(str(enc.first_round(kind, level))
-                                      for level in range(3)), str(cost))
+        (
+            kind,
+            notes[kind],
+            " / ".join(str(enc.first_round(kind, level)) for level in range(3)),
+            str(cost),
+        )
         for kind, cost in sorted(enc.BASE.items(), key=lambda item: item[1])
     ]
     pages["Foes 1"], pages["Foes 2"] = enemies[:7], enemies[7:]
     pages["Bosses"] = [(k, v[3], str(v[1]), str(v[0])) for k, v in enc.BOSSES.items()]
+    pages["Bosses"].append(
+        (
+            "Ritual Demon",
+            "Enter ring to wake. Colored demons call 4 bats per slam.",
+            "Optional",
+            "Hall",
+        )
+    )
     pages["Classic"] = [
         ("+   Capacity", "Place one more bomb at a time", "Crate", "-"),
         ("R   Range", "Extend blast reach by one tile", "Crate", "-"),

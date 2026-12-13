@@ -1,4 +1,4 @@
-"""Generate connected room groups from the entrance north to the final door."""
+"""Generate connected room groups from the entrance to the final door."""
 
 from dataclasses import dataclass, field
 import math
@@ -7,6 +7,7 @@ import random
 import pygame as pg
 import forge
 import vault
+import ritual
 import encounters
 
 GOLD = "#ffcf62"
@@ -31,6 +32,7 @@ class Room:
     add: str = "Demon"
     opened: bool = False
     hall: bool = False
+    shrine: ritual.Shrine | None = None
 
 
 @dataclass
@@ -39,6 +41,7 @@ class Door:
     targets: tuple
     requires: set
     side: bool = False
+    direction: complex = -1j
 
     @property
     def center(self):
@@ -73,7 +76,7 @@ def make_room(room, boss):
         for x in range(l, l + w):
             for dy in (0, 1):
                 z = complex(x, y + dy)
-                if x in (l, l + w - 1) or (w > 10 and x in (5, 6, 14, 15)):
+                if x in (l, l + w - 1) or (w > 10 and x - l in (5, 6, 14, 15)):
                     room.floor.discard(z)
                     if dy:
                         room.lamps.append(z)
@@ -87,7 +90,7 @@ def make_room(room, boss):
     }
     room.lamps.extend([complex(l, t), complex(rect.right - 1, t)])
     if boss:
-        for x in range(8, 13):
+        for x in range(l + 8, l + 13):
             for y in range(3, 7):
                 room.floor.add(complex(x, y))
                 room.boxes.discard(complex(x, y))
@@ -140,7 +143,9 @@ def populate(room, enemy, number, boss, defeated=(), level=0):
     room.style = random.choice(encounters.STYLES)
     if boss:
         kind = encounters.milestone(number)
-        room.guards.append(enemy(kind, 9.5 + 4.5j, room=room.number, boss=True))
+        room.guards.append(
+            enemy(kind, room.bounds.left + 9.5 + 4.5j, room=room.number, boss=True)
+        )
         room.add = {
             "Slime King": "Slime",
             "Bone Emperor": "Skeleton",
@@ -198,18 +203,31 @@ def shape(room):
 def corridor(room):
     room.hall = True
     l, t, w, h = room.bounds
-    width = random.randint(3, 5)
-    room.floor = set()
-    room.guards = []
+    cy = t + h // 2
+    # Solid partitions leave just one two-tile entrance on each side.
+    room.floor = {
+        complex(l + x, y)
+        for x in range(w)
+        for y in range(t, t + h)
+        if y < t + 2
+        or y >= t + h - 3
+        or 9 <= x <= 11
+        or (abs(y - cy) <= 4 and x not in (8, 12))
+        or y in (cy, cy + 1)
+    }
     room.boxes.clear()
-    room.lamps = []
-    for y in range(h):
-        left = 10 - width // 2 + round(math.sin(y * 0.52) * 2)
-        for x in range(21):
-            if y < 2 or y >= h - 3 or left <= x < left + width:
-                room.floor.add(complex(x, t + y))
-        if y % 4 == 2:
-            room.lamps.append(complex(left - 1, t + y))
+    room.lamps = [complex(l + x, cy + dy) for x in (8, 12) for dy in (-2, 3)]
+    room.shrine = ritual.Shrine(room, random.choice((-1, 1)))
+
+
+def route(n):
+    # A row can extend in either direction, but never back over itself.
+    steps = []
+    previous = -1j
+    for _ in range(n - 1):
+        previous = random.choice([d for d in (-1, -1j, 1) if d != -previous])
+        steps.append(previous)
+    return steps
 
 
 class Chambers:
@@ -220,47 +238,63 @@ class Chambers:
         self.rooms = {}
         self.doors = []
         self.chests = {}
+        self.pairs = {}
         n = count or random.choices((1, 2, 3, 4), (1, 3, 4, 5))[0]
         split = n == 4 and (random.random() < 0.65 if branch is None else branch)
         rest = list(range(2, n + 1))
         random.shuffle(rest)
         groups = [[1], rest[:2], rest[2:]] if split else [[1]] + [[i] for i in rest]
         self.last = groups[-1][0]
-        heights = [36] if n == 1 else [21] + [16] * (len(groups) - 2) + [19]
-        self.height = sum(heights) + len(groups)
-        bottom = self.height
+        steps = [-1j, -1j] if split else route(n)
+        h = 36 if n == 1 else 21
+        self.height = (1 + steps.count(-1j)) * (h + 1)
+        top = self.height - h
+        left = 0
         prior = set()
-        for layer, (ids, h) in enumerate(zip(groups, heights)):
-            top = bottom - h
+        for layer, ids in enumerate(groups):
+            if layer:
+                direction = steps[layer - 1]
+                previous = groups[layer - 1]
+                if direction == -1j:
+                    top -= h + 1
+                    branches = max(len(previous), len(ids))
+                    for side in range(branches):
+                        cx = left + (
+                            4 + side * 12
+                            if branches == 2
+                            else random.choice([4, 10, 16])
+                        )
+                        width = random.randint(2, 4)
+                        tiles = [
+                            complex(cx - width // 2 + j, top + h) for j in range(width)
+                        ]
+                        self.doors.append(
+                            Door(tiles, (ids[side % len(ids)],), prior.copy())
+                        )
+                else:
+                    x = left + (21 if direction == 1 else -1)
+                    tiles = [complex(x, top + h - j) for j in (2, 3)]
+                    self.doors.append(
+                        Door(tiles, tuple(ids), prior.copy(), direction=direction)
+                    )
+                    left += direction * 22
             for index, num in enumerate(ids):
-                left, width = (11 * index, 10) if len(ids) == 2 else (0, 21)
-                room = Room(num, layer, pg.Rect(left, top, width, h))
+                width = 10 if len(ids) == 2 else 21
+                room = Room(num, layer, pg.Rect(left + 11 * index, top, width, h))
                 self.rooms[num] = room
                 make_room(room, num == self.last and r.round % 5 == 0)
-            if layer:
-                previous = groups[layer - 1]
-                for side in range(max(len(previous), len(ids))):
-                    cx = (
-                        4 + side * 12
-                        if max(len(previous), len(ids)) == 2
-                        else random.choice([4, 10, 16])
-                    )
-                    width = random.randint(2, 4)
-                    tiles = [complex(cx - width // 2 + j, bottom) for j in range(width)]
-                    self.doors.append(
-                        Door(tiles, (ids[side % len(ids)],), prior.copy())
-                    )
             if len(ids) == 2:
                 self.doors.append(
                     Door(
-                        [complex(10, top + j) for j in range(1, 4)],
+                        [complex(left + 10, top + j) for j in range(1, 4)],
                         tuple(ids),
                         prior.copy(),
                         True,
                     )
                 )
             prior.update(ids)
-            bottom = top - 1
+        self.left = min(room.bounds.left for room in self.rooms.values())
+        self.right = max(room.bounds.right for room in self.rooms.values())
         for room in self.rooms.values():
             if room.number == self.last and r.round % 5 == 0:
                 continue
@@ -282,7 +316,7 @@ class Chambers:
             corridor(self.rooms[1])
         r.relics = []
         r.found = set()
-        self.exit = Door([complex(x, 0) for x in range(9, 13)], (), prior)
+        self.exit = Door([complex(left + x, 0) for x in range(9, 13)], (), prior)
         self.doors.append(self.exit)
         for room in self.rooms.values():
             for door in self.doors:
@@ -298,6 +332,16 @@ class Chambers:
             z = complex(x, self.height - 3)
             spawn.floor.add(z)
             spawn.boxes.discard(z)
+        # Pair existing adjacent cells without blocking any extra paths.
+        for room in self.rooms.values():
+            for z in sorted(room.boxes, key=lambda z: (z.imag, z.real)):
+                if (
+                    z not in self.pairs
+                    and z + 1 in room.boxes
+                    and random.random() < 0.55
+                ):
+                    self.pairs[z] = z + 1
+                    self.pairs[z + 1] = z
         self.enemy = enemy
         for room in self.rooms.values():
             if not room.hall:
@@ -313,11 +357,15 @@ class Chambers:
             (z, room.number)
             for room in self.rooms.values()
             for z in room.floor - room.boxes
-            if room.bounds.top + 1 <= z.imag < room.bounds.bottom - 3
+            if not room.hall
+            and room.bounds.top + 1 <= z.imag < room.bounds.bottom - 3
             and abs(z.real - room.bounds.centerx) > 1
             and all(abs(e.pos - z) > 1.5 for e in room.guards)
         ]
         self.chests = dict(random.sample(sites, chest_count(random.random())))
+        for room in self.rooms.values():
+            if room.hall:
+                self.chests[room.shrine.treasure] = room.number
         r.g.floor = set()
         r.g.crates = set()
         r.torches = []
@@ -384,10 +432,9 @@ class Chambers:
     def exposed(self, door):
         if door.side:
             return any(self.rooms[i].opened for i in door.targets)
-        # Each branch has an independent approach to the upper threshold.
+        approach = door.center - door.direction
         return any(
-            room.opened
-            and room.bounds.collidepoint(door.center.real, door.center.imag + 1)
+            room.opened and room.bounds.collidepoint(approach.real, approach.imag)
             for room in self.rooms.values()
         )
 
@@ -403,6 +450,10 @@ class Chambers:
         vault.collect(r, living)
         if self.vault.state == "fight":
             return
+        for num in self.order:
+            shrine = self.rooms[num].shrine
+            if shrine and shrine.tick(r, living):
+                return
         self.reinforce(living)
         for z, num in list(self.chests.items()):
             if self.rooms[num].opened and any(abs(p.pos - z) < 0.85 for p in living):
@@ -452,6 +503,8 @@ class Chambers:
                 s.fill(
                     "#06070c", (x - 30, y - 30, room.bounds.w * 60, room.bounds.h * 60)
                 )
+            elif room.shrine:
+                room.shrine.paint(s, xy, r.elapsed, font)
         for z, num in self.chests.items():
             if not self.rooms[num].opened:
                 continue

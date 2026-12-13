@@ -268,6 +268,8 @@ class Game:
                 if not step:
                     continue
                 dest = p.pos + step
+                if self.run and not self.run.fits_camera(p, dest):
+                    continue
                 center = cell(dest)
                 blocked = False
                 for off in (0, 1, -1, 1j, -1j, 1 + 1j, 1 - 1j, -1 + 1j, -1 - 1j):
@@ -426,7 +428,7 @@ def draw_guide(s, g, text):
         "Classes": "Round 2 / passive and active skill. Hold E, Right Ctrl or controller X.",
         "Auras": "Multiply rarity and aura costs. One aura from round 6, two from 16. Champion rooms may start earlier.",
         "Rarity": "All multipliers apply to the gray base stats and drops.",
-        "Bosses": "Defeat on debut to unlock rare echoes in later rooms. Cost is for a gray echo.",
+        "Bosses": "Defeat scheduled bosses to unlock echoes. The hall demon seals its room until it falls.",
         "Classic": "Break crates to find pickups for this round.",
     }
     text(
@@ -460,7 +462,7 @@ def draw_guide(s, g, text):
     if title in ("Rarity", "Auras"):
         headers = ("Name", "Effect", "Threat", "Loot")
     if title == "Bosses":
-        headers = ("Boss", "Dodge and phase changes", "Echo cost", "Round")
+        headers = ("Boss", "Dodge and phase changes", "Echo cost", "Debut")
     if title.startswith("Foes"):
         headers = ("Enemy", "Counterplay", "Round E / M / H", "Threat")
     row(199, headers, GOLD, 24)
@@ -759,8 +761,11 @@ def draw(s, g, pads):
         )
         text("Esc / B back", 158, 674, 23, muted)
         text(
-            (f"<   {LEVELS[g.level]}   /   Starting threat {encounters.threat(1, g.level)}   >"
-             if g.rogue else f"<   Bots   {LEVELS[g.level]}   >"),
+            (
+                f"<   {LEVELS[g.level]}   /   Starting threat {encounters.threat(1, g.level)}   >"
+                if g.rogue
+                else f"<   Bots   {LEVELS[g.level]}   >"
+            ),
             560,
             674,
             29,
@@ -832,23 +837,37 @@ def draw(s, g, pads):
     box("#a47c4b", 21, 54, 898, 646, 8)
     box("#211e19", 24, 57, 892, 640, 6)
     window = s
-    if g.landscape is None:
-        g.landscape = (
-            dungeon.background(g.floor, g.run.map.height)
-            if g.run
-            else landscape(g.floor)
-        )
-    offset = round(g.run.top * 60) if g.run else 0
-    s = g.landscape.subsurface(
-        (0, offset, W * 60, (g.run.view if g.run else H) * 60)
-    ).copy()
+    offset = pan = 0
+    if g.run:
+        m = g.run.map
+        if g.landscape is None:
+            g.landscape = dungeon.background(
+                g.floor, m.height + 1, m.left - 1, m.right + 1
+            )
+        offset = round(g.run.top * 60)
+        pan = round(g.run.left * 60)
+        s = g.landscape.subsurface(
+            (pan - (m.left - 1) * 60, offset, W * 60, g.run.view * 60)
+        ).copy()
+    else:
+        if g.landscape is None:
+            g.landscape = landscape(g.floor)
+        s = g.landscape.copy()
 
     def xy(z):
-        return round(30 + 60 * z.real), round(30 + 60 * z.imag) - offset
+        return round(30 + 60 * z.real) - pan, round(30 + 60 * z.imag) - offset
 
     for z in g.crates:
         x, y = xy(z)
-        s.blit(terrain("crate", int(z.real + z.imag * W) % 17), (x - 30, y - 30))
+        variant = int(z.real + z.imag * W) % 17
+        if g.run:
+            mate = m.pairs.get(z)
+            if mate in g.crates and mate.real < z.real:
+                continue
+            tile = dungeon.crate(mate in g.crates, variant)
+        else:
+            tile = terrain("crate", variant)
+        s.blit(tile, (x - 30, y - 30))
     for z in g.items.keys() | g.bombs.keys():
         x, y = xy(z)
         if z in g.items:
@@ -978,7 +997,28 @@ def draw(s, g, pads):
             )
             box("#493e30", 972, 547 + i * 42, 250, 6, 3)
             box(COLORS[i], 972, 547 + i * 42, int(250 * b.xp / b.threshold), 6, 3)
-        text("Hold X / E / Right Ctrl for skills", 262, 710, 21)
+        text("Hold X / E / Right Ctrl for skills", 202, 710, 21)
+        routes = [
+            d for d in m.doors if m.exposed(d) and (m.pending(d) or not d.targets)
+        ]
+        if routes:
+            door = min(
+                routes,
+                key=lambda d: abs(d.center - complex(g.run.left + 10, g.run.top + 7)),
+            )
+            delta = door.center - complex(g.run.left + 10, g.run.top + 7)
+            direction = (
+                ("Left" if delta.real < 0 else "Right")
+                if abs(delta.real) > abs(delta.imag)
+                else ("Up" if delta.imag < 0 else "Down")
+            )
+            text(
+                f"{'Door' if door.targets else 'Exit'}  /  {direction}",
+                506,
+                710,
+                21,
+                GOLD,
+            )
     else:
         text("Drop controls", 1097, 534, 25, GOLD)
         for i, line in enumerate(

@@ -194,11 +194,11 @@ class AscentTests(unittest.TestCase):
             r.map.open_room(k)
         r.foes.clear()
         r.map.keys = 1
-        g.players[0].pos = 10 + 1j
-        g.players[1].pos = 10 + 6j
+        g.players[0].pos = r.map.exit.tiles[1] + 1j
+        g.players[1].pos = r.map.exit.tiles[1] + 6j
         g.tick(0.01, {})
         self.assertEqual(r.round, 1)
-        g.players[1].pos = 11 + 1j
+        g.players[1].pos = r.map.exit.tiles[2] + 1j
         g.tick(0.01, {})
         self.assertEqual(len(g.players), 2)
         self.complete_choices(g)
@@ -385,7 +385,7 @@ class AscentTests(unittest.TestCase):
             for num in r.map.rooms:
                 r.map.open_room(num)
             r.foes.clear()
-            g.players[0].pos = 10 + 1j
+            g.players[0].pos = r.map.exit.tiles[1] + 1j
             g.tick(0.01, {})
             self.assertEqual(g.mode, "Playing")
             r.map.keys = 1
@@ -463,11 +463,11 @@ class AscentTests(unittest.TestCase):
         g = start()
         r = g.run
         p = g.players[0]
-        p.pos = 10 + 8j
+        p.pos = r.map.exit.center + 8j
         for num in r.map.rooms:
             r.map.open_room(num)
         r.map.rooms[r.map.last].reserve = 2
-        e = Enemy("Big Demon", 9.5 + 4.5j, room=r.map.last, boss=True)
+        e = Enemy("Big Demon", r.map.exit.center - 1 + 4.5j, room=r.map.last, boss=True)
         r.foes = [e]
         g.tick(0.02, {})
         self.assertTrue(e.ranged and e.windup)
@@ -493,6 +493,7 @@ class AscentTests(unittest.TestCase):
             if kind not in (
                 "Mimic",
                 "Mimicling",
+                "Ritual Demon",
                 "Dungeon Heart",
                 "The Forgotten Knight",
                 "Slime King",
