@@ -61,7 +61,8 @@ class AscentTests(unittest.TestCase):
         g.page = 0
         pg = bogue.pg
         bogue.guide_input(g, pg.event.Event(pg.KEYDOWN, key=pg.K_DOWN))
-        self.assertEqual(g.page, 9)
+        self.assertEqual(bogue.TABS[g.page].x, bogue.TABS[0].x)
+        self.assertGreater(bogue.TABS[g.page].y, bogue.TABS[0].y)
         bogue.guide_input(g, pg.event.Event(pg.KEYDOWN, key=pg.K_ESCAPE))
         self.assertEqual(g.mode, "Paused")
 

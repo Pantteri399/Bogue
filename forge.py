@@ -121,6 +121,9 @@ LOOT += [
     ("Tempo", "+12% skill cooldown recovery", 2, {"Coin": 5}),
     ("Satchel", "+1 blood per round", 2, {"Bone": 2}),
     ("Plating", "+0.25s immunity after damage", 2, {"Coin": 3}),
+    ("Dash cooldown", "Recharge in 4s, then 3s (base 5s)", 2, {"Coin": 4}),
+    ("Dash charge", "Store 2 charges, then 3", 2, {"Coin": 4}),
+    ("Dash distance", "Dash 25% farther, then 40% total", 2, {"Coin": 4}),
     ("Compass", "+0.5 loot pickup range", 2, {"Coin": 2}),
 ]
 BASE = CORE + LOOT

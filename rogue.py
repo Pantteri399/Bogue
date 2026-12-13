@@ -209,6 +209,10 @@ class Ascent(Build):
             p.pos = complex([10, 8, 12, 6][i], self.map.height - 3)
             b = p.build = self.builds[i]
             b.apply(p)
+            p.dash_max = p.dash_charges = 1 + b.ranks["Dash charge"]
+            p.dash_cooldown = 5 - b.ranks["Dash cooldown"]
+            p.dash_range = 2 * (1, 1.25, 1.4)[b.ranks["Dash distance"]]
+            p.dash_time = p.dash_recovery = 0
             if b.ranks["Satchel"]:
                 b.bag["Blood"] += b.ranks["Satchel"]
             if b.ranks["Transmute"]:
@@ -624,12 +628,9 @@ class Ascent(Build):
             p.guard -= dt
             p.chill -= dt
             p.sprint -= dt
-            g.walk(
-                p,
-                d
-                / max(1, abs(d))
-                * p.travel_distance(dt)
-                * (1.55 if p.sprint > 0 else 1)
+            g.move_player(
+                i, d, dt,
+                (1.55 if p.sprint > 0 else 1)
                 * (0.5 if p.chill > 0 else 1),
             )
             travel = p.pos - old

@@ -24,6 +24,8 @@ def overlaps(z, block):
     return abs(d.real) < 0.805 and abs(d.imag) < 0.805
 
 
+DASH_KEYS = {pg.K_LALT: "WASD", pg.K_RALT: "Arrows"}
+DASH_DURATION = 0.18
 DIR = (1, -1, 1j, -1j)
 COLORS = ["#66cbd4", "#ef8266", "#f8cf61", "#bca0ef"]
 INK = "#25221c"
@@ -45,6 +47,14 @@ class Player:
     facing: complex = 0
     stride: float = 0
     goal: complex | None = None
+
+    dash_max: int = 1
+    dash_charges: int = 1
+    dash_cooldown: float = 5
+    dash_range: float = 2
+    dash_recovery: float = 0
+    dash_time: float = 0
+    dash_direction: complex = 0
 
     def travel_distance(self, dt):
         return dt * 0.5 / self.speed
@@ -134,6 +144,7 @@ class Game:
             tone(f).play()
 
     def board(self):
+        self.dash_requests = set()
         self.players = [Player(z) for z in SPAWNS]
         self.floor, self.crates = maze()
         self.landscape = None
@@ -284,6 +295,36 @@ class Game:
                 if not blocked:
                     p.pos = dest
 
+    def move_player(self, i, direction, dt, speed=1):
+        p = self.players[i]
+        if p.dash_charges < p.dash_max:
+            p.dash_recovery -= dt
+            if p.dash_recovery <= 1e-9:
+                p.dash_charges += 1
+                if p.dash_charges < p.dash_max:
+                    p.dash_recovery += p.dash_cooldown
+                else:
+                    p.dash_recovery = 0
+
+        seat = self.seats[i]
+        if seat in self.dash_requests:
+            self.dash_requests.remove(seat)
+            if p.dash_charges and not p.dash_time:
+                aim = direction or p.facing or 1
+                p.dash_direction = aim / abs(aim)
+                p.dash_time = DASH_DURATION
+                if p.dash_charges == p.dash_max:
+                    p.dash_recovery = p.dash_cooldown
+                p.dash_charges -= 1
+
+        if p.dash_time:
+            step = min(dt, p.dash_time)
+            self.walk(p, p.dash_direction * p.dash_range * step / DASH_DURATION)
+            p.dash_time -= step
+            dt -= step
+        if dt > 0:
+            self.walk(p, direction / max(1, abs(direction)) * p.travel_distance(dt) * speed)
+
     def drive_bot(self, i, p, dt):
         p.wait -= dt
         if p.wait > 0:
@@ -350,7 +391,7 @@ class Game:
                     self.drive_bot(i, p, dt)
                 else:
                     d = moves.get(self.seats[i], 0)
-                    self.walk(p, d / max(1, abs(d)) * p.travel_distance(dt))
+                    self.move_player(i, d, dt)
             travel = p.pos - old
             if travel:
                 p.facing = travel / abs(travel)
@@ -386,8 +427,18 @@ def font(size):
 
 
 GUIDE = forge.guide_pages()
-TABS = [pg.Rect(26 + i % 9 * 119, 99 + i // 9 * 37, 114, 33) for i in range(len(GUIDE))]
+GUIDE_COLUMNS = 10
+TABS = [
+    pg.Rect(26 + i % GUIDE_COLUMNS * 107, 99 + i // GUIDE_COLUMNS * 37, 102, 33)
+    for i in range(len(GUIDE))
+]
 BACK = pg.Rect(897, 635, 196, 48)
+
+
+def guide_vertical(page):
+    column = page % GUIDE_COLUMNS
+    below = column + GUIDE_COLUMNS
+    return below if page == column and below < len(GUIDE) else column
 
 
 def guide_input(g, e):
@@ -396,7 +447,7 @@ def guide_input(g, e):
         if e.key in (pg.K_ESCAPE, pg.K_BACKSPACE, pg.K_RETURN):
             g.mode = g.guide_return
         elif e.key in (pg.K_UP, pg.K_DOWN):
-            step = 9
+            step = guide_vertical(g.page) - g.page
         elif e.key in (pg.K_LEFT, pg.K_a):
             step = -1
         elif e.key in (pg.K_RIGHT, pg.K_d, pg.K_TAB, pg.K_SPACE):
@@ -448,7 +499,7 @@ def draw_guide(s, g, text):
     for i, (name, area) in enumerate(zip(GUIDE, TABS)):
         active = i == g.page
         pg.draw.rect(s, GOLD if active else "#514433", area, border_radius=9)
-        text(name, *area.center, 18, INK if active else "white")
+        text(name, *area.center, 16, INK if active else "white")
 
     def row(y, values, color, size):
         for x, w, value in zip((38, 248, 816, 1018), (205, 555, 192, 75), values):
@@ -785,7 +836,7 @@ def draw(s, g, pads):
                     "Join with A / Cross or Space. Use Right Shift + Space for arrows.",
                     "WASD + Space     /     Arrow keys + Right Shift",
                     "Controller stick or D-pad + A / Cross",
-                    "Drop a bomb and move around a corner to dodge the blast.",
+                    "Dash with Left Alt (WASD), Right Alt (arrows) or B / Circle.",
                     "Classic crates hide upgrades. Rogue crates drop coins.",
                     "Enter / Start to play or pause     M for sound",
                 ]
@@ -943,9 +994,14 @@ def draw(s, g, pads):
         box("#504536", 966, h - 23, 262, 46)
         text(f"P{i + 1}", 994, h, 26, col)
         name = g.seats[i] if i < len(g.seats) else "CPU"
-        if g.run and p.alive and p.build.demon:
-            text(name, 1090, h - 8, 21)
-            text(f"Demon +{forge.bonus(g.run,p.build)}", 1090, h + 10, 18, "#ff9954")
+        if p.alive and i < len(g.seats):
+            if g.run and p.build.demon:
+                name += f"  Demon +{forge.bonus(g.run,p.build)}"
+            text(name, 1090, h - 9, 18)
+            status = f"Dash {p.dash_charges}/{p.dash_max}"
+            if p.dash_recovery:
+                status += f"  {math.ceil(p.dash_recovery)}s"
+            text(status, 1090, h + 10, 18, col)
         else:
             text(name if p.alive else "OUT", 1090, h)
         health = f"{p.hp:g}/{p.build.maxhp:g}" if g.run else str(g.wins[i])
@@ -1163,6 +1219,7 @@ def main():
     held = []
     while True:
         dt = min(0.06, clock.tick(60) / 1000)
+        game.dash_requests.clear()
         for e in pg.event.get():
             if e.type == pg.KEYDOWN and e.key == pg.K_F11:
                 output, view, fullscreen = display(not fullscreen)
@@ -1278,6 +1335,8 @@ def main():
                 continue
             if e.type == pg.CONTROLLERBUTTONDOWN and e.instance_id in pads:
                 name = pads[e.instance_id][0]
+                if e.button == pg.CONTROLLER_BUTTON_B and game.mode == "Playing":
+                    game.dash_requests.add(name)
                 if e.button == 0:
                     game.action(name)
                 if e.button == 6:
@@ -1295,6 +1354,8 @@ def main():
                 game.start()
             if e.type == pg.KEYDOWN and e.key not in held:
                 held.append(e.key)
+                if game.mode == "Playing" and e.key in DASH_KEYS:
+                    game.dash_requests.add(DASH_KEYS[e.key])
                 if e.key == pg.K_SPACE:
                     game.action(
                         "Arrows"
@@ -1323,7 +1384,7 @@ def main():
         horizontal = side
         vertical = menu_axis(d.imag for d in moves.values())
         if game.mode == "Upgrades" and vertical and vertical != previous and not side:
-            game.page = (game.page + 9) % len(GUIDE)
+            game.page = guide_vertical(game.page)
             game.sound(550)
         if game.mode in ("Menu", "Paused") and vertical and vertical != previous:
             navigate(vertical)
