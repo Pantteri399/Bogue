@@ -17,10 +17,10 @@ CLASSES = {
     "Scout": "Throw a stone on dash / sprint and reveal secrets (8s)",
 }
 
-DEMON_TRAITS = {
+HOLY_TRAITS = {
     "Demolitionist": "Burst radius +40% and cooldown reduced to 5s",
     "Engineer": "Fire turret shoots every 0.8s for 2 base damage",
-    "Knight": "Flaming sword reaches 30% farther",
+    "Knight": "Radiant sword reaches 30% farther",
     "Alchemist": "Nova reaches 1 tile farther and slows for 2s longer",
     "Warden": "Shields last 1s longer and heal another 0.5 HP",
     "Scout": "Javelin on dash / sprint 4s with 1s protection",
@@ -234,7 +234,7 @@ def buy(b, i):
 
 
 def bonus(r, b):
-    return len(str(r.threat)) if b.demon else 0
+    return len(str(r.threat)) if b.holy else 0
 
 
 @dataclass(eq=False)
@@ -309,7 +309,7 @@ def action(r, p, dt, down):
         r.g.walk(p, p.aim * (0.55 + 0.6 * k["Lunge"]))
         for e in near:
             if (
-                abs(e.pos - p.pos) < (2.6 if b.demon else 2)
+                abs(e.pos - p.pos) < (2.6 if b.holy else 2)
                 and ((e.pos - p.pos) * p.aim.conjugate()).real >= -0.4
             ):
                 tactics.hit(e, 2 + k["Tempered edge"] + bonus(r, b), p.pos)
@@ -322,13 +322,13 @@ def action(r, p, dt, down):
         radius = 3 + k["Sanctuary"] * 2
         for q in r.alive():
             if abs(q.pos - p.pos) <= radius:
-                q.guard = max(q.guard, 2 + k["Bastion"] + b.demon)
-                q.hp = min(q.build.maxhp, q.hp + 0.5 * (k["Mending"] + b.demon))
+                q.guard = max(q.guard, 2 + k["Bastion"] + b.holy)
+                q.hp = min(q.build.maxhp, q.hp + 0.5 * (k["Mending"] + b.holy))
         damage = k["Rebuke"]
     elif b.job == "Scout":
         p.cool = 8 - 2 * k["Quickstep"]
-        p.sprint = 3 + b.demon
-        if b.demon:
+        p.sprint = 3 + b.holy
+        if b.holy:
             p.guard = max(p.guard, 1)
         v = r.map.vault
         if v.state == "hidden":
@@ -337,20 +337,20 @@ def action(r, p, dt, down):
         radius, damage = 3, 0
     elif b.job == "Alchemist":
         p.cool = 6
-        radius, damage = 3 + k["Frost ring"] + b.demon, 1
+        radius, damage = 3 + k["Frost ring"] + b.holy, 1
     else:
-        p.cool = 5 if b.demon else 6
-        radius, damage = (2.5 + k["Wide burst"]) * (1.4 if b.demon else 1), 2
+        p.cool = 5 if b.holy else 6
+        radius, damage = (2.5 + k["Wide burst"]) * (1.4 if b.holy else 1), 2
     damage += bonus(r, b)
     for e in near:
         if abs(e.pos - p.pos) <= radius:
             if damage:
                 tactics.hit(e, damage, p.pos)
             if b.job == "Alchemist":
-                e.slow = max(e.slow, 3 + 2 * (k["Deep freeze"] + b.demon))
+                e.slow = max(e.slow, 3 + 2 * (k["Deep freeze"] + b.holy))
             if k["Tripwire"]:
                 e.slow = max(e.slow, 2)
-    r.fields.append(tactics.Field("Skill", p.pos, radius, 0, 0.32))
+    r.fields.append(tactics.Field("Skill", p.pos, radius, 0, 0.32, p))
     r.g.sound(850)
 
 
@@ -382,8 +382,8 @@ class ScoutThrow:
 def on_dash(r, p):
     b = p.build
     if b.job == "Scout":
-        damage = (2 if b.demon else 1) + bonus(r, b)
-        r.throws.append(ScoutThrow(p.pos, p.dash_direction, b.demon, damage))
+        damage = (2 if b.holy else 1) + bonus(r, b)
+        r.throws.append(ScoutThrow(p.pos, p.dash_direction, b.holy, damage))
 
 
 def devices(r, dt):
@@ -430,8 +430,8 @@ def devices(r, dt):
                 r.effects.append((z, d, 0.35))
         else:
             device.flash = 0.14
-            device.cooldown = 0.8 if b.demon else 1.25
-            if b.demon:
+            device.cooldown = 0.8 if b.holy else 1.25
+            if b.holy:
                 r.firebolts.append((z, target, device))
             else:
                 turret_hit(r, device, target, 1)
@@ -449,11 +449,16 @@ def paint(r, s, xy):
     for shot in r.throws:
         z, d = shot.pos, shot.direction
         if shot.javelin:
-            pg.draw.line(s, "#ff8542", xy(z - 0.55 * d), xy(z), 4)
-            pg.draw.polygon(s, "#ffe8a6", [
-                xy(z + 0.12 * d), xy(z - (0.13 + 0.09j) * d),
-                xy(z - (0.13 - 0.09j) * d),
-            ])
+            pg.draw.line(s, "#ffdb55", xy(z - 0.55 * d), xy(z), 4)
+            pg.draw.polygon(
+                s,
+                "#ffe8a6",
+                [
+                    xy(z + 0.12 * d),
+                    xy(z - (0.13 + 0.09j) * d),
+                    xy(z - (0.13 - 0.09j) * d),
+                ],
+            )
         else:
             pg.draw.circle(s, "#292630", xy(z), 8)
             pg.draw.circle(s, "#bbb2a5", xy(z), 6)
@@ -466,7 +471,7 @@ def paint(r, s, xy):
         if device.mine:
             pg.draw.circle(s, "#ff6553", (x, y), 6)
             continue
-        color = "#ff8535" if device.owner.build.demon else "#76ffe5"
+        color = "#ffe56b" if device.owner.build.holy else "#76ffe5"
         muzzle = xy(z + device.aim * (0.56 - device.flash))
         pg.draw.line(s, "#18202e", (x, y), muzzle, 15)
         pg.draw.line(s, "#8397a7", (x, y), muzzle, 9)
@@ -477,7 +482,7 @@ def paint(r, s, xy):
             pg.draw.circle(s, "#fffad2", muzzle, 5)
     for pos, target, _ in r.firebolts:
         d = tactics.unit(target.pos - pos)
-        for i, col in enumerate(("#fff5a8", "#ff9f20", "#e64416")):
+        for i, col in enumerate(("#fff5a8", "#ffdc54", "#d49722")):
             pg.draw.circle(s, col, xy(pos - i * 0.14 * d), 9 - i * 2)
     for a, b, t in r.beams:
         pg.draw.line(s, "#a4fff9", xy(a), xy(b), 5)
@@ -487,17 +492,17 @@ def paint(r, s, xy):
             angle = (0.11 - p.slash) * 12 if cleave else 0
             d = p.aim * complex(math.cos(angle), math.sin(angle))
             h = p.pos + d * 0.46
-            reach = 2.6 if p.build.demon else 2
+            reach = 2.6 if p.build.holy else 2
             tip = p.pos + d * reach
-            if p.build.demon:
+            if p.build.holy:
                 for i in range(10):
                     point = h + (tip - h) * i / 10
                     flame = point - d * 0.18 + d * 0.18j * math.sin(40 * r.elapsed + i)
-                    pg.draw.line(s, "#ff5425", xy(point), xy(flame), 14)
-                    pg.draw.circle(s, "#ffaa26", xy(point), 10)
+                    pg.draw.line(s, "#ffc436", xy(point), xy(flame), 14)
+                    pg.draw.circle(s, "#ffe78a", xy(point), 10)
             pg.draw.polygon(
                 s,
-                "#fff3a4" if p.build.demon else "#d4f4ff",
+                "#fff3a4" if p.build.holy else "#d4f4ff",
                 [xy(h + 0.11j * d), xy(tip), xy(h - 0.11j * d)],
             )
             pg.draw.line(s, "#e8ad51", xy(h + 0.19j * d), xy(h - 0.19j * d), 6)
@@ -510,7 +515,7 @@ def paint(r, s, xy):
                     for i in range(-15, 1)
                 ]
                 pg.draw.lines(
-                    s, "#ff862e" if p.build.demon else "#97dbdf", False, points, 4
+                    s, "#ffda55" if p.build.holy else "#97dbdf", False, points, 4
                 )
         if p.charge:
             x, y = xy(p.pos)
@@ -525,6 +530,12 @@ def panels(g):
     h = 720 if n <= 2 else 360
     for i, b in enumerate(g.run.builds):
         yield b, pg.Rect(i % 2 * w, i // 2 * h, w, h)
+
+
+def sheet_seat(g, pos):
+    for seat, (_, rect) in zip(g.seats, panels(g)):
+        if rect.collidepoint(pos) and 0 <= pos[1] - rect.centery + 175 < 32:
+            return seat
 
 
 def shop_command(g, b, key):
@@ -616,10 +627,10 @@ def workshop(g, text, box):
         w = min(rect.w - 34, 830)
         box("#242120", x - w // 2, y, w, 349, 12)
         text(
-            f"P{i + 1}   /   {g.seats[i]}    •    {b.job or 'The Forge'}    •    Lv {b.level}   Skill {control(g.seats[i])}",
+            f"P{i + 1}   /   {g.seats[i]}    •    {b.job or 'The Forge'}    •    Lv {b.level}   My Character [Tab / X]",
             x,
             y + 17,
-            29,
+            24,
             tint,
         )
         text(
@@ -689,7 +700,7 @@ def guide_pages():
     pages["Classes"] = [(name, desc, "Free", "1") for name, desc in CLASSES.items()]
     for job, pool in EXTRA.items():
         pages[job] = entries([o for o in pool if o not in SCOUT_DASH]) + [
-            ("Demon", DEMON_TRAITS[job], "Broken Crucifix", "1")
+            ("Holy", HOLY_TRAITS[job], "Sacred Crucifix", "1")
         ]
     pages["Scout dash"] = entries(SCOUT_DASH)
     pages["Rarity"] = [

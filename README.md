@@ -170,16 +170,16 @@ Thamiel starts with 5 base HP. It calls two guards immediately, then adds a guar
 
 The upgrade chance starts at 20% and rises linearly toward 100% as threat approaches the next threshold. At exactly 100 threat, Thamiel has an 80% chance of red and a 20% chance of orange.
 
-**Broken Crucifix** drops once per Thamiel defeat, regardless of rarity. The closest eligible player in pickup range gains the Demon attribute for the rest of the run. It does not stack. You can pick it up before choosing a class. Each digit of current threat gives +1 damage to your bombs and class skills, including turrets and mines. At 100 threat the bonus is +3. The HUD shows your current bonus.
+**Sacred Crucifix** drops once per Thamiel defeat, regardless of rarity. The closest eligible player in pickup range gains Holy Ascension for the rest of the run. It does not stack. You can pick it up before choosing a class. Each digit of current threat gives +1 damage to your bombs and class skills, including turrets and mines. At 100 threat the bonus is +3. The HUD shows your current bonus.
 
-| Class | Extra Demon effect |
+| Class | Holy trait |
 | --- | --- |
 | Demolitionist | Burst reaches 40% farther and recharges in 5s. |
 | Engineer | Turrets fire tracking fireballs for 2 base damage every 0.8s. |
-| Knight | Flaming sword reaches 2.6 tiles after the dash, up from 2. |
+| Knight | Radiant sword reaches 2.6 tiles after the dash, up from 2. |
 | Alchemist | Nova reaches one tile farther and slows for two extra seconds. |
 | Warden | Shields last one extra second and heal an extra 0.5 HP. |
-| Scout | Dash throws a javelin for 2 damage plus Demon bonus. Sprint lasts four seconds and grants one second of protection. |
+| Scout | Dash throws a javelin for 2 damage plus Holy Bonus. Sprint lasts four seconds and grants one second of protection. |
 
 Wide timber crates occupy two adjacent tiles. A blast on either half breaks the whole crate. Skeleton hits on either half count toward the same two-hit limit.
 
@@ -202,6 +202,18 @@ Each round has a 15% chance of hiding a vault. Look for a cracked brick and blas
 The Mimic pulls all surviving players into the vault and seals the entrance. Dodge the fan of damaging silver coins. Defeating it reopens the vault and awards 40 XP. Open the ruby chest for 20 coins and a premium upgrade.
 
 ![Mimic firing a silver volley](mimic.png)
+
+## My Character
+
+In Rogue, pause and select **My Character**. At the Forge, press **Tab** or **X / Square**, or click a player's header. The shared screen shows an animated preview, owned ranks, blessings, Amber relics and the current Holy Bonus. Opening it preserves everyone's offers and ready status.
+
+- Switch players with Left and Right or click the arrows beside the player name.
+- Use Up and Down, the stick, D-pad or mouse wheel to browse effects across pages. Click a row to inspect it.
+- Press Escape or B / Circle to return.
+
+![A Scout inspecting the Sacred Crucifix](character.png)
+
+Gear appears automatically and lasts for the run. There are no slots to manage. Blessings add jewels above the visor. Class upgrades decorate the robot's outfit, from the Knight's sword to the Warden's shield. Heart Iron reinforces the chestplate, and each extra Scout dash charge adds a floating orb. Holy Ascension adds a golden glow, a halo and a crucifix. Equipment art does not change collision size.
 
 ## Early blessings and classes
 

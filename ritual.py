@@ -13,7 +13,7 @@ RAYS = tuple(cmath.rect(1, j * math.tau / 6) for j in range(6))
 SLAM = 2.2
 
 
-CRUCIFIX = "Broken Crucifix"
+CRUCIFIX = "Sacred Crucifix"
 
 
 def roll_rarity(threat):
@@ -34,11 +34,10 @@ def roll_rarity(threat):
 
 def crucifix(s, x, y):
     pg.draw.circle(s, "#482034", (x, y), 24)
-    pg.draw.circle(s, "#ff9e43", (x, y), 23, 2)
+    pg.draw.circle(s, "#ffdf69", (x, y), 23, 2)
     for color, w in (("#9b482b", 10), ("#ffe29a", 6)):
-        pg.draw.line(s, color, (x, y - 17), (x, y + 1), w)
+        pg.draw.line(s, color, (x, y - 17), (x, y + 18), w)
         pg.draw.line(s, color, (x - 13, y - 8), (x + 13, y - 8), w)
-        pg.draw.line(s, color, (x + 3, y + 7), (x, y + 18), w)
 
 
 class Shrine:

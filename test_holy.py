@@ -10,7 +10,7 @@ from rogue import Enemy
 from test_rogue import start
 
 
-class DemonTests(unittest.TestCase):
+class HolyTests(unittest.TestCase):
     def setUp(self):
         self.addCleanup(random.setstate, random.getstate())
         random.seed(72)
@@ -22,7 +22,7 @@ class DemonTests(unittest.TestCase):
         self.p.pos = 10 + 10j
         self.q.pos = self.p.pos + 1j
         self.b = self.p.build
-        self.b.demon = True
+        self.b.holy = True
         self.target = Enemy("Big Demon", self.p.pos + 1, rarity="Blue")
         self.r.foes = [self.target]
         self.r.round = 15
@@ -51,7 +51,7 @@ class DemonTests(unittest.TestCase):
                 hp = self.target.hp
                 forge.bomb_hit(self.r, b, self.target, self.p.pos)
                 self.assertEqual(
-                    hp - self.target.hp, 1 + (len(str(self.r.threat)) if b.demon else 0)
+                    hp - self.target.hp, 1 + (len(str(self.r.threat)) if b.holy else 0)
                 )
 
     def use(self, job):
@@ -63,16 +63,16 @@ class DemonTests(unittest.TestCase):
 
     def test_knight_reach_after_dash(self):
         self.target.pos = self.p.pos + 3
-        self.b.demon = False
+        self.b.holy = False
         self.assertEqual(self.use("Knight"), 0)
         self.p.pos = 10 + 10j
-        self.b.demon = True
+        self.b.holy = True
         self.assertEqual(self.use("Knight"), 5)
         self.target.pos = self.p.pos + 3.2
         self.assertEqual(self.use("Knight"), 0)
 
     def test_turret_tracking_and_fire(self):
-        self.b.demon = False
+        self.b.holy = False
         self.use("Engineer")
         device = self.r.devices[0]
         forge.devices(self.r, 0.02)
@@ -83,7 +83,7 @@ class DemonTests(unittest.TestCase):
         forge.devices(self.r, 0.2)
         self.assertEqual(device.aim, -1j)
         self.assertEqual(device.flash, 0)
-        self.b.demon = True
+        self.b.holy = True
         hp = self.target.hp
         forge.devices(self.r, 1.1)
         self.assertEqual(len(self.r.firebolts), 1)

@@ -130,17 +130,17 @@ class Expedition(unittest.TestCase):
         self.assertEqual(h.demon.kind, "Thamiel")
         h.demon.hp = 0
         self.g.tick(0.02, {})
-        drops = [(z, item) for z, item in self.r.loot if item == "Broken Crucifix"]
+        drops = [(z, item) for z, item in self.r.loot if item == "Sacred Crucifix"]
         self.assertEqual(len(drops), 1)
         p, q = self.g.players[:2]
         q.pos = drops[0][0]
         self.g.tick(0.02, {})
-        self.assertTrue(q.build.demon)
-        self.assertFalse(p.build.demon)
+        self.assertTrue(q.build.holy)
+        self.assertFalse(p.build.holy)
         self.assertNotIn(drops[0], self.r.loot)
         self.r.loot.append(drops[0])
         self.g.tick(0.02, {})
         self.assertIn(drops[0], self.r.loot)
         self.r.next_round()
-        self.assertTrue(q.build.demon)
-        self.assertFalse(p.build.demon)
+        self.assertTrue(q.build.holy)
+        self.assertFalse(p.build.holy)

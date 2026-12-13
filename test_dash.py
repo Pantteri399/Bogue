@@ -111,7 +111,7 @@ class DashTests(unittest.TestCase):
         r = g.run
         p = g.players[0]
         p.build.job = "Scout"
-        p.build.demon = True
+        p.build.holy = True
         origin = p.pos
         g.floor.update(origin + i for i in range(5))
         g.crates.clear()

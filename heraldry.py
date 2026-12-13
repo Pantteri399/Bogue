@@ -21,7 +21,11 @@ def tells(r, s, xy):
         color = {
             "Ice": "#76eaff",
             "Web": "#c3c0d0",
-            "Skill": "#7affd9",
+            "Skill": (
+                GOLD
+                if f.kind == "Skill" and f.source and f.source.build.holy
+                else "#7affd9"
+            ),
             "Bolt": "#b499ff",
             "Pull": IVORY,
         }.get(f.kind, RED)

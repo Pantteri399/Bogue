@@ -94,7 +94,7 @@ class Build:
         self.level = 1
         self.xp = 0
         self.job = None
-        self.demon = False
+        self.holy = False
         self.offers = []
         self.blessings = set()
         self.stage = None
@@ -630,9 +630,10 @@ class Ascent(Build):
             p.chill -= dt
             p.sprint -= dt
             g.move_player(
-                i, d, dt,
-                (1.55 if p.sprint > 0 else 1)
-                * (0.5 if p.chill > 0 else 1),
+                i,
+                d,
+                dt,
+                (1.55 if p.sprint > 0 else 1) * (0.5 if p.chill > 0 else 1),
             )
             travel = p.pos - old
             if travel:
@@ -733,7 +734,7 @@ class Ascent(Build):
                 (
                     p
                     for p in living
-                    if (item != ritual.CRUCIFIX or not p.build.demon)
+                    if (item != ritual.CRUCIFIX or not p.build.holy)
                     and abs(p.pos - z)
                     < 0.76
                     + (p.build.job == "Scout")
@@ -749,9 +750,9 @@ class Ascent(Build):
                 b = picker.build
                 self.loot.remove((z, item))
                 if item == ritual.CRUCIFIX:
-                    b.demon = True
+                    b.holy = True
                     self.hint = (
-                        f"P{self.builds.index(b)+1} Demon +{forge.bonus(self,b)} damage"
+                        f"P{self.builds.index(b)+1} Holy Ascension +{forge.bonus(self,b)}"
                     )
                     self.hint_time = 3
                     g.sound("forge")
@@ -894,7 +895,9 @@ class Ascent(Build):
             label(z - (1.4 - t) * 1j, f"+{n} XP", "#fff3ba")
         for p in self.alive():
             if p.guard > 0:
-                pg.draw.circle(s, "#8fffff", xy(p.pos), 38, 4)
+                pg.draw.circle(
+                    s, "#ffe875" if p.build.holy else "#8fffff", xy(p.pos), 38, 4
+                )
             if p.immune > 0:
                 pg.draw.circle(s, "#ffdd99", xy(p.pos), 32, 3)
 
@@ -1053,4 +1056,4 @@ def bars(s, g, xy, colors, scale=1):
         s.blit(im, im.get_rect(center=(x, y + 3)))
     for i, p in enumerate(g.players):
         if p.alive:
-            bar(p.pos, p.hp / p.build.maxhp, 49, colors[i], 45)
+            bar(p.pos, p.hp / p.build.maxhp, 49, colors[i], 65 if p.build.holy else 53)

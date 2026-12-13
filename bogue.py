@@ -1,3 +1,4 @@
+import attire, character
 import forge, dungeon
 import rogue
 import encounters
@@ -324,7 +325,9 @@ class Game:
             p.dash_time -= step
             dt -= step
         if dt > 0:
-            self.walk(p, direction / max(1, abs(direction)) * p.travel_distance(dt) * speed)
+            self.walk(
+                p, direction / max(1, abs(direction)) * p.travel_distance(dt) * speed
+            )
 
     def drive_bot(self, i, p, dt):
         p.wait -= dt
@@ -480,8 +483,8 @@ def draw_guide(s, g, text):
         "Classes": "Round 2 / passive and active skill. Hold E, Right Ctrl or controller X.",
         "Auras": "Multiply rarity and aura costs. One aura from round 6, two from 16. Champion rooms may start earlier.",
         "Rarity": "All multipliers apply to the gray base stats and drops.",
-        "Bosses": "Thamiel drops a Broken Crucifix. Demon adds +1 bomb and skill damage per threat digit. See class tabs.",
-        "Scout dash": "Scout only. Dash to throw a stone for 1 damage. Broken Crucifix replaces it with a javelin for 2 plus Demon bonus.",
+        "Bosses": "Thamiel drops a Sacred Crucifix. Holy Ascension adds +1 bomb and skill damage per threat digit. See class tabs.",
+        "Scout dash": "Scout only. Dash to throw a stone for 1 damage. Sacred Crucifix replaces it with a javelin for 2 plus Holy Bonus.",
         "Classic": "Break crates to find pickups for this round.",
     }
     text(
@@ -539,16 +542,19 @@ def draw_guide(s, g, text):
 MENU = ["Classic", "Rogue", "How to play", "Field Guide", "Quit"]
 
 
-PAUSE = ["Resume", "Field Guide", "Main Menu"]
+def pause_options(g):
+    return (
+        ["Resume", "Field Guide"] + (["My Character"] if g.run else []) + ["Main Menu"]
+    )
 
 
 def button(i, paused=False):
     if paused:
-        return pg.Rect(298, 306 + 68 * i, 344, 54)
+        return pg.Rect(298, 295 + 58 * i, 344, 48)
     return pg.Rect(388, 342 + i * 60, 344, 50)
 
 
-def robot(s, x, y, i, k, stride=0, facing=0, dance=False):
+def robot(s, x, y, i, k, stride=0, facing=0, dance=False, build=None):
     t = pg.time.get_ticks() / 1000 + i * 0.76
     col = COLORS[i]
     dark = "#201f19"
@@ -570,6 +576,9 @@ def robot(s, x, y, i, k, stride=0, facing=0, dance=False):
     pg.draw.ellipse(
         s, "#211c15" if k > 1 else "#428461", (x - 22 * k, y + 18 * k, 44 * k, 9 * k)
     )
+    if build:
+        layers = attire.Outfit(s, x, y, k, build, t, stride, bounce, col)
+        layers.back()
     for sign in (-1, 1):
         lift = min(0, sign * stride * 8)
         rect(dark, sign * 10 - 8, 13 + lift, 16, 12, 4)
@@ -607,6 +616,9 @@ def robot(s, x, y, i, k, stride=0, facing=0, dance=False):
         rect(
             col, sign * 7 - 2 + 3 * facing.real, -6 - h // 2 + 2 * facing.imag, 5, h, 2
         )
+
+    if build:
+        layers.front()
 
 
 @lru_cache(124)
@@ -752,6 +764,9 @@ def draw(s, g, pads):
         s.blit(im, im.get_rect(center=(x, y)))
 
     s.blit(timber(), (0, 0))
+    if g.mode == "Character":
+        character.draw(s, g, robot, COLORS, font)
+        return
     if g.mode == "Shop":
         forge.workshop(g, text, box)
         return
@@ -962,6 +977,7 @@ def draw(s, g, pads):
                 math.sin(p.stride),
                 p.facing,
                 g.mode == "Finished",
+                p.build if g.run else None,
             )
             if cell(p.pos) in g.bombs:
                 dot("#ff5326", x + 17, y - 15, 7)
@@ -997,8 +1013,8 @@ def draw(s, g, pads):
         text(f"P{i + 1}", 994, h, 26, col)
         name = g.seats[i] if i < len(g.seats) else "CPU"
         if g.run and p.alive and i < len(g.seats):
-            if p.build.demon:
-                name += f"  Demon +{forge.bonus(g.run,p.build)}"
+            if p.build.holy:
+                name += f"  Holy +{forge.bonus(g.run,p.build)}"
             text(name, 1090, h - 9, 18)
             status = f"Dash {p.dash_charges}/{p.dash_max}"
             if p.dash_recovery:
@@ -1106,15 +1122,19 @@ def draw(s, g, pads):
         s.blit(shade, (29, 62))
         box(INK, 262, 214, 416, 370, 20)
         text("PAUSED", 470, 263, 48, GOLD)
-        for i, title in enumerate(PAUSE):
+        for i, title in enumerate(pause_options(g)):
             area = button(i, True)
             active = i == g.choice
             pg.draw.rect(s, GOLD if active else "#554935", area, border_radius=12)
             text(title, *area.center, 31, INK if active else "white")
         text(
-            "Ends battle and resets scores" if g.choice == 2 else "A / Enter to select",
+            (
+                "Ends battle and resets scores"
+                if g.choice == len(pause_options(g)) - 1
+                else "A / Enter to select"
+            ),
             470,
-            536,
+            550,
             23,
             "#d7c8af",
         )
@@ -1197,6 +1217,9 @@ def main():
                 game.mode = "Upgrades"
                 game.page = list(GUIDE).index("Foes 1" if game.run else "Classic")
                 held.clear()
+            elif pause_options(game)[game.choice] == "My Character":
+                character.show(game)
+                held.clear()
             else:
                 reset_menu()
             return
@@ -1213,7 +1236,7 @@ def main():
 
     def navigate(delta):
         game.choice = (game.choice + delta) % len(
-            PAUSE if game.mode == "Paused" else MENU
+            pause_options(game) if game.mode == "Paused" else MENU
         )
         game.sound(550)
 
@@ -1290,8 +1313,23 @@ def main():
             if game.mode == "Upgrades":
                 guide_input(game, e)
                 continue
+            if game.mode == "Character":
+                character.event(game, e)
+                held.clear()
+                continue
             if game.mode == "Shop":
-                forge.shop_event(game, e, pads)
+                if e.type == pg.KEYDOWN and e.key == pg.K_TAB:
+                    character.show(game, "WASD")
+                elif e.type == pg.CONTROLLERBUTTONDOWN and e.button == 2:
+                    character.show(game, pads.get(e.instance_id, (None,))[0])
+                elif (
+                    e.type == pg.MOUSEBUTTONDOWN
+                    and e.button == 1
+                    and forge.sheet_seat(game, e.pos)
+                ):
+                    character.show(game, forge.sheet_seat(game, e.pos))
+                else:
+                    forge.shop_event(game, e, pads)
                 held.clear()
                 continue
             paused = game.mode == "Paused"
@@ -1328,7 +1366,7 @@ def main():
                         if click:
                             select()
                     else:
-                        for i in range(len(PAUSE if paused else MENU)):
+                        for i in range(len(pause_options(game) if paused else MENU)):
                             if button(i, paused).collidepoint(e.pos):
                                 game.choice = i
                                 if click:
@@ -1337,7 +1375,11 @@ def main():
                 continue
             if e.type == pg.CONTROLLERBUTTONDOWN and e.instance_id in pads:
                 name = pads[e.instance_id][0]
-                if game.run and e.button == pg.CONTROLLER_BUTTON_B and game.mode == "Playing":
+                if (
+                    game.run
+                    and e.button == pg.CONTROLLER_BUTTON_B
+                    and game.mode == "Playing"
+                ):
                     game.dash_requests.add(name)
                 if e.button == 0:
                     game.action(name)
@@ -1383,8 +1425,12 @@ def main():
         if game.mode == "Upgrades" and side and side != horizontal:
             game.page = (game.page + side) % len(GUIDE)
             game.sound(550)
+        if game.mode == "Character" and side and side != horizontal:
+            character.move(game, side=side)
         horizontal = side
         vertical = menu_axis(d.imag for d in moves.values())
+        if game.mode == "Character" and vertical and vertical != previous and not side:
+            character.move(game, step=vertical)
         if game.mode == "Upgrades" and vertical and vertical != previous and not side:
             game.page = guide_vertical(game.page)
             game.sound(550)
