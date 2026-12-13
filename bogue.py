@@ -336,11 +336,20 @@ def direction(pad):
 
 
 def main():
+    font.cache_clear()
+    tone.cache_clear()
     pg.mixer.pre_init(44100, -16, 1)
     pg.init()
-    controller.init()
+    try:
+        controller.init()
+    except pg.error as exc:
+        print("Controller support unavailable:", exc)
     pg.display.set_caption("Bogue")
-    screen = pg.display.set_mode((1120, 710), pg.SCALED)
+    try:
+        screen = pg.display.set_mode((1120, 710), pg.SCALED)
+    except (pg.error, RuntimeError) as exc:
+        print("Using standard window:", exc)
+        screen = pg.display.set_mode((1120, 710))
     clock = pg.time.Clock()
     game = Game()
     pads = {}
@@ -352,7 +361,11 @@ def main():
                 pg.quit()
                 return
             if e.type == pg.CONTROLLERDEVICEADDED:
-                pad = controller.Controller(e.device_index)
+                try:
+                    pad = controller.Controller(e.device_index)
+                except (pg.error, IndexError) as exc:
+                    print("Could not open controller:", exc)
+                    continue
                 label = next(
                     f"Pad {i}"
                     for i in range(1, len(pads) + 2)
