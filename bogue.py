@@ -23,6 +23,9 @@ class Player:
     capacity: int = 1
     speed: float = 0.16
     wait: float = 0
+    facing: complex = 0
+    stride: float = 0
+    step: int = 1
 
 
 @lru_cache(None)
@@ -166,11 +169,15 @@ class Game:
             if not p.alive:
                 continue
             p.wait -= dt
+            p.stride = max(0, p.stride - dt)
             if p.wait <= 0 and p.pos not in self.fire:
                 cpu = i >= len(self.seats)
                 d = self.bot(i) if cpu else moves.get(self.seats[i], 0)
                 if d and self.free(p.pos + d):
                     p.pos += d
+                    p.facing = d
+                    p.step *= -1
+                    p.stride = p.speed
                     p.wait = p.speed + (0.09 if cpu else 0)
                 elif cpu:
                     p.wait = 0.11
@@ -201,6 +208,66 @@ def font(size):
     return pg.font.Font(None, size)
 
 
+MENU = ["Battle lobby", "How to play", "Quit"]
+
+
+def button(i):
+    return pg.Rect(388, 374 + i * 74, 344, 56)
+
+
+def robot(s, x, y, i, k, stride=0, facing=0, dance=False):
+    t = pg.time.get_ticks() / 1000 + i * 0.76
+    col = COLORS[i]
+    dark = "#0b1128"
+    bounce = round(2 * math.sin(4 * t) - 3 * abs(stride))
+    if dance:
+        bounce -= round(5 * abs(math.sin(5 * t)))
+
+    def rect(c, a, b, w, h, r=3):
+        pg.draw.rect(
+            s,
+            c,
+            (x + round(a * k), y + round(b * k), w * k, h * k),
+            border_radius=r * k,
+        )
+
+    def circle(c, a, b, r):
+        pg.draw.circle(s, c, (x + round(a * k), y + round(b * k)), r * k)
+
+    pg.draw.ellipse(
+        s, "#0c1026" if k > 1 else "#428461", (x - 22 * k, y + 18 * k, 44 * k, 9 * k)
+    )
+    for sign in (-1, 1):
+        lift = min(0, sign * stride * 8)
+        rect(dark, sign * 10 - 8, 13 + lift, 16, 12, 4)
+        rect(col, sign * 10 - 6, 16 + lift, 12, 6)
+        wave = sign * stride * 8
+        if dance:
+            wave = -12 + 9 * math.sin(6 * t + sign)
+        rect(dark, sign * 21 - 5, 3 + bounce + wave, 10, 14, 5)
+        rect(col, sign * 21 - 3, 5 + bounce + wave, 6, 8)
+    y += bounce * k
+    rect(dark, -16, 0, 32, 18, 6)
+    rect(col, -13, 1, 26, 14)
+    rect(dark, -7, 8, 14, 5)
+    rect("white", -5, 9, 3 + i * 2, 2)
+    for sign in (-1, 1) if i % 2 else (0,):
+        a = sign * 12
+        rect(dark, a - 1, -26, 3, 10)
+        circle(dark, a, -26, 4)
+        circle("white" if math.sin(t * 7) > 0 else col, a, -26, 2)
+    r = [9, 14, 5, 11][i]
+    rect(dark, -23, -21, 46, 29, r)
+    rect(col, -21, -19, 42, 25, r)
+    rect("white", -14, -18, 14, 2)
+    rect(dark, -17, -14, 34, 17, 7)
+    for sign in (-1, 1):
+        h = 2 if t % 3 < 0.13 else 9
+        rect(
+            col, sign * 7 - 2 + 3 * facing.real, -6 - h // 2 + 2 * facing.imag, 5, h, 2
+        )
+
+
 def draw(s, g, pads):
     def box(color, x, y, w, h, r=8):
         pg.draw.rect(s, color, (x, y, w, h), border_radius=r)
@@ -213,6 +280,47 @@ def draw(s, g, pads):
         s.blit(im, im.get_rect(center=(x, y)))
 
     s.fill(INK)
+    if g.mode in ("Menu", "Help"):
+        for x in range(0, 1120, 32):
+            for y in range(0, 710, 32):
+                dot("#343758", x, y, 1)
+        if g.mode == "Help":
+            text("HOW TO PLAY", 560, 110, 66, GOLD)
+            for i, line in enumerate(
+                [
+                    "Last robot standing wins. Empty seats become bots.",
+                    "Press your drop button in the lobby to join or leave.",
+                    "WASD + Space     /     Arrow keys + Right Shift",
+                    "Controller stick or D-pad + A / Cross",
+                    "Drop a bomb and move around a corner to dodge the blast.",
+                    "Crates hide upgrades     + Capacity     R Range     >> Speed",
+                    "Enter / Start to play or pause     M for sound",
+                ]
+            ):
+                text(line, 560, 202 + i * 51, 28)
+            text("Enter / A / Click to return", 560, 614, 30, GOLD)
+            return
+        text("M E A D O W    M A Y H E M", 560, 58, 25, "#b7b9df")
+        text("BOGUE", 560, 151, 146, "#ee7046")
+        text("BOGUE", 560, 142, 146, GOLD)
+        for i in range(4):
+            robot(s, 329 + i * 154, 282, i, 2, dance=True)
+        for i, title in enumerate(MENU):
+            area = button(i)
+            active = i == g.choice
+            pg.draw.rect(
+                s, "#dc7844" if active else "#10142b", area.move(0, 5), border_radius=14
+            )
+            pg.draw.rect(s, GOLD if active else "#343759", area, border_radius=14)
+            text(title, *area.center, 33, INK if active else "white")
+        text(
+            "Up / Down to choose     Enter / A to select     Mouse supported",
+            560,
+            650,
+            24,
+            "#b7b9df",
+        )
+        return
     text("BOGUE", 122, 53, 71, "#e9694b")
     text("BOGUE", 122, 49, 71, GOLD)
     text("M E A D O W    M A Y H E M", 432, 49, 23, "#b7b9df")
@@ -264,19 +372,18 @@ def draw(s, g, pads):
     for i, p in enumerate(g.players):
         col = COLORS[i]
         if p.alive:
-            x, y = xy(p.pos)
-            box("#407e62", x - 23, y + 16, 46, 12)
-            y += int(2 * math.sin(pg.time.get_ticks() / 200 + i))
-            for j in (-14, 14):
-                dot(INK, x + j, y - 16, 11)
-                dot(col, x + j, y - 16, 8)
-                dot(INK, x + j, y + 16, 8)
-                dot(col, x + j, y + 16, 5)
-            box(INK, x - 25, y - 20, 50, 40, 16)
-            box(col, x - 22, y - 17, 44, 34, 14)
-            box(INK, x - 17, y - 10, 34, 21, 10)
-            for j in (-7, 7):
-                box("white", x + j - 2, y - 5, 5, 10)
+            progress = p.stride / p.speed
+            x, y = xy(p.pos - p.facing * progress**2)
+            robot(
+                s,
+                x,
+                y,
+                i,
+                1,
+                math.sin(progress * math.pi) * p.step,
+                p.facing,
+                g.mode == "Finished",
+            )
             if p.pos in g.bombs:
                 dot("#ff5326", x + 17, y - 15, 7)
         h = 197 + i * 55
@@ -313,7 +420,7 @@ def draw(s, g, pads):
         text(line, 965, 562 + i * 27, 22)
     text("+  Capacity       R  Range       >>  Speed", 242, 679, 23)
     text(
-        "F2  Reset lobby          M  Sound " + ("off" if g.mute else "on"),
+        "F2  Main menu          M  Sound " + ("off" if g.mute else "on"),
         890,
         679,
         23,
@@ -352,6 +459,23 @@ def main():
         screen = pg.display.set_mode((1120, 710))
     clock = pg.time.Clock()
     game = Game()
+    game.mode = "Menu"
+    game.choice = 0
+    previous = 0
+
+    def select():
+        if game.mode == "Help":
+            game.mode = "Menu"
+        elif game.choice == 2:
+            pg.event.post(pg.event.Event(pg.QUIT))
+        else:
+            game.mode = ["Lobby", "Help"][game.choice]
+        game.sound(800)
+
+    def navigate(delta):
+        game.choice = (game.choice + delta) % len(MENU)
+        game.sound(550)
+
     pads = {}
     held = []
     while True:
@@ -379,6 +503,47 @@ def main():
                         game.start()
                     if game.mode == "Lobby":
                         game.action(old[0])
+            if e.type == pg.KEYUP and e.key in held:
+                held.remove(e.key)
+            if (e.type == pg.KEYDOWN and e.key == pg.K_F2) or (
+                e.type == pg.CONTROLLERBUTTONDOWN and e.button == 4
+            ):
+                muted = game.mute
+                game = Game()
+                game.mute = muted
+                game.mode = "Menu"
+                game.choice = 0
+                held.clear()
+                continue
+            if game.mode in ("Menu", "Help"):
+                if e.type == pg.KEYDOWN:
+                    if e.key in (pg.K_RETURN, pg.K_SPACE):
+                        select()
+                    elif e.key == pg.K_ESCAPE:
+                        game.mode = "Menu"
+                    elif game.mode == "Menu":
+                        if e.key in (pg.K_w, pg.K_UP):
+                            navigate(-1)
+                        if e.key in (pg.K_s, pg.K_DOWN):
+                            navigate(1)
+                if e.type == pg.CONTROLLERBUTTONDOWN:
+                    if e.button in (0, 6):
+                        select()
+                    elif e.button == 1:
+                        game.mode = "Menu"
+                if e.type in (pg.MOUSEMOTION, pg.MOUSEBUTTONDOWN):
+                    click = e.type == pg.MOUSEBUTTONDOWN and e.button == 1
+                    if game.mode == "Help":
+                        if click:
+                            select()
+                    else:
+                        for i in range(3):
+                            if button(i).collidepoint(e.pos):
+                                game.choice = i
+                                if click:
+                                    select()
+                                break
+                continue
             if e.type == pg.CONTROLLERBUTTONDOWN and e.instance_id in pads:
                 name = pads[e.instance_id][0]
                 if e.button == 0:
@@ -395,8 +560,6 @@ def main():
                 and pg.Rect(834, 416, 262, 52).collidepoint(e.pos)
             ):
                 game.start()
-            if e.type == pg.KEYUP and e.key in held:
-                held.remove(e.key)
             if e.type == pg.KEYDOWN and e.key not in held:
                 held.append(e.key)
                 if e.key == pg.K_SPACE:
@@ -407,11 +570,13 @@ def main():
                     e.key == pg.K_ESCAPE and game.mode in ("Playing", "Paused")
                 ):
                     game.start()
-                if e.key == pg.K_F2:
-                    game = Game()
                 if e.key == pg.K_m:
                     game.mute = not game.mute
         moves = {name: direction(pad) for name, pad in pads.values() if pad.attached()}
+        vertical = next((int(d.imag) for d in moves.values() if d.imag), 0)
+        if game.mode == "Menu" and vertical and vertical != previous:
+            navigate(vertical)
+        previous = vertical
         for name, keys in KEYS.items():
             moves[name] = next(
                 (DIR[keys.index(k)] for k in reversed(held) if k in keys), 0
