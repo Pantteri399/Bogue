@@ -1,4 +1,4 @@
-"""Team progression and active skills for Rogue."""
+"""Personal progression and active skills for Rogue."""
 
 import math
 import random
@@ -14,12 +14,12 @@ PATHS = {
         ("Apothecary", "Heal an extra HP every round"),
     ),
     "Melee": (
-        ("Knight", "Hold X to swing a wide cleaving sword"),
-        ("Assassin", "Hold X for swift lunging dagger strikes"),
+        ("Knight", "Cleave nearby enemies for 2 damage"),
+        ("Assassin", "Lunge and hit one enemy for 1 damage"),
     ),
     "Engineer": (
-        ("Gunner", "Hold X to build an automatic turret"),
-        ("Sapper", "Hold X to lay proximity mines"),
+        ("Gunner", "Build one automatic turret"),
+        ("Sapper", "Place up to 3 mines that deal 3 damage each"),
     ),
 }
 BASE = [
@@ -30,19 +30,19 @@ BASE = [
     ("Heart iron", "+1 maximum health", 3, {"Point": 1}),
     ("Quick fuse", "Bombs burst 0.25 seconds earlier", 3, {"Coin": 4}),
     ("Lodestone", "Draw loot from two more tiles away", 2, {"Coin": 3}),
-    ("Second wind", "Survive a lethal hit once per round", 1, {"Blood": 2}),
-    ("Scavenger", "Collect double coins", 1, {"Bone": 1, "Coin": 3}),
+    ("Second wind", "Survive one lethal hit per round with 1 HP", 1, {"Blood": 2}),
+    ("Scavenger", "Double coin pickups", 1, {"Bone": 1, "Coin": 3}),
     ("Scholar", "Earn 25% more XP", 1, {"Coin": 6}),
     ("Afterglow", "Blasts linger 0.15 seconds longer", 2, {"Coin": 4}),
     ("Bone ward", "Block the first bone each round", 1, {"Bone": 1}),
-    ("Siphon", "Heal on every third kill", 1, {"Blood": 3}),
+    ("Siphon", "Heal 1 HP every third enemy defeat", 1, {"Blood": 3}),
     ("Grace", "Gain 0.5 seconds of extra hit immunity", 2, {"Point": 1}),
     ("Shatter", "Destroy bones caught in blasts", 1, {"Coin": 4}),
-    ("Frostbite", "Bomb hits slow enemies for 2 seconds", 1, {"Coin": 5}),
+    ("Frostbite", "Slow enemy movement by 45% for 2 seconds", 1, {"Coin": 5}),
     ("Rations", "Heal one extra HP between rounds", 1, {"Coin": 5}),
 ]
 EXTRA = {
-    "Miner": ("Excavator", "Crates sometimes yield extra coins"),
+    "Miner": ("Excavator", "Your blasts give crates a 50% chance of +1 coin"),
     "Alchemist": ("Transmute", "Gain one blood per round"),
     "Melee": ("Tempered edge", "Deal +1 melee damage"),
     "Engineer": ("Clockwork", "Halve construction cooldowns"),
@@ -353,3 +353,41 @@ def workshop(g, text, box):
             y + 322,
             22,
         )
+
+
+def guide_pages():
+    pages = {"Bombs": [], "Survival": [], "Loot & speed": []}
+    for name, effect, cap, cost in BASE:
+        if name in {
+            "Blast guard",
+            "Heart iron",
+            "Second wind",
+            "Bone ward",
+            "Siphon",
+            "Grace",
+            "Rations",
+        }:
+            group = "Survival"
+        elif name in {"Speed", "Lodestone", "Scavenger", "Scholar"}:
+            group = "Loot & speed"
+        else:
+            group = "Bombs"
+        price = " + ".join(
+            f"{n} {k.lower()}" + ("s" if n > 1 and k != "Blood" else "")
+            for k, n in cost.items()
+        )
+        pages[group].append((name, effect, price, str(cap)))
+    pages["Classes"] = [
+        (name, effect, job, "1") for job, (name, effect) in EXTRA.items()
+    ]
+    pages["Paths"] = [
+        (name, effect, job, "-")
+        for job, paths in PATHS.items()
+        for name, effect in paths
+    ]
+    pages["Classic"] = [
+        ("+   Capacity", "Place one more bomb at a time", "Crate", "-"),
+        ("R   Range", "Extend blast reach by one tile", "Crate", "-"),
+        (">>   Speed", "Move faster until you reach the speed limit", "Crate", "-"),
+    ]
+    return pages

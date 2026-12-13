@@ -16,6 +16,32 @@ def start(n=1):
 
 
 class AscentTests(unittest.TestCase):
+    def test_upgrade_guide(self):
+        pg = bogue.pg
+        g = bogue.Game()
+        g.mode = "Upgrades"
+        g.page = 0
+        names = [row[0] for page in bogue.GUIDE.values() for row in page]
+        expected = (
+            [row[0] for row in forge.BASE]
+            + [row[0] for row in forge.EXTRA.values()]
+            + [row[0] for paths in forge.PATHS.values() for row in paths]
+        )
+        self.assertCountEqual(
+            names, expected + ["+   Capacity", "R   Range", ">>   Speed"]
+        )
+        for i, tab in enumerate(bogue.TABS):
+            bogue.guide_input(
+                g, pg.event.Event(pg.MOUSEBUTTONDOWN, button=1, pos=tab.center)
+            )
+            self.assertEqual(g.page, i)
+        bogue.guide_input(g, pg.event.Event(pg.KEYDOWN, key=pg.K_RIGHT))
+        self.assertEqual(g.page, 0)
+        bogue.guide_input(g, pg.event.Event(pg.CONTROLLERBUTTONDOWN, button=10))
+        self.assertEqual(g.page, 1)
+        bogue.guide_input(g, pg.event.Event(pg.CONTROLLERBUTTONDOWN, button=1))
+        self.assertEqual(g.mode, "Menu")
+
     def test_personal_shop(self):
         g = start(4)
         g.seats = ["WASD", "Arrows", "Pad 1", "Pad 2"]

@@ -378,7 +378,93 @@ def font(size):
     return pg.font.Font(None, size)
 
 
-MENU = ["Classic", "Rogue", "How to play", "Quit"]
+GUIDE = forge.guide_pages()
+TABS = [pg.Rect(26 + i * 179, 114, 172, 46) for i in range(len(GUIDE))]
+BACK = pg.Rect(897, 635, 196, 48)
+
+
+def guide_input(g, e):
+    step = 0
+    if e.type == pg.KEYDOWN:
+        if e.key in (pg.K_ESCAPE, pg.K_BACKSPACE, pg.K_RETURN):
+            g.mode = "Menu"
+        elif e.key in (pg.K_LEFT, pg.K_a, pg.K_UP):
+            step = -1
+        elif e.key in (pg.K_RIGHT, pg.K_d, pg.K_DOWN, pg.K_TAB, pg.K_SPACE):
+            step = 1
+    elif e.type == pg.CONTROLLERBUTTONDOWN:
+        if e.button == 1:
+            g.mode = "Menu"
+        elif e.button in (0, 10):
+            step = 1
+        elif e.button == 9:
+            step = -1
+    elif e.type == pg.MOUSEWHEEL:
+        step = -e.y
+    elif e.type == pg.MOUSEBUTTONDOWN and e.button == 1:
+        if BACK.collidepoint(e.pos):
+            g.mode = "Menu"
+        for i, area in enumerate(TABS):
+            if area.collidepoint(e.pos):
+                step = i - g.page
+    if step or g.mode == "Menu":
+        g.page = (g.page + step) % len(GUIDE)
+        g.sound(550)
+
+
+def draw_guide(s, g, text):
+    title = list(GUIDE)[g.page]
+    text("UPGRADES", 560, 43, 59, GOLD)
+    note = {
+        "Classes": "Rogue   /   Each class unlocks one exclusive upgrade for 5 coins.",
+        "Paths": "Rogue   /   Choose one path for free. Hold X, E or Right Ctrl for active skills.",
+        "Classic": "Classic   /   Break crates to find pickups. Bonuses last until the round ends.",
+    }
+    text(
+        note.get(
+            title, "Rogue   /   Effects and prices are per rank. Max is the rank limit."
+        ),
+        560,
+        85,
+        24,
+        "#dcc7a8",
+    )
+    for i, (name, area) in enumerate(zip(GUIDE, TABS)):
+        active = i == g.page
+        pg.draw.rect(s, GOLD if active else "#514433", area, border_radius=9)
+        text(name, *area.center, 26, INK if active else "white")
+
+    def row(y, values, color, size):
+        for x, value in zip((44, 256, 818, 1018), values):
+            im = font(size).render(value, True, color)
+            s.blit(im, im.get_rect(midleft=(x, y)))
+
+    source = (
+        "Class"
+        if title in ("Classes", "Paths")
+        else "Source"
+        if title == "Classic"
+        else "Cost"
+    )
+    row(189, ("Name", "Effect", source, "Max"), GOLD, 24)
+    for i, entry in enumerate(GUIDE[title]):
+        y = 232 + i * 51
+        pg.draw.rect(
+            s, ("#40362b", "#302921")[i % 2], (26, y - 23, 1067, 46), border_radius=6
+        )
+        row(y, entry, "#fff1d9", 25)
+    text(
+        "Left / Right or stick to browse     •     Click a tab     •     Esc / B to return",
+        425,
+        659,
+        23,
+        "#dcc7a8",
+    )
+    pg.draw.rect(s, GOLD, BACK, border_radius=10)
+    text("Back", *BACK.center, 28, INK)
+
+
+MENU = ["Classic", "Rogue", "How to play", "Upgrades", "Quit"]
 
 
 PAUSE = ["Resume", "Main Menu"]
@@ -387,7 +473,7 @@ PAUSE = ["Resume", "Main Menu"]
 def button(i, paused=False):
     if paused:
         return pg.Rect(298, 306 + 68 * i, 344, 54)
-    return pg.Rect(388, 355 + i * 69, 344, 56)
+    return pg.Rect(388, 342 + i * 60, 344, 50)
 
 
 def robot(s, x, y, i, k, stride=0, facing=0, dance=False):
@@ -597,7 +683,7 @@ def draw(s, g, pads):
     if g.mode == "Shop":
         forge.workshop(g, text, box)
         return
-    if g.mode in ("Menu", "Lobby", "Help"):
+    if g.mode in ("Menu", "Lobby", "Help", "Upgrades"):
         s = s.subsurface((80, 5, 1120, 710))
     if g.mode == "Lobby":
         muted = "#d3bea0"
@@ -663,6 +749,9 @@ def draw(s, g, pads):
             GOLD,
         )
         text("Left / Right to change", 929, 674, 23, muted)
+        return
+    if g.mode == "Upgrades":
+        draw_guide(s, g, text)
         return
     if g.mode in ("Menu", "Help"):
         if g.mode == "Help":
@@ -969,11 +1058,12 @@ def main():
             return
         if game.mode == "Help":
             game.mode = "Menu"
-        elif game.choice == 3:
+        elif MENU[game.choice] == "Quit":
             pg.event.post(pg.event.Event(pg.QUIT))
         else:
             game.rogue = game.choice == 1
-            game.mode = ["Lobby", "Lobby", "Help"][game.choice]
+            game.page = 0
+            game.mode = ["Lobby", "Lobby", "Help", "Upgrades"][game.choice]
         game.sound(800)
 
     def navigate(delta):
@@ -994,7 +1084,7 @@ def main():
                 x, y = e.pos
                 x = (x - view.x) * 1280 // view.w
                 y = (y - view.y) * 720 // view.h
-                if game.mode in ("Menu", "Lobby", "Help"):
+                if game.mode in ("Menu", "Lobby", "Help", "Upgrades"):
                     x -= 80
                     y -= 5
                 e.pos = (x, y)
@@ -1050,6 +1140,9 @@ def main():
                 or (e.type == pg.CONTROLLERBUTTONDOWN and e.button == 1)
             ):
                 reset_menu()
+                continue
+            if game.mode == "Upgrades":
+                guide_input(game, e)
                 continue
             if game.mode == "Shop":
                 forge.shop_event(game, e, pads)
@@ -1136,6 +1229,9 @@ def main():
         side = menu_axis(d.real for d in moves.values())
         if game.mode == "Lobby" and side and side != horizontal:
             game.level = (game.level + side) % 3
+            game.sound(550)
+        if game.mode == "Upgrades" and side and side != horizontal:
+            game.page = (game.page + side) % len(GUIDE)
             game.sound(550)
         horizontal = side
         vertical = menu_axis(d.imag for d in moves.values())

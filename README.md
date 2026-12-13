@@ -22,6 +22,8 @@ Use Up and Down or the controller stick or D-pad to highlight a menu option. Pre
 
 During battle press Start or Escape to pause. Choose Resume or Main Menu with the stick, D-pad or arrow keys and press A / Cross or Enter. Start, B or Escape resumes directly. Main Menu ends the battle and resets scores.
 
+Open **Upgrades** in the main menu to browse effects, rank limits, costs, class paths and Classic pickups. Switch tabs with Left or Right, the stick, D-pad, shoulder buttons or mouse. Press Escape or B to go back.
+
 ## Movement, bots and audio
 
 Move freely with WASD, arrows, D-pad or the analog stick. Diagonals have the same maximum speed as straight movement. Bombs land at the nearest arena square.
