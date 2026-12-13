@@ -76,6 +76,8 @@ class Build:
         self.xp = 0
         self.job = self.path = None
         self.offers = []
+        self.blessings = set()
+        self.stage = None
         self.choice = 0
         self.ready = False
         self.kills = 0
@@ -87,11 +89,18 @@ class Build:
 
     buy = forge.buy
 
+    def credit_coins(self, amount):
+        self.bag["Coin"] += amount * (1.25 if "Prosperity" in self.blessings else 1)
+
     def apply(self, p):
-        self.maxhp = 5 + self.ranks["Heart iron"]
+        self.maxhp = 5 + self.ranks["Heart iron"] + 0.5 * ("Vigor" in self.blessings)
         p.capacity = 1 + self.ranks["Capacity"]
-        p.radius = 1 + 0.25 * self.ranks["Blast size"]
-        p.speed = 0.16 / (1 + 0.1 * self.ranks["Speed"])
+        p.radius = (
+            1 + 0.25 * self.ranks["Blast size"] + 0.125 * ("Spark" in self.blessings)
+        )
+        p.speed = 0.16 / (
+            1 + 0.1 * self.ranks["Speed"] + 0.05 * ("Fleet" in self.blessings)
+        )
 
 
 class Ascent(Build):
@@ -108,7 +117,10 @@ class Ascent(Build):
             b.kills += 1
             if p.alive and b.ranks["Siphon"] and b.kills % 3 == 0:
                 p.hp = min(b.maxhp, p.hp + 1)
-            b.xp += round(XP[e.kind] * (1 + 0.25 * b.ranks["Scholar"]))
+            b.xp += round(
+                XP[e.kind]
+                * (1 + 0.25 * b.ranks["Scholar"] + 0.1 * ("Insight" in b.blessings))
+            )
             while b.xp >= b.threshold:
                 b.xp -= b.threshold
                 b.level += 1
@@ -157,12 +169,17 @@ class Ascent(Build):
             p.hp = (
                 min(
                     b.maxhp,
-                    getattr(p, "hp", 5) + 1 + b.ranks["Distill"] + b.ranks["Rations"],
+                    getattr(p, "hp", 5)
+                    + 1
+                    + b.ranks["Distill"]
+                    + b.ranks["Rations"]
+                    + 0.5 * ("Renewal" in b.blessings),
                 )
                 if p.alive
                 else 3
             )
             p.cool = p.charge = p.slash = p.stride = p.immune = 0
+            p.reserve = "Reserve" in b.blessings
             p.ward = b.ranks["Bone ward"]
             p.revive = b.ranks["Second wind"]
             p.alive = True
@@ -221,7 +238,9 @@ class Ascent(Build):
 
     def hurt(self, p, amount=1):
         if p.alive and p.immune <= 0:
-            p.hp = max(0, p.hp - amount)
+            if "Resolve" in p.build.blessings:
+                amount *= 0.95
+            p.hp = max(0, round(p.hp - amount, 3))
             if not p.hp and p.revive:
                 p.hp = 1
                 p.revive = 0
@@ -287,32 +306,25 @@ class Ascent(Build):
         seen = set(q)
         count = 0
 
-        def free(z):
-            return all(abs(f.pos - z) >= f.radius + 0.3 for f in self.foes)
-
         for z in q:
-            if (
-                (z.imag < self.top - 1.6 or z.imag > self.top + 15.6)
-                and self.clear(z)
-                and free(z)
-            ):
-                self.foes.append(Enemy("Demon", z, rally=boss, room=boss.room))
-                count += 1
-                if count == limit:
-                    break
             for d in DIR:
-                if z + d not in seen and self.clear(z + d):
-                    seen.add(z + d)
-                    q.append(z + d)
-        if count == 0:
-            # At the summit, enter over the north edge if the last gate is sealed.
-            for z in [m for m in q if m.imag == 1 and self.clear(m) and free(m - 2j)][
-                :limit
-            ]:
-                self.foes.append(
-                    Enemy("Demon", z - 2j, goal=z, rally=boss, room=boss.room)
-                )
-                count += 1
+                m = z + d
+                if m not in seen and m in room.floor and self.clear(m):
+                    seen.add(m)
+                    q.append(m)
+        # Prefer off-camera tiles. A sealed summit still needs real floor.
+        sites = sorted(q, key=lambda z: self.top - 1.6 <= z.imag <= self.top + 15.6)
+        for z in sites:
+            if z in self.g.bombs or z in self.g.fire or not self.clear(z):
+                continue
+            if any(abs(f.pos - z) < f.radius + 0.3 for f in self.foes):
+                continue
+            if any(abs(p.pos - z) < 3 for p in self.alive()) or abs(z - boss.pos) < 4:
+                continue
+            self.foes.append(Enemy("Demon", z, rally=boss, room=boss.room))
+            count += 1
+            if count == limit:
+                break
         if not count:
             return False
         room.reserve -= count
@@ -580,7 +592,10 @@ class Ascent(Build):
                 (
                     p
                     for p in living
-                    if abs(p.pos - z) < 0.76 + 2 * p.build.ranks["Lodestone"]
+                    if abs(p.pos - z)
+                    < 0.76
+                    + 2 * p.build.ranks["Lodestone"]
+                    + 0.5 * ("Reach" in p.build.blessings)
                 ),
                 key=lambda p: abs(p.pos - z),
                 default=None,
@@ -594,10 +609,20 @@ class Ascent(Build):
                     self.hint_time = 1.5
                     g.sound("forge")
                     continue
-                b.bag[item] += 1 + (b.ranks["Scavenger"] if item == "Coin" else 0)
+                amount = 1
+                if (
+                    item in ("Coin", "Blood", "Bone")
+                    and "Fortune" in b.blessings
+                    and random.random() < 0.1
+                ):
+                    amount += 1
+                if item == "Coin":
+                    b.credit_coins(amount * (1 + b.ranks["Scavenger"]))
+                else:
+                    b.bag[item] += amount
                 g.sound(1050)
                 if item == "Artifact":
-                    b.bag["Coin"] += 5
+                    b.credit_coins(5)
                     b.bag["Point"] += 1
         if not living:
             g.mode = "Finished"

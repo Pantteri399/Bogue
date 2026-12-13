@@ -38,11 +38,11 @@ Bogue starts fullscreen with a 16:9 layout. Press F11 to toggle windowed mode. O
 
 ![Choose a locked wing in Rogue](doors.png)
 
-Every party starts unbound. Classes unlock at the first workshop. Left and Right set difficulty. Bring one to four local players. There are no bot teammates.
+Every party starts unbound. Choose a class after round 2 and a specialization after round 5. Left and Right set difficulty. Bring one to four local players. There are no bot teammates.
 
 Rounds contain one to four rooms and span 37 to 76 rows. Blast through barricades and defeat the enemy marked with a gold key in each guarded room. Narrow halls are three to five tiles wide and automatically open a connected room. At a hallway fork, one wing opens at random. Walk over the key and approach a door to unlock it automatically. Closed rooms stay dark until opened. Keys are shared.
 
-Some four-room layouts let you pick either wing first. Use its key at the connecting side door, or return to the fork. Both wings must be opened before you can enter the last room. Gather all survivors at the final door with the last key to proceed directly to the next round. Every fifth exit takes you to the Forge first.
+Some four-room layouts let you pick either wing first. Use its key at the connecting side door, or return to the fork. Both wings must be opened before you can enter the last room. Gather all survivors at the final door with the last key to finish the round. The first four exits grant blessings. Every fifth exit opens the Forge.
 
 Walk onto a chest to launch an upgrade up to two tiles away. The player who picks it up keeps it. Each round has a 40% chance of no chests, a 50% chance of one and a 10% chance of two.
 
@@ -108,11 +108,23 @@ The Mimic pulls all surviving players into the vault and seals the entrance. Dod
 
 ![Mimic firing a silver volley](mimic.png)
 
-## Workshop
+## Early blessings and classes
 
-![Rogue workshop](shop.png)
+After each of rounds 1–4, every player picks one of three different blessings. These free choices last until the run ends. You cannot reroll blessings or get the same one twice. After round 2, pick your class immediately after your blessing. Reroll the class pair for free to see the other two. After round 5, choose one of your class’s two specializations, then shop before starting round 6.
 
-After each fifth round, the Forge shows two offers. First choose your own free class, then pick one of its two paths. Both choices last for the run. Use Y on a controller or R on the keyboard to see the other pair of classes before committing. Both paths are always shown together.
+| Blessing | Personal effect |
+| --- | --- |
+| Fleet | Move 5% faster |
+| Spark | Add 12.5% of base blast reach |
+| Vigor | Add half a heart to maximum HP |
+| Haste | Recover skill cooldowns 10% faster and shorten bomb fuses by 0.1 seconds |
+| Fortune | Each coin, blood or bone pickup has a 10% chance to give an extra unit |
+| Insight | Gain 10% more XP, rounded to the nearest whole XP per enemy |
+| Renewal | Heal an extra 0.5 HP between rounds when alive |
+| Prosperity | Earn 1.25× coins from pickups, artifacts and vaults, including Scavenger bonuses. Quarter-coins accumulate in your own bag |
+| Reserve | Exceed your bomb capacity by one once per round |
+| Resolve | Take 5% less damage |
+| Reach | Collect dropped loot from half a tile farther away |
 
 | Class | First path | Second path |
 | --- | --- | --- |
@@ -123,9 +135,23 @@ After each fifth round, the Forge shows two offers. First choose your own free c
 
 Hold **Xbox X** (left face button), **E** (WASD) or **Right Ctrl** (arrows) to use Melee or Engineer skills. Melee auto-aims at nearby enemies. Engineers take 0.65 seconds to build. Each player can maintain one turret or three mines. New builds replace the oldest at the limit. Devices expire when the round ends.
 
-After choosing a path, buy upgrades with points or collected loot. Only the purchased offer changes. R or Y refreshes both for free. Each player has a separate panel. Everyone must ready up to continue. You can also click offers or Ready. The pool shrinks when upgrades reach their caps.
+## Workshop
 
-- Blast size adds 25% of base reach per rank up to three squares. Capacity tops out at five bombs, speed at +50%. Blast guard costs three points.
+The Forge opens after rounds 5, 10, 15 and every fifth round thereafter. Each player has a separate panel showing their own inventory, prices and effects. Select a row and confirm, or click it. Everyone must finish their choices and select **Ready** to continue. Confirm again to unready while waiting.
+
+![Personal Rogue shops](shop.png)
+
+### Core shop
+
+Spend one upgrade point per choice. Blast size adds 25% of base reach, Capacity adds one active bomb and Speed adds 10% movement speed. Each purchase removes that row for the rest of your run. Nothing replaces it. You can buy all three in one visit. Only these upgrades cost points, and chests draw from the loot upgrades.
+
+### Loot shop
+
+Each player sees three rotating offers drawn from general upgrades and their class upgrade. Each row lists the items you must pay. For example, Scavenger costs one bone **and** three coins. Buying deducts those items from your own bag and refreshes just that slot. If you cannot afford an offer, you keep your items and the offer stays.
+
+Use the reroll control below or click the controls at the bottom of your panel to refresh your loot offers for free. Rerolling leaves your core choices and other players’ shops untouched. The shop favors new offers, excludes maxed upgrades and shows fewer rows if fewer than three remain. See **Upgrades** in the main menu for prices and rank limits.
+
+- Blast guard costs eight coins and two bones and blocks bomb damage.
 - Heart iron, Second wind, Bone ward, Grace, Siphon and Rations improve survival.
 - Frostbite slows enemies, Shatter destroys incoming bones, Quick fuse shortens the timer and Afterglow extends blast duration.
 - Lodestone increases pickup distance, Scholar boosts XP and Scavenger doubles coin pickups.

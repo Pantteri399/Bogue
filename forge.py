@@ -22,12 +22,14 @@ PATHS = {
         ("Sapper", "Place up to 3 mines that deal 3 damage each"),
     ),
 }
-BASE = [
-    ("Blast size", "+25% of base reach", 8, {"Point": 1}),
-    ("Capacity", "+1 active bomb", 4, {"Point": 1}),
-    ("Speed", "+10% movement speed", 5, {"Point": 1}),
-    ("Blast guard", "Ignore all bomb damage", 1, {"Point": 3}),
-    ("Heart iron", "+1 maximum health", 3, {"Point": 1}),
+CORE = [
+    ("Blast size", "+25% of base reach", 1, {"Point": 1}),
+    ("Capacity", "+1 active bomb", 1, {"Point": 1}),
+    ("Speed", "+10% movement speed", 1, {"Point": 1}),
+]
+LOOT = [
+    ("Blast guard", "Ignore all bomb damage", 1, {"Coin": 8, "Bone": 2}),
+    ("Heart iron", "+1 maximum health", 3, {"Blood": 2}),
     ("Quick fuse", "Bombs burst 0.25 seconds earlier", 3, {"Coin": 4}),
     ("Lodestone", "Draw loot from two more tiles away", 2, {"Coin": 3}),
     ("Second wind", "Survive one lethal hit per round with 1 HP", 1, {"Blood": 2}),
@@ -36,11 +38,12 @@ BASE = [
     ("Afterglow", "Blasts linger 0.15 seconds longer", 2, {"Coin": 4}),
     ("Bone ward", "Block the first bone each round", 1, {"Bone": 1}),
     ("Siphon", "Heal 1 HP every third enemy defeat", 1, {"Blood": 3}),
-    ("Grace", "Gain 0.5 seconds of extra hit immunity", 2, {"Point": 1}),
+    ("Grace", "Gain 0.5 seconds of extra hit immunity", 2, {"Coin": 4}),
     ("Shatter", "Destroy bones caught in blasts", 1, {"Coin": 4}),
     ("Frostbite", "Slow enemy movement by 45% for 2 seconds", 1, {"Coin": 5}),
     ("Rations", "Heal one extra HP between rounds", 1, {"Coin": 5}),
 ]
+BASE = CORE + LOOT
 EXTRA = {
     "Miner": ("Excavator", "Your blasts give crates a 50% chance of +1 coin"),
     "Alchemist": ("Transmute", "Gain one blood per round"),
@@ -49,54 +52,99 @@ EXTRA = {
 }
 
 
-def roll(r, slot=None):
-    if not r.job:
-        old = {o[0] for o in r.offers}
+BLESSINGS = {
+    "Fleet": "+5% movement speed",
+    "Spark": "+12.5% base blast reach",
+    "Vigor": "+0.5 maximum HP",
+    "Haste": "Skills recover 10% faster, fuses shorten by 0.1s",
+    "Fortune": "10% chance of extra coin, blood or bone on pickup",
+    "Insight": "+10% XP",
+    "Renewal": "Heal an extra 0.5 HP between rounds",
+    "Prosperity": "Earn 1.25x coins from all sources",
+    "Reserve": "One extra bomb beyond capacity once per round",
+    "Resolve": "Take 5% less damage",
+    "Reach": "Collect loot from 0.5 tiles farther away",
+}
+
+
+def begin(b, number):
+    b.reward_round = number
+    b.ready = False
+    b.choice = b.axis = 0
+    b.offers = []
+    b.stage = "Blessing" if number <= 4 else "Path" if not b.path else "Shop"
+    roll(b)
+
+
+def roll(b, slot=None):
+    if b.stage == "Blessing":
+        pool = [k for k in BLESSINGS if k not in b.blessings]
+        b.offers = [(k, BLESSINGS[k], 1, {}) for k in random.sample(pool, 3)]
+        b.message = "Choose one blessing for this run"
+    elif b.stage == "Class":
+        old = {o[0] for o in b.offers}
         pool = [k for k in PATHS if k not in old]
-        r.offers = [
-            (k, " or ".join(a for a, b in PATHS[k]), 1, {})
+        b.offers = [
+            (k, " or ".join(a for a, _ in PATHS[k]), 1, {})
             for k in random.sample(pool, 2)
         ]
-    elif not r.path:
-        r.offers = [(k, d, 1, {}) for k, d in PATHS[r.job]]
-    else:
-        pool = BASE + [(*EXTRA[r.job], 1, {"Coin": 5})]
-        pool = [o for o in pool if r.ranks[o[0]] < o[2] and o not in r.offers]
+        b.message = "Choose a class or reroll for the other pair"
+    elif b.stage == "Path":
+        b.offers = [(k, d, 1, {}) for k, d in PATHS[b.job]]
+        b.message = "Choose your specialization to open the shops"
+    elif b.stage == "Shop":
+        core = [o for o in CORE if not b.ranks[o[0]]]
+        pool = [
+            o for o in LOOT + [(*EXTRA[b.job], 1, {"Coin": 5})] if b.ranks[o[0]] < o[2]
+        ]
+        # Keep the other loot slots on purchase. Prefer unseen offers on reroll.
+        keep = [
+            o
+            for i, o in enumerate(b.offers)
+            if slot is not None and i != slot and o in pool
+        ]
+        fresh = [o for o in pool if o not in b.offers]
+        fallback = [o for o in pool if o in b.offers and o not in keep]
+        random.shuffle(fresh)
+        random.shuffle(fallback)
         if slot is None:
-            r.offers = random.sample(pool, min(2, len(pool)))
-        elif pool:
-            r.offers[slot] = random.choice(pool)
+            keep = (fresh + fallback)[:3]
+        elif len(keep) < 3 and (fresh or fallback):
+            keep.insert(slot - len(core), (fresh or fallback)[0])
+        b.offers = core + keep
+        b.message = "Core once each   /   3 rotating loot offers paid from your bag"
+    b.choice = min(b.choice, len(b.offers))
+
+
+def buy(b, i):
+    if b.ready or not 0 <= i < len(b.offers):
+        return False
+    name, _, cap, cost = b.offers[i]
+    if b.ranks[name] >= cap or any(b.bag[k] < v for k, v in cost.items()):
+        b.message = "Not enough resources"
+        b.g.sound(180)
+        return False
+    b.g.sound("forge")
+    if b.stage == "Shop":
+        b.bag.subtract(cost)
+        b.ranks[name] += 1
+        if "Point" in cost:
+            b.offers.pop(i)
         else:
-            r.offers.pop(slot)
-        if len(r.offers) < 2:
-            remaining = [
-                o
-                for o in BASE + [(*EXTRA[r.job], 1, {"Coin": 5})]
-                if r.ranks[o[0]] < o[2] and o not in r.offers
-            ]
-            r.offers += remaining[: 2 - len(r.offers)]
-    r.choice = min(len(r.offers), r.choice)
-    r.message = (
-        "Pick your class"
-        if not r.job
-        else ("Choose a specialization" if not r.path else "Personal upgrades")
-    )
+            roll(b, i)
+        b.message = name + " upgraded"
+        return True
 
-
-def buy(r, i):
-    if not 0 <= i < len(r.offers):
-        return False
-    name, _, cap, cost = r.offers[i]
-    if r.ranks[name] >= cap or any(r.bag[k] < v for k, v in cost.items()):
-        r.message = "Not enough resources"
-        r.g.sound(180)
-        return False
-    r.g.sound("forge")
-    if not r.job:
-        r.job = name
-        roll(r)
-    elif not r.path:
-        r.path = name
+    b.choice = 0
+    b.offers = []
+    if b.stage == "Blessing":
+        b.blessings.add(name)
+        b.stage = "Class" if b.reward_round == 2 else "Confirm"
+    elif b.stage == "Class":
+        b.job = name
+        b.stage = "Confirm"
+    elif b.stage == "Path":
+        b.path = name
         passive = {
             "Driller": "Pierce",
             "Blaster": "Overcharge",
@@ -104,19 +152,15 @@ def buy(r, i):
             "Apothecary": "Distill",
         }
         if name in passive:
-            r.ranks[passive[name]] = 1
-        roll(r)
-        r.message = name + " unlocked"
-    else:
-        r.bag.subtract(cost)
-        r.ranks[name] += 1
-        roll(r, i)
-        r.message = name + " upgraded"
+            b.ranks[passive[name]] = 1
+        b.stage = "Shop"
+    b.message = name + " unlocked"
+    roll(b)
     return True
 
 
 def action(r, p, dt, down):
-    p.cool = max(0, p.cool - dt)
+    p.cool = max(0, p.cool - dt * (1.1 if "Haste" in p.build.blessings else 1))
     if not down or p.cool or not p.alive:
         p.charge = 0
         return
@@ -235,11 +279,14 @@ def shop_command(g, b, key):
         if key in ("done", "buy"):
             b.ready = False
         return
+    can_ready = b.stage in ("Shop", "Confirm")
     if key in ("up", "down"):
-        b.choice = (b.choice + (1 if key == "down" else -1)) % (len(b.offers) + 1)
-    elif key == "reroll":
+        b.choice = (b.choice + (1 if key == "down" else -1)) % (
+            len(b.offers) + can_ready
+        )
+    elif key == "reroll" and b.stage in ("Class", "Shop"):
         roll(b)
-    elif key == "done" or (key == "buy" and b.choice == len(b.offers)):
+    elif can_ready and (key == "done" or (key == "buy" and b.choice == len(b.offers))):
         b.ready = True
         if all(v.ready for v in g.run.builds):
             g.run.next_round()
@@ -261,10 +308,13 @@ def shop_event(g, e, pads):
         for b, rect in panels(g):
             if rect.collidepoint(e.pos):
                 y = e.pos[1] - rect.centery + 175
-                if 85 <= y < 274:
-                    b.choice = min(len(b.offers), (y - 85) // 64)
+                if abs(e.pos[0] - rect.centerx) > min(rect.w - 34, 830) // 2 - 12:
+                    return
+                index, offset = divmod(y - 80, 33)
+                if 0 <= index < len(rows(b)) and offset < 30:
+                    b.choice = index
                     shop_command(g, b, "buy")
-                elif y >= 280:
+                elif 314 <= y < 349:
                     shop_command(g, b, "reroll")
         return
     if e.type == pg.CONTROLLERBUTTONDOWN and e.instance_id in pads:
@@ -297,6 +347,12 @@ def shop_event(g, e, pads):
         shop_command(g, g.run.builds[g.seats.index(seat)], action)
 
 
+def rows(b):
+    if b.stage in ("Shop", "Confirm"):
+        return b.offers + [("Ready", "Continue when everyone is ready", 1, {})]
+    return b.offers
+
+
 def workshop(g, text, box):
     from pygame import Color
 
@@ -309,50 +365,50 @@ def workshop(g, text, box):
         text(
             f"P{i + 1}   /   {g.seats[i]}    •    {b.path or b.job or 'The Forge'}    •    Level {b.level}",
             x,
-            y + 24,
+            y + 17,
             29,
             tint,
         )
         text(
             "    ".join(
-                f"{key} {b.bag[key]}"
+                f"{key} {b.bag[key]:g}"
                 for key in ["Point", "Coin", "Bone", "Blood", "Artifact"]
             ),
             x,
-            y + 53,
+            y + 40,
             21,
         )
         if b.ready:
             text("READY", x, y + 145, 43, tint)
             text("Waiting for the others. Confirm to return.", x, y + 195, 22)
             continue
-        for j, (name, desc, cap, cost) in enumerate(
-            b.offers + [("Ready", "Continue when everyone is ready", 1, {})]
-        ):
+        text(b.message, x, y + 63, 21, tint)
+        for j, (name, desc, cap, cost) in enumerate(rows(b)):
             active = j == b.choice
-            yy = y + 85 + 64 * j
+            yy = y + 80 + 33 * j
             col = "#211c16" if active else "#ffedcf"
-            box(tint if active else "#4c4035", x - w // 2 + 12, yy, w - 24, 57, 9)
+            box(tint if active else "#4c4035", x - w // 2 + 12, yy, w - 24, 30, 7)
             price = " + ".join(f"{v} {k}" for k, v in cost.items())
-            text(
-                name + (f"    {b.ranks[name]}/{cap}     {price}" if price else ""),
-                x,
-                yy + 17,
-                24,
-                col,
-            )
-            text(desc, x, yy + 40, 20, col)
-        text(b.message, x, y + 290, 21, tint)
+            if cost:
+                section = "CORE" if "Point" in cost else "LOOT"
+                name = f"{section}  {name}   {price}"
+            text(f"{name}    /    {desc}", x, yy + 15, 19, col)
+        if b.stage != "Shop" and b.blessings:
+            text("Your blessings", x, y + 230, 22, tint)
+            text("   /   ".join(sorted(b.blessings)), x, y + 257, 21)
         controls = {
-            "WASD": "W/S   Space buy   R reroll",
-            "Arrows": "Arrows   Right Shift buy   / reroll",
+            "WASD": ("W/S   Space", "R"),
+            "Arrows": ("Arrows   Right Shift", "/"),
         }
-        text(
-            controls.get(g.seats[i], "Stick   A buy   Y reroll   Start ready"),
-            x,
-            y + 322,
-            22,
-        )
+        select, reroll = controls.get(g.seats[i], ("Stick   A", "Y"))
+        hint = select + (" buy" if b.stage == "Shop" else " select")
+        if b.stage in ("Class", "Shop"):
+            hint += (
+                f"    {reroll} reroll "
+                + ("loot" if b.stage == "Shop" else "classes")
+                + " free"
+            )
+        text(hint, x, y + 330, 21)
 
 
 def guide_pages():

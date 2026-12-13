@@ -20,6 +20,7 @@ class Room:
     floor: set = field(default_factory=set)
     boxes: set = field(default_factory=set)
     lamps: list = field(default_factory=list)
+    thresholds: set = field(default_factory=set)
     guards: list = field(default_factory=list)
     budget: int = 0
     cap: int = 0
@@ -91,12 +92,12 @@ def make_room(room, boss):
                 room.boxes.discard(complex(x, y))
 
 
-def deploy(room, enemy, active, blocked, players):
+def deploy(room, enemy, active, blocked, players, others=()):
     """Place one batch on free tiles, keeping unplaced purchases for a retry."""
     slots = room.cap - len(active)
     if room.style == "Waves":
         slots = min(slots, 3)
-    free = room.floor - blocked
+    free = room.floor - blocked - room.thresholds
     sites = list(free)
     random.shuffle(sites)
     if room.style == "Ambush":
@@ -111,7 +112,7 @@ def deploy(room, enemy, active, blocked, players):
                 return False
             pos = z + (0.5 + 0.5j if big else 0)
             return all(abs(pos - p) >= 3 for p in players) and all(
-                abs(pos - e.pos) >= 1 + e.radius for e in active + batch
+                abs(pos - e.pos) >= 1 + e.radius for e in [*active, *others, *batch]
             )
 
         site = next((z for z in sites if safe(z)), None)
@@ -273,6 +274,7 @@ class Chambers:
                     for d in (1, -1, 1j, -1j):
                         m = z + d
                         if room.bounds.collidepoint(m.real, m.imag):
+                            room.thresholds.add(m)
                             room.floor.add(m)
                             room.boxes.discard(m)
         spawn = self.rooms[1]
@@ -340,7 +342,14 @@ class Chambers:
             if room.delay > 0:
                 continue
             blocked = r.g.crates | set(r.g.bombs) | set(r.g.fire) | set(self.chests)
-            batch = deploy(room, self.enemy, active, blocked, [p.pos for p in living])
+            batch = deploy(
+                room,
+                self.enemy,
+                active,
+                blocked,
+                [p.pos for p in living],
+                [e for e in r.foes if e.room != num],
+            )
             if batch:
                 if not any(getattr(e, "key", False) for e in active):
                     batch[0].key = True
@@ -401,13 +410,11 @@ class Chambers:
                 return
             self.keys -= 1
             r.g.sound(940)
-            if r.round % 5 == 0:
+            if r.round <= 4 or r.round % 5 == 0:
                 r.g.mode = "Shop"
                 r.g.choice = 0
                 for b in r.builds:
-                    b.ready = False
-                    b.choice = b.axis = 0
-                    forge.roll(b)
+                    forge.begin(b, r.round)
             else:
                 r.next_round()
             return

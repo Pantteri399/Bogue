@@ -169,18 +169,20 @@ class Game:
 
     def drop(self, i):
         p = self.players[i]
+        active = sum(b[0] == i for b in self.bombs.values())
         if (
             p.alive
             and cell(p.pos) not in self.bombs
-            and sum(b[0] == i for b in self.bombs.values()) < p.capacity
+            and (active < p.capacity or (self.run and p.reserve))
         ):
-            self.bombs[cell(p.pos)] = (
-                i,
-                self.time
-                - 2.1
-                + (0.25 * p.build.ranks["Quick fuse"] if self.run else 0),
-                p.radius,
-            )
+            if active >= p.capacity:
+                p.reserve = False
+            fuse = 2.1
+            if self.run:
+                fuse -= 0.25 * p.build.ranks["Quick fuse"]
+                if "Haste" in p.build.blessings:
+                    fuse -= 0.1
+            self.bombs[cell(p.pos)] = (i, self.time - fuse, p.radius)
             self.sound(320)
 
     def reach(self, z, r):
@@ -715,7 +717,7 @@ def draw(s, g, pads):
         )
         if g.rogue:
             text(
-                "Start unbound   /   Choose your class after round 5",
+                "Start unbound   /   Choose your class after round 2",
                 560,
                 157,
                 22,
@@ -915,7 +917,8 @@ def draw(s, g, pads):
         text(f"P{i + 1}", 994, h, 26, col)
         name = g.seats[i] if i < len(g.seats) else "CPU"
         text(name if p.alive else "OUT", 1090, h)
-        text(f"{p.hp:g}/{p.build.maxhp}" if g.run else g.wins[i], 1198, h, 26, GOLD)
+        health = f"{p.hp:g}/{p.build.maxhp:g}" if g.run else str(g.wins[i])
+        text(health, 1198, h, 19 if len(health) > 6 else 26, GOLD)
     text(g.result or g.mode, 1097, 65, 34 if g.run else 41, GOLD)
     text(
         (
@@ -955,7 +958,7 @@ def draw(s, g, pads):
     if g.run:
         for i, (name, b) in enumerate(zip(g.seats, g.run.builds)):
             text(
-                f"P{i + 1}  {b.path or 'Unbound'}   Lv {b.level}   {b.bag['Point']} pts",
+                f"P{i + 1}  {b.path or b.job or 'Unbound'}   Lv {b.level}   {b.bag['Point']} pts",
                 1097,
                 533 + 42 * i,
                 22,

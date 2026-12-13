@@ -13,7 +13,7 @@ def toss(run, z, ruby=False):
             d = complex(dx, dy)
             if 0 < abs(d) <= 2 and run.line(z, z + d) and run.clear(z + d):
                 candidates.append(z + d)
-    pool = forge.BASE
+    pool = forge.LOOT
     if ruby:
         pool = [
             o
@@ -24,8 +24,6 @@ def toss(run, z, ruby=False):
                 "Second wind",
                 "Siphon",
                 "Heart iron",
-                "Capacity",
-                "Speed",
             )
         ]
     pool = [o for o in pool if any(b.ranks[o[0]] < o[2] for b in run.builds)]
@@ -132,7 +130,7 @@ class Vault:
                     r.hint_time = 2
                 else:
                     ruby = self.state == "ruby"
-                    p.build.bag["Coin"] += 20 if ruby else 10
+                    p.build.credit_coins(20 if ruby else 10)
                     toss(r, self.center, ruby)
                     self.state = "empty"
                 break
