@@ -1,5 +1,9 @@
 # Bogue
 
+![Bogue in the Old Quarry](quarry.png)
+
+The Old Quarry generates a new 21 × 15 maze each round. Each corner has two clear routes with room to turn. Break timber crates to open paths between the stone walls.
+
 On Windows install Python 3.12 or 3.13 and double-click Play.bat. First launch needs internet to install pygame-ce locally in .venv. For manual setup run `python -m pip install -r requirements.txt` and `python bogue.py`. The previous browser version remains available in index.html.
 
 Choose Battle lobby. Press A / Cross or Space to join. For the arrow-key player hold Right Shift and press Space. Repeat to leave. Up to four people can share one PC. Unclaimed seats become bots. After at least one player joins, press Enter or controller Start to begin. Escape or B returns to the main menu.

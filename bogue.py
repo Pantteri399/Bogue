@@ -22,9 +22,9 @@ def overlaps(z, block):
 
 
 DIR = (1, -1, 1j, -1j)
-COLORS = ["#61e4ff", "#ff809a", "#ffda50", "#c49aff"]
-INK = "#171932"
-GOLD = "#ffdf55"
+COLORS = ["#66cbd4", "#ef8266", "#f8cf61", "#bca0ef"]
+INK = "#25221c"
+GOLD = "#e6bb74"
 KEYS = {
     "WASD": (pg.K_d, pg.K_a, pg.K_s, pg.K_w),
     "Arrows": (pg.K_RIGHT, pg.K_LEFT, pg.K_DOWN, pg.K_UP),
@@ -61,6 +61,50 @@ def tone(freq):
     return pg.mixer.Sound(buffer=data)
 
 
+W, H = 21, 15
+SPAWNS = (0, complex(W - 1, H - 1), W - 1, (H - 1) * 1j)
+
+
+def maze():
+    # Carve a spanning tree between even coordinates, then add alternate paths.
+    rooms = {complex(x, y) for x in range(0, W, 2) for y in range(0, H, 2)}
+    stack = [random.choice(tuple(rooms))]
+    floor = set(stack)
+    while stack:
+        z = stack[-1]
+        options = [
+            z + 2 * d for d in DIR if z + 2 * d in rooms and z + 2 * d not in floor
+        ]
+        if not options:
+            stack.pop()
+            continue
+        m = random.choice(options)
+        floor.update((m, (m + z) / 2))
+        stack.append(m)
+    for z in rooms:
+        for d in (1, 1j):
+            if z + 2 * d in rooms and random.random() < 0.54:
+                floor.add(z + d)
+        if sum(z + d in floor for d in DIR) < 2:
+            floor.add(
+                z
+                + random.choice(
+                    [d for d in DIR if z + 2 * d in rooms and z + d not in floor]
+                )
+            )
+    # Equal clear starting lanes and a turn out of the first blast in either direction.
+    safe = set()
+    for z in SPAWNS:
+        dx = 1 if z.real == 0 else -1
+        dy = 1j if z.imag == 0 else -1j
+        safe.update(
+            z + a * dx + b * dy for a in range(3) for b in range(3) if (a, b) != (1, 1)
+        )
+    floor.update(safe)
+    crates = {z for z in floor - safe if random.random() < 0.32}
+    return floor, crates
+
+
 class Game:
     def __init__(self):
         self.seats = []
@@ -75,16 +119,9 @@ class Game:
             tone(f).play()
 
     def board(self):
-        self.players = [Player(z) for z in (0, 12 + 8j, 12, 8j)]
-        self.floor = {
-            x + y * 1j for x in range(13) for y in range(9) if not (x % 2 and y % 2)
-        }
-        self.crates = {
-            z
-            for z in self.floor
-            if min(z.real, 12 - z.real) + min(z.imag, 8 - z.imag) >= 3
-            and random.random() < 0.54
-        }
+        self.players = [Player(z) for z in SPAWNS]
+        self.floor, self.crates = maze()
+        self.landscape = None
         self.bombs = {}
         self.fire = {}
         self.items = {}
@@ -327,7 +364,7 @@ def button(i, paused=False):
 def robot(s, x, y, i, k, stride=0, facing=0, dance=False):
     t = pg.time.get_ticks() / 1000 + i * 0.76
     col = COLORS[i]
-    dark = "#0b1128"
+    dark = "#201f19"
     bounce = round(2 * math.sin(4 * t) - 3 * abs(stride))
     if dance:
         bounce -= round(5 * abs(math.sin(5 * t)))
@@ -344,7 +381,7 @@ def robot(s, x, y, i, k, stride=0, facing=0, dance=False):
         pg.draw.circle(s, c, (x + round(a * k), y + round(b * k)), r * k)
 
     pg.draw.ellipse(
-        s, "#0c1026" if k > 1 else "#428461", (x - 22 * k, y + 18 * k, 44 * k, 9 * k)
+        s, "#211c15" if k > 1 else "#428461", (x - 22 * k, y + 18 * k, 44 * k, 9 * k)
     )
     for sign in (-1, 1):
         lift = min(0, sign * stride * 8)
@@ -365,13 +402,17 @@ def robot(s, x, y, i, k, stride=0, facing=0, dance=False):
         rect(dark, a - 1, -26, 3, 10)
         circle(dark, a, -26, 4)
         circle("white" if math.sin(t * 7) > 0 else col, a, -26, 2)
-    r = [9, 14, 5, 11][i]
+    r = [4, 7, 3, 5][i]
     rect(dark, -23, -21, 46, 29, r)
     rect(col, -21, -19, 42, 25, r)
-    rect("white", -14, -18, 14, 2)
-    rect(dark, -17, -14, 34, 17, 7)
+    rect("#ede3c5", -16, -19, 32, 1)
+    rect("#665842", -18, 4, 36, 2)
+    for side in (-19, 19):
+        circle("#494537", side, -9, 2)
+        circle("#ddc9a6", side, -10, 1)
+    rect(dark, -17, -14, 34, 17, 3)
     for sign in (-1, 1):
-        h = 2 if t % 3 < 0.13 else 9
+        h = 2 if t % 3 < 0.13 else 7
         rect(
             col, sign * 7 - 2 + 3 * facing.real, -6 - h // 2 + 2 * facing.imag, 5, h, 2
         )
@@ -405,6 +446,109 @@ def burst(frame, variant):
     return surface
 
 
+@lru_cache(None)
+def timber():
+    surface = pg.Surface((1120, 710))
+    rng = random.Random(27)
+    for y in range(0, 710, 79):
+        base = rng.randint(35, 43)
+        surface.fill((base, base - 5, base - 11), (0, y, 1120, 79))
+        for _ in range(620):
+            x = rng.randrange(-130, 1120)
+            h = y + rng.randrange(79)
+            v = base + rng.randint(-6, 6)
+            pg.draw.line(
+                surface,
+                (v, v - 5, v - 11),
+                (x, h),
+                (x + rng.randrange(10, 160), h + rng.randrange(-1, 2)),
+            )
+        pg.draw.line(surface, "#161513", (0, y), (1120, y), 2)
+        pg.draw.line(surface, "#483e31", (0, y + 2), (1120, y + 2))
+        for x in (11, 1108):
+            pg.draw.circle(surface, "#181614", (x, y + 11), 3)
+    return surface
+
+
+@lru_cache(None)
+def terrain(kind, variant):
+    rng = random.Random(variant)
+    tile = pg.Surface((60, 60), pg.SRCALPHA)
+
+    def slab(color, x, y, w, h, r=2):
+        pg.draw.rect(tile, color, (x, y, w, h), border_radius=r)
+
+    def line(color, a, b, w=1):
+        pg.draw.line(tile, color, a, b, w)
+
+    if kind == "earth":
+        tile.fill(rng.choice(["#918565", "#918669", "#948969", "#8e8264"]))
+        for _ in range(140):
+            x, y = rng.randrange(60), rng.randrange(60)
+            line(
+                rng.choice(["#aa9974", "#807658", "#9f926d", "#766e55"]),
+                (x, y),
+                (x + rng.randrange(1, 5), y),
+            )
+        for _ in range(rng.randrange(4)):
+            x, y = rng.randrange(60), rng.randrange(60)
+            for k in (-4, 0, 4):
+                line("#636642", (x, y), (x + k, y - rng.randrange(3, 10)), 2)
+    if kind == "stone":
+        slab("#35352e", 0, 0, 60, 60, 4)
+        slab("#565448", 2, 3, 56, 54, 4)
+        slab("#bbb29a", 2, 1, 56, 48, 5)
+        slab(rng.choice(["#858475", "#908c7e", "#838378"]), 4, 5, 52, 45, 5)
+        for _ in range(90):
+            x, y = rng.randrange(6, 54), rng.randrange(6, 48)
+            line(
+                rng.choice(["#777568", "#9a9987", "#aaa48d"]),
+                (x, y),
+                (x + rng.randrange(1, 5), y),
+            )
+        x = rng.randrange(9, 45)
+        pg.draw.lines(
+            tile, "#57594e", False, [(x, 2), (x + 6, 10), (x + 3, 14), (x + 9, 21)], 2
+        )
+        for _ in range(rng.randrange(6, 23)):
+            pg.draw.circle(
+                tile,
+                rng.choice(["#59623b", "#787e4b", "#949557"]),
+                (rng.randrange(3, 27), rng.randrange(36, 51)),
+                rng.randrange(1, 5),
+            )
+    if kind == "crate":
+        slab("#443224", 3, 4, 54, 56, 3)
+        for j in range(4):
+            y = 5 + 12 * j
+            slab(rng.choice(["#a56737", "#905732", "#985c34"]), 6, y, 48, 11)
+            for _ in range(7):
+                x, h = rng.randrange(8, 39), y + rng.randrange(10)
+                line("#714226", (x, h), (x + 13, h))
+        line("#59361e", (10, 47), (50, 10), 11)
+        line("#c48a52", (10, 45), (50, 8), 8)
+        for y in (5, 45):
+            slab("#b67941", 5, y, 50, 8)
+            line("#edbc7f", (6, y), (53, y))
+            for x in (10, 50):
+                pg.draw.circle(tile, "#45382a", (x, y + 4), 2)
+    return tile
+
+
+def landscape(floor):
+    field = pg.Surface((W * 60, H * 60))
+    for x in range(W):
+        for y in range(H):
+            z = complex(x, y)
+            field.blit(
+                terrain("stone" if z not in floor else "earth", (x * 17 + y * 31) % 43),
+                (60 * x, 60 * y),
+            )
+            if z in floor and z - 1j not in floor:
+                pg.draw.rect(field, "#625d47", (60 * x, 60 * y, 60, 5))
+    return field
+
+
 def draw(s, g, pads):
     def box(color, x, y, w, h, r=8):
         pg.draw.rect(s, color, (x, y, w, h), border_radius=r)
@@ -416,12 +560,9 @@ def draw(s, g, pads):
         im = font(size).render(str(msg), True, color)
         s.blit(im, im.get_rect(center=(x, y)))
 
-    s.fill(INK)
+    s.blit(timber(), (0, 0))
     if g.mode == "Lobby":
-        muted = "#b7b9df"
-        for x in range(0, 1120, 32):
-            for y in range(0, 710, 32):
-                dot("#343758", x, y, 1)
+        muted = "#d3bea0"
         text("BATTLE LOBBY", 560, 76, 67, GOLD)
         text(
             f"{len(g.seats)} / 4 joined      •      {len(pads)} controllers connected",
@@ -433,8 +574,8 @@ def draw(s, g, pads):
         for i, col in enumerate(COLORS):
             x = 176 + i * 256
             ready = i < len(g.seats)
-            box(col if ready else "#3b3e62", x - 116, 177, 232, 284, 21)
-            box("#303254" if ready else "#20223e", x - 113, 180, 226, 278, 18)
+            box(col if ready else "#70604b", x - 116, 177, 232, 284, 21)
+            box("#504536" if ready else "#393328", x - 113, 180, 226, 278, 18)
             text(f"P{i + 1}", x, 216, 34, col)
             robot(s, x, 306, i, 2, dance=ready)
             text(
@@ -459,7 +600,7 @@ def draw(s, g, pads):
             23,
             muted,
         )
-        box(GOLD if g.seats else "#343759", 320, 577, 480, 60, 15)
+        box(GOLD if g.seats else "#554935", 320, 577, 480, 60, 15)
         text(
             "Enter / Start to begin" if g.seats else "Waiting for a player",
             560,
@@ -472,9 +613,6 @@ def draw(s, g, pads):
         text("Left / Right to change", 929, 674, 23, muted)
         return
     if g.mode in ("Menu", "Help"):
-        for x in range(0, 1120, 32):
-            for y in range(0, 710, 32):
-                dot("#343758", x, y, 1)
         if g.mode == "Help":
             text("HOW TO PLAY", 560, 110, 66, GOLD)
             for i, line in enumerate(
@@ -491,8 +629,8 @@ def draw(s, g, pads):
                 text(line, 560, 202 + i * 51, 28)
             text("Enter / A / Click to return", 560, 614, 30, GOLD)
             return
-        text("M E A D O W    M A Y H E M", 560, 58, 25, "#b7b9df")
-        text("BOGUE", 560, 151, 146, "#ee7046")
+        text("T H E    O L D    Q U A R R Y", 560, 58, 25, "#d3bea0")
+        text("BOGUE", 560, 151, 146, "#895932")
         text("BOGUE", 560, 142, 146, GOLD)
         for i in range(4):
             robot(s, 329 + i * 154, 282, i, 2, dance=True)
@@ -500,63 +638,46 @@ def draw(s, g, pads):
             area = button(i)
             active = i == g.choice
             pg.draw.rect(
-                s, "#dc7844" if active else "#10142b", area.move(0, 5), border_radius=14
+                s, "#96633c" if active else "#18140f", area.move(0, 5), border_radius=14
             )
-            pg.draw.rect(s, GOLD if active else "#343759", area, border_radius=14)
+            pg.draw.rect(s, GOLD if active else "#554935", area, border_radius=14)
             text(title, *area.center, 33, INK if active else "white")
         text(
             "Up / Down to choose     Enter / A to select     Mouse supported",
             560,
             650,
             24,
-            "#b7b9df",
+            "#d3bea0",
         )
         return
-    text("BOGUE", 122, 53, 71, "#e9694b")
+    text("BOGUE", 122, 53, 71, "#855431")
     text("BOGUE", 122, 49, 71, GOLD)
-    text("M E A D O W    M A Y H E M", 432, 49, 23, "#b7b9df")
+    text("T H E    O L D    Q U A R R Y", 432, 49, 23, "#d3bea0")
     t = max(0, math.ceil(g.time))
     text(f"{t // 60}:{t % 60:02}", 732, 49, 45)
-    box("#080e22", 16, 88, 796, 556, 16)
+    box("#a47c4b", 28, 87, 772, 556, 8)
+    box("#211e19", 31, 90, 766, 550, 6)
+    window = s
+    if g.landscape is None:
+        g.landscape = landscape(g.floor)
+    s = g.landscape.copy()
 
     def xy(z):
-        return int(54 + 60 * z.real), int(124 + 60 * z.imag)
+        return round(30 + 60 * z.real), round(30 + 60 * z.imag)
 
-    for a in range(13):
-        for b in range(9):
-            z = a + b * 1j
-            x, y = xy(z)
-            box("#79ce86" if (a + b) % 2 else "#70c47e", x - 30, y - 30, 60, 60, 0)
-            if (a + 3 * b) % 5 == 0:
-                for j in (-3, 3):
-                    dot("#fff4ab", x + 16 + j, y + 15, 3)
-                dot("#ffbb48", x + 16, y + 15, 2)
-            if z not in g.floor:
-                box("#343e63", x - 29, y - 29, 58, 59, 12)
-                box("#65799b", x - 27, y - 29, 54, 51, 10)
-                box("#98aec4", x - 25, y - 27, 50, 42, 9)
-                box("#c9dce6", x - 19, y - 23, 26, 4)
-                pg.draw.polygon(
-                    s,
-                    "#788dad",
-                    [(x, y - 15), (x + 10, y - 5), (x, y + 5), (x - 10, y - 5)],
-                )
-            elif z in g.crates:
-                box("#954b31", x - 26, y - 25, 52, 54)
-                box("#ffb350", x - 24, y - 24, 48, 46)
-                box("#c4713d", x - 18, y - 18, 36, 34, 2)
-                for k in (-1, 1):
-                    pg.draw.line(
-                        s, "#ffda80", (x - 18, y - 18 * k), (x + 18, y + 18 * k), 7
-                    )
-            if z in g.items:
-                dot(INK, x, y, 21)
-                dot(GOLD, x, y - 2, 18)
-                text(g.items[z], x, y, 25, INK)
-            if z in g.bombs:
-                dot(INK, x, y + 4, 22)
-                dot("#888fc4", x - 7, y - 3, 5)
-                dot("#ff6242", x + 9, y - 18, 7)
+    for z in g.crates:
+        x, y = xy(z)
+        s.blit(terrain("crate", int(z.real + z.imag * W) % 17), (x - 30, y - 30))
+    for z in g.items.keys() | g.bombs.keys():
+        x, y = xy(z)
+        if z in g.items:
+            dot(INK, x, y, 21)
+            dot(GOLD, x, y - 2, 18)
+            text(g.items[z], x, y, 25, INK)
+        if z in g.bombs:
+            dot(INK, x, y + 4, 22)
+            dot("#888fc4", x - 7, y - 3, 5)
+            dot("#ff6242", x + 9, y - 18, 7)
     # Join adjacent blast centers with a tapering ribbon of light.
     for z, remaining in g.fire.items():
         for d in (1, 1j):
@@ -568,7 +689,7 @@ def draw(s, g, pads):
     for z, remaining in g.fire.items():
         x, y = xy(z)
         frame = min(30, int((1 - remaining / 0.38) * 31))
-        s.blit(burst(frame, int(z.real + z.imag * 13) % 4), (x - 60, y - 60))
+        s.blit(burst(frame, int(z.real + z.imag * W) % 4), (x - 60, y - 60))
     for i, p in enumerate(g.players):
         col = COLORS[i]
         if p.alive:
@@ -585,15 +706,19 @@ def draw(s, g, pads):
             )
             if cell(p.pos) in g.bombs:
                 dot("#ff5326", x + 17, y - 15, 7)
+    window.blit(pg.transform.smoothscale(s, (756, 540)), (36, 95))
+    s = window
+    for i, p in enumerate(g.players):
+        col = COLORS[i]
         h = 197 + i * 55
-        box("#303254", 834, h - 23, 262, 46)
+        box("#504536", 834, h - 23, 262, 46)
         text(f"P{i + 1}", 862, h, 26, col)
         name = g.seats[i] if i < len(g.seats) else "CPU"
         text(name if p.alive else "OUT", 958, h)
         text(g.wins[i], 1066, h, 26, GOLD)
     text(g.result or g.mode, 965, 65, 41, GOLD)
     text(f"{len(pads)} gamepads connected", 965, 108, 23)
-    text("PLAYER           INPUT            WINS", 965, 153, 19, "#b7b9df")
+    text("PLAYER           INPUT            WINS", 965, 153, 19, "#d3bea0")
     box(GOLD, 834, 416, 262, 52, 12)
     text(
         {
@@ -623,7 +748,7 @@ def draw(s, g, pads):
         890,
         679,
         23,
-        "#c7cbea",
+        "#d7c8af",
     )
     if g.mode == "Paused":
         shade = pg.Surface((796, 556), pg.SRCALPHA)
@@ -634,14 +759,14 @@ def draw(s, g, pads):
         for i, title in enumerate(PAUSE):
             area = button(i, True)
             active = i == g.choice
-            pg.draw.rect(s, GOLD if active else "#343759", area, border_radius=12)
+            pg.draw.rect(s, GOLD if active else "#554935", area, border_radius=12)
             text(title, *area.center, 31, INK if active else "white")
         text(
             "Ends battle and resets scores" if g.choice else "A / Enter to select",
             414,
             468,
             23,
-            "#c7cbea",
+            "#d7c8af",
         )
     elif g.mode == "Finished":
         box(INK, 206, 315, 416, 100, 18)
