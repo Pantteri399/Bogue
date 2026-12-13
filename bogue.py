@@ -50,7 +50,7 @@ class Player:
 
     dash_max: int = 1
     dash_charges: int = 1
-    dash_cooldown: float = 5
+    dash_cooldown: float = 3
     dash_range: float = 2
     dash_recovery: float = 0
     dash_time: float = 0
@@ -307,7 +307,7 @@ class Game:
                     p.dash_recovery = 0
 
         seat = self.seats[i]
-        if seat in self.dash_requests:
+        if self.run and seat in self.dash_requests:
             self.dash_requests.remove(seat)
             if p.dash_charges and not p.dash_time:
                 aim = direction or p.facing or 1
@@ -316,8 +316,7 @@ class Game:
                 if p.dash_charges == p.dash_max:
                     p.dash_recovery = p.dash_cooldown
                 p.dash_charges -= 1
-                if self.run:
-                    forge.on_dash(self.run, p)
+                forge.on_dash(self.run, p)
 
         if p.dash_time:
             step = min(dt, p.dash_time)
@@ -839,7 +838,7 @@ def draw(s, g, pads):
                     "Join with A / Cross or Space. Use Right Shift + Space for arrows.",
                     "WASD + Space     /     Arrow keys + Right Shift",
                     "Controller stick or D-pad + A / Cross",
-                    "Dash with Left Alt (WASD), Right Alt (arrows) or B / Circle.",
+                    "Rogue dash with Left Alt (WASD), Right Alt (arrows) or B / Circle.",
                     "Classic crates hide upgrades. Rogue crates drop coins.",
                     "Enter / Start to play or pause     M for sound",
                 ]
@@ -997,8 +996,8 @@ def draw(s, g, pads):
         box("#504536", 966, h - 23, 262, 46)
         text(f"P{i + 1}", 994, h, 26, col)
         name = g.seats[i] if i < len(g.seats) else "CPU"
-        if p.alive and i < len(g.seats):
-            if g.run and p.build.demon:
+        if g.run and p.alive and i < len(g.seats):
+            if p.build.demon:
                 name += f"  Demon +{forge.bonus(g.run,p.build)}"
             text(name, 1090, h - 9, 18)
             status = f"Dash {p.dash_charges}/{p.dash_max}"
@@ -1338,7 +1337,7 @@ def main():
                 continue
             if e.type == pg.CONTROLLERBUTTONDOWN and e.instance_id in pads:
                 name = pads[e.instance_id][0]
-                if e.button == pg.CONTROLLER_BUTTON_B and game.mode == "Playing":
+                if game.run and e.button == pg.CONTROLLER_BUTTON_B and game.mode == "Playing":
                     game.dash_requests.add(name)
                 if e.button == 0:
                     game.action(name)
@@ -1357,7 +1356,7 @@ def main():
                 game.start()
             if e.type == pg.KEYDOWN and e.key not in held:
                 held.append(e.key)
-                if game.mode == "Playing" and e.key in DASH_KEYS:
+                if game.run and game.mode == "Playing" and e.key in DASH_KEYS:
                     game.dash_requests.add(DASH_KEYS[e.key])
                 if e.key == pg.K_SPACE:
                     game.action(

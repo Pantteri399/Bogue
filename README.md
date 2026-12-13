@@ -14,9 +14,9 @@ Choose Classic or Rogue. Press A / Cross or Space to join. For the arrow-key pla
 | Keyboard 2 | Arrow keys | Right Shift |
 | Standard gamepad | Left stick or D-pad | A / Cross |
 
-Press Left Alt (WASD), Right Alt (arrows) or B / Circle (controller) to dash two tiles in your movement direction or last facing direction. Each press spends one charge. Both modes start with one charge that refills in 5 seconds.
+In Rogue, press Left Alt (WASD), Right Alt (arrows) or B / Circle (controller) to dash two tiles in your movement direction or last facing direction. Each press spends one charge. Every Rogue player starts with one charge that refills in 3 seconds. Classic has no dash.
 
-Only Scouts can buy dash upgrades in Rogue. Each dash upgrade costs 4 coins per rank. Dash cooldown reduces recharge to 4 then 3 seconds. Dash charge raises capacity to 2 then 3. Charges refill one at a time and reset each round. Dash distance adds 25% then 40% over base distance. The Knight slash remains independent.
+Only Scouts can buy dash upgrades in Rogue. Each dash upgrade costs 4 coins per rank. Dash cooldown reduces recharge to 2 then 1 second. Dash charge raises capacity to 2 then 3. Charges refill one at a time and reset each round. Dash distance adds 25% then 40% over base distance. The Knight slash remains independent.
 
 Press M to toggle audio. Connect SDL-compatible controllers via USB or Bluetooth and press a button with the game focused. Enter or Start begins, pauses, resumes or replays. Escape also pauses and resumes. F2 or controller Back returns to the main menu and clears scores and players.
 

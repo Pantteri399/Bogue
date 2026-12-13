@@ -75,7 +75,7 @@ EXTRA = {
     for job, rows in TRAITS.items()
 }
 SCOUT_DASH = [
-    ("Dash cooldown", "Recharge in 4s, then 3s (base 5s)", 2, {"Coin": 4}),
+    ("Dash cooldown", "Recharge in 2s, then 1s (base 3s)", 2, {"Coin": 4}),
     ("Dash charge", "Store 2 charges, then 3", 2, {"Coin": 4}),
     ("Dash distance", "Dash 25% farther, then 40% total", 2, {"Coin": 4}),
 ]
@@ -646,7 +646,7 @@ def workshop(g, text, box):
                 section = (
                     "CORE"
                     if "Point" in cost
-                    else "CLASS" if name in dict(TRAITS[b.job]) else "LOOT"
+                    else "CLASS" if (name, desc, cap, cost) in EXTRA[b.job] else "LOOT"
                 )
                 if name in REQUIRES:
                     desc += f" (needs {REQUIRES[name]})"

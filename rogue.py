@@ -211,7 +211,7 @@ class Ascent(Build):
             b = p.build = self.builds[i]
             b.apply(p)
             p.dash_max = p.dash_charges = 1 + b.ranks["Dash charge"]
-            p.dash_cooldown = 5 - b.ranks["Dash cooldown"]
+            p.dash_cooldown = 3 - b.ranks["Dash cooldown"]
             p.dash_range = 2 * (1, 1.25, 1.4)[b.ranks["Dash distance"]]
             p.dash_time = p.dash_recovery = 0
             if b.ranks["Satchel"]:
