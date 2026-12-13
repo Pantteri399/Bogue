@@ -1,5 +1,6 @@
 import forge, dungeon
 import rogue
+import encounters
 import math
 import random
 from array import array
@@ -379,7 +380,20 @@ def font(size):
 
 
 GUIDE = forge.guide_pages()
-TABS = [pg.Rect(26 + i * 179, 114, 172, 46) for i in range(len(GUIDE))]
+GUIDE["Bestiary"] = [
+    (
+        name,
+        f"Speed {r.speed:g}x    HP {r.health:g}x    Damage {r.damage:g}x",
+        f"{r.cost}x",
+        f"{r.loot}x",
+    )
+    for name, r in encounters.RARITIES.items()
+] + [
+    (f"{name} +", f"Modifier / HP {mod.health:g}x", f"{mod.cost}x", f"{mod.loot}x")
+    for name, mod in encounters.MODIFIERS.items()
+    if name
+]
+TABS = [pg.Rect(26 + i * 153, 114, 147, 46) for i in range(len(GUIDE))]
 BACK = pg.Rect(897, 635, 196, 48)
 
 
@@ -416,6 +430,7 @@ def draw_guide(s, g, text):
     title = list(GUIDE)[g.page]
     text("UPGRADES", 560, 43, 59, GOLD)
     note = {
+        "Bestiary": "Base threat   /   Slime 1     Demon 1     Skeleton 5     Big Demon 20 (after round 5)",
         "Classes": "Rogue   /   Each class unlocks one exclusive upgrade for 5 coins.",
         "Paths": "Rogue   /   Choose one path for free. Hold X, E or Right Ctrl for active skills.",
         "Classic": "Classic   /   Break crates to find pickups. Bonuses last until the round ends.",
@@ -442,11 +457,14 @@ def draw_guide(s, g, text):
     source = (
         "Class"
         if title in ("Classes", "Paths")
-        else "Source"
-        if title == "Classic"
-        else "Cost"
+        else "Source" if title == "Classic" else "Cost"
     )
-    row(189, ("Name", "Effect", source, "Max"), GOLD, 24)
+    headers = (
+        ("Rarity", "Stats", "Threat", "Loot")
+        if title == "Bestiary"
+        else ("Name", "Effect", source, "Max")
+    )
+    row(189, headers, GOLD, 24)
     for i, entry in enumerate(GUIDE[title]):
         y = 232 + i * 51
         pg.draw.rect(
@@ -794,7 +812,11 @@ def draw(s, g, pads):
     text("BOGUE", 122, 36, 57, "#855431")
     text("BOGUE", 122, 32, 57, GOLD)
     text(
-        "R O G U E    /    A S C E N T" if g.run else "T H E    O L D    Q U A R R Y",
+        (
+            f"ROGUE    /    Threat {encounters.threat(g.run.round):,}"
+            if g.run
+            else "T H E    O L D    Q U A R R Y"
+        ),
         470,
         32,
         23,
@@ -893,7 +915,7 @@ def draw(s, g, pads):
         text(f"P{i + 1}", 994, h, 26, col)
         name = g.seats[i] if i < len(g.seats) else "CPU"
         text(name if p.alive else "OUT", 1090, h)
-        text(f"{p.hp}/{p.build.maxhp}" if g.run else g.wins[i], 1198, h, 26, GOLD)
+        text(f"{p.hp:g}/{p.build.maxhp}" if g.run else g.wins[i], 1198, h, 26, GOLD)
     text(g.result or g.mode, 1097, 65, 34 if g.run else 41, GOLD)
     text(
         (

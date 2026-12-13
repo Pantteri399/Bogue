@@ -149,7 +149,7 @@ def boss_cues(r, s, xy):
                     s, "#ff8557", xy(e.pos + v), xy(e.pos + v + 6 * e.facing), 5
                 )
             pg.draw.circle(s, "#ffc174", end, 34, 4)
-    for z, d, t in r.waves:
+    for z, d, t, _ in r.waves:
         for i in range(5):
             p = z + d * (0.42 - t) * 14 - i * 0.22 * d
             pg.draw.circle(s, "#ff762e", xy(p), 34 - i * 4, 5)

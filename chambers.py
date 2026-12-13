@@ -7,6 +7,7 @@ import random
 import pygame as pg
 import forge
 import vault
+import encounters
 
 GOLD = "#ffcf62"
 
@@ -20,6 +21,12 @@ class Room:
     boxes: set = field(default_factory=set)
     lamps: list = field(default_factory=list)
     guards: list = field(default_factory=list)
+    budget: int = 0
+    cap: int = 0
+    style: str = ""
+    pending: list = field(default_factory=list)
+    delay: float = 0
+    reserve: int = 0
     opened: bool = False
     hall: bool = False
 
@@ -43,7 +50,7 @@ def chest_count(roll):
     return 0 if roll < 0.4 else 1 if roll < 0.9 else 2
 
 
-def make_room(room, enemy, boss):
+def make_room(room, boss):
     rect = room.bounds
     l, t, w, h = rect
     mid = l + w // 2
@@ -78,31 +85,72 @@ def make_room(room, enemy, boss):
     }
     room.lamps.extend([complex(l, t), complex(rect.right - 1, t)])
     if boss:
-        guard = enemy("Big Demon", 9.5 + 4.5j)
         for x in range(8, 13):
             for y in range(3, 7):
                 room.floor.add(complex(x, y))
                 room.boxes.discard(complex(x, y))
-    else:
-        guard = enemy(
-            random.choice(("Demon", "Skeleton", "Slime")), complex(mid, t + 2)
+
+
+def deploy(room, enemy, active, blocked, players):
+    """Place one batch on free tiles, keeping unplaced purchases for a retry."""
+    slots = room.cap - len(active)
+    if room.style == "Waves":
+        slots = min(slots, 3)
+    free = room.floor - blocked
+    sites = list(free)
+    random.shuffle(sites)
+    if room.style == "Ambush":
+        sites.sort(key=lambda z: abs(z.real - room.bounds.centerx), reverse=True)
+    batch = []
+    while slots > 0 and room.pending:
+        spec = room.pending[0]
+        big = spec.kind == "Big Demon"
+
+        def safe(z):
+            if big and not all(z + d in free for d in (1, 1j, 1 + 1j)):
+                return False
+            pos = z + (0.5 + 0.5j if big else 0)
+            return all(abs(pos - p) >= 3 for p in players) and all(
+                abs(pos - e.pos) >= 1 + e.radius for e in active + batch
+            )
+
+        site = next((z for z in sites if safe(z)), None)
+        if site is None:
+            break
+        e = enemy(
+            spec.kind,
+            site + (0.5 + 0.5j if big else 0),
+            rarity=spec.rarity,
+            modifier=spec.modifier,
+            room=room.number,
         )
-    guard.key = True
-    room.guards.append(guard)
-    room.guards.append(
-        enemy(random.choice(("Demon", "Slime")), complex(l + 1, t + h - 3))
-    )
-    if h >= 19:
-        room.guards.append(enemy("Slime", complex(l + w - 2, t + 2)))
-    for e in room.guards:
-        room.floor.add(complex(round(e.pos.real), round(e.pos.imag)))
-        room.boxes.discard(e.pos)
+        batch.append(e)
+        room.pending.pop(0)
+        slots -= 1
+    room.delay = 3.0
+    return batch
+
+
+def populate(room, enemy, number, boss):
+    room.budget = encounters.threat(number)
+    room.cap = min(12, max(5, room.bounds.w * room.bounds.h // 40))
+    room.style = random.choice(encounters.STYLES)
+    if boss:
+        rarity = list(encounters.RARITIES)[min(4, number // 5 - 1)]
+        room.guards.append(
+            enemy("Big Demon", 9.5 + 4.5j, rarity=rarity, room=room.number, boss=True)
+        )
+        room.reserve = 2
+    room.pending = encounters.plan(room.budget - room.reserve, number, room.style)
+    starts = [complex(x, room.bounds.bottom - 3) for x in (6, 8, 10, 12)]
+    room.guards.extend(deploy(room, enemy, room.guards, room.boxes, starts))
+    if room.guards:
+        room.guards[0].key = True
 
 
 def shape(room):
     l, t, w, h = room.bounds
     mid = l + w // 2
-    protected = {e.pos for e in room.guards}
     # Recessed walls retain one clear cross aisle at each threshold.
     for y in range(t + 3, t + h - 3, 3):
         for edge, sign in ((l, 1), (l + w - 1, -1)):
@@ -111,8 +159,6 @@ def shape(room):
                 complex(edge + sign * j, y + k) for j in range(depth) for k in range(3)
             }
             candidate = room.floor - removed
-            if not protected <= candidate:
-                continue
             q = [next(iter(candidate))]
             seen = set(q)
             for z in q:
@@ -123,7 +169,7 @@ def shape(room):
             if seen == candidate:
                 room.floor = candidate
     room.boxes.intersection_update(room.floor)
-    for z in room.floor - protected:
+    for z in room.floor:
         if (
             t + 2 < z.imag < t + h - 4
             and abs(z.real - mid) > 1
@@ -173,7 +219,7 @@ class Chambers:
                 left, width = (11 * index, 10) if len(ids) == 2 else (0, 21)
                 room = Room(num, layer, pg.Rect(left, top, width, h))
                 self.rooms[num] = room
-                make_room(room, enemy, num == self.last and r.round % 5 == 0)
+                make_room(room, num == self.last and r.round % 5 == 0)
             if layer:
                 previous = groups[layer - 1]
                 for side in range(max(len(previous), len(ids))):
@@ -234,6 +280,12 @@ class Chambers:
             z = complex(x, self.height - 3)
             spawn.floor.add(z)
             spawn.boxes.discard(z)
+        self.enemy = enemy
+        for room in self.rooms.values():
+            if not room.hall:
+                populate(
+                    room, enemy, r.round, room.number == self.last and r.round % 5 == 0
+                )
         sites = [
             (z, room.number)
             for room in self.rooms.values()
@@ -275,6 +327,26 @@ class Chambers:
             if options:
                 self.open_room(random.choice(options).targets[0])
 
+    def reinforce(self, living):
+        r = self.run
+        for num in self.order:
+            room = self.rooms[num]
+            if not room.pending:
+                continue
+            active = [e for e in r.foes if e.room == num]
+            if len(active) >= room.cap:
+                continue
+            room.delay -= r.delta
+            if room.delay > 0:
+                continue
+            blocked = r.g.crates | set(r.g.bombs) | set(r.g.fire) | set(self.chests)
+            batch = deploy(room, self.enemy, active, blocked, [p.pos for p in living])
+            if batch:
+                if not any(getattr(e, "key", False) for e in active):
+                    batch[0].key = True
+                r.foes.extend(batch)
+                r.hint, r.hint_time = "Reinforcements!", 1.5
+
     def exposed(self, door):
         if door.side:
             return any(self.rooms[i].opened for i in door.targets)
@@ -297,6 +369,7 @@ class Chambers:
         vault.collect(r, living)
         if self.vault.state == "fight":
             return
+        self.reinforce(living)
         for z, num in list(self.chests.items()):
             if self.rooms[num].opened and any(abs(p.pos - z) < 0.85 for p in living):
                 del self.chests[z]
@@ -383,9 +456,7 @@ class Chambers:
             msg = (
                 "EXIT"
                 if not pending
-                else str(pending[0])
-                if door.side
-                else f"ROOM {pending[0]}"
+                else str(pending[0]) if door.side else f"ROOM {pending[0]}"
             )
             if not self.ready(door):
                 pg.draw.rect(s, "#362d28", (x - 13, y - 17, 26, 30), 5, border_radius=9)

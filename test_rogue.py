@@ -28,7 +28,19 @@ class AscentTests(unittest.TestCase):
             + [row[0] for paths in forge.PATHS.values() for row in paths]
         )
         self.assertCountEqual(
-            names, expected + ["+   Capacity", "R   Range", ">>   Speed"]
+            names,
+            expected
+            + [
+                "+   Capacity",
+                "R   Range",
+                ">>   Speed",
+                "Gray",
+                "Red",
+                "Orange",
+                "Yellow",
+                "Blue",
+                "Champion +",
+            ],
         )
         for i, tab in enumerate(bogue.TABS):
             bogue.guide_input(
@@ -260,7 +272,7 @@ class AscentTests(unittest.TestCase):
         z = g.players[0].pos - 1j
         g.crates.add(z)
         for _ in range(2):
-            g.run.shots = [(z - 0.6j, 5j, 1)]
+            g.run.shots = [(z - 0.6j, 5j, 1, 1)]
             g.tick(0.05, {})
             if not g.run.loot:
                 self.assertIn(z, g.run.cracked)
@@ -406,7 +418,8 @@ class AscentTests(unittest.TestCase):
         p.pos = 10 + 8j
         for num in r.map.rooms:
             r.map.open_room(num)
-        e = Enemy("Big Demon", 9.5 + 4.5j)
+        r.map.rooms[1].reserve = 2
+        e = Enemy("Big Demon", 9.5 + 4.5j, room=1, boss=True)
         r.foes = [e]
         g.tick(0.02, {})
         self.assertTrue(e.ranged and e.windup)

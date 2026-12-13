@@ -22,7 +22,7 @@ Use Up and Down or the controller stick or D-pad to highlight a menu option. Pre
 
 During battle press Start or Escape to pause. Choose Resume or Main Menu with the stick, D-pad or arrow keys and press A / Cross or Enter. Start, B or Escape resumes directly. Main Menu ends the battle and resets scores.
 
-Open **Upgrades** in the main menu to browse effects, rank limits, costs, class paths and Classic pickups. Switch tabs with Left or Right, the stick, D-pad, shoulder buttons or mouse. Press Escape or B to go back.
+Open **Upgrades** in the main menu to browse effects, rank limits, costs, class paths, Classic pickups and the Rogue Bestiary. Switch tabs with Left or Right, the stick, D-pad, shoulder buttons or mouse. Press Escape or B to go back.
 
 ## Movement, bots and audio
 
@@ -60,6 +60,45 @@ Enemies cross planted bombs freely. Demons bite, skeletons throw bones that crac
 | Big Demon | 45 | Blood |
 
 XP is credited on defeat. Each level gives one point. The first level costs 20 XP and each subsequent level costs five more. Walk over drops to collect them before leaving. Crates drop coins. Artifacts grant five coins and one bonus point.
+
+## Rogue threat and reinforcements
+
+The HUD shows the full threat budget for each combat room in the round. Hallways and secret vaults have separate rules. Each room buys its own group. A 5-threat room might buy one gray Skeleton, one red Demon or five gray Slimes.
+
+Each early round multiplies the previous rounded budget by 1.25 and rounds up. After round 5, growth starts gently and accelerates toward 150,000. For `x = round - 5`, the budget through round 30 is `ceil(5 × exp(0.24x + kx²))`, where `k = (ln(30000) - 6) / 625`. Beyond 30 the logarithmic growth rate stays at its round 30 value.
+
+| Round | Threat | Round | Threat | Round | Threat |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 1 | 11 | 28 | 21 | 1,359 |
+| 2 | 2 | 12 | 38 | 22 | 2,169 |
+| 3 | 3 | 13 | 54 | 23 | 3,510 |
+| 4 | 4 | 14 | 76 | 24 | 5,758 |
+| 5 | 5 | 15 | 110 | 25 | 9,578 |
+| 6 | 7 | 16 | 162 | 26 | 16,153 |
+| 7 | 9 | 17 | 241 | 27 | 27,620 |
+| 8 | 11 | 18 | 364 | 28 | 47,884 |
+| 9 | 15 | 19 | 556 | 29 | 84,168 |
+| 10 | 20 | 20 | 864 | 30 | 150,000 |
+
+Balanced groups mix types, swarms favor smaller enemies, elites spend heavily on individual enemies, ambushes favor the flanks and sieges prioritize Skeletons. Wave rooms deploy up to three at a time. Champion rooms prioritize a modified enemy when affordable. Each combat room supports one active guard per 40 tiles of room area, rounded down and limited to 5–12. When space opens, queued guards arrive after three seconds. If the key carrier falls with guards still queued, the next wave takes the key.
+
+Every fifth round ends with a scripted Big Demon in addition to the room budget. The boss counts toward the active limit. Two threat are reserved for its roar. If it falls before summoning both Demons, the remainder joins the queue. Round 5 keeps the original gray boss with 5 HP and only three threat for other guards. Bosses turn red at 10, orange at 15, yellow at 20 and blue from 25 onward. Ordinary Big Demons unlock in round 6 and cannot summon.
+
+### Bestiary
+
+Open **Upgrades → Bestiary** for the multipliers. Gray Slimes and Demons cost 1, Skeletons cost 5 and Big Demons cost 20. Multiply the base cost by rarity and then by any modifier. Health bars show remaining HP rounded up. Combat preserves fractional HP. Loot multiplies the quantity of a successful drop, including a Slime’s artifact drop. Drop chances, shared XP and keys stay unchanged.
+
+| Rarity | Threat | Speed | HP | Damage | Loot |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Gray | 1× | 1× | 1× | 1× | 1× |
+| Red | 5× | 1.25× | 1.5× | 1× | 2× |
+| Orange | 25× | 1.3× | 2.25× | 1× | 4× |
+| Yellow | 125× | 1.4× | 5× | 2.5× | 8× |
+| Blue | 1,000× | 1.5× | 16× | 5× | 16× |
+
+A **Champion** has a + beside its HP. Its 5× cost buys a tougher target with an explicit 2× HP bonus. Speed, damage and loot stay at their rarity values. For example, a red Champion Demon costs 25 threat, has 3 HP and drops two Blood. Add entries to `MODIFIERS` in `encounters.py` to configure cost, health and loot independently. Each defaults to 1×.
+
+Run `python -m unittest` from the repository root after installing the requirements.
 
 ## Secret vaults
 
