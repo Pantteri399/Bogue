@@ -13,7 +13,7 @@ def toss(run, z, ruby=False):
             d = complex(dx, dy)
             if 0 < abs(d) <= 2 and run.line(z, z + d) and run.clear(z + d):
                 candidates.append(z + d)
-    pool = forge.BASE
+    pool = [o for o in forge.LOOT if o[0] not in forge.REQUIRES]
     if ruby:
         pool = [
             o
@@ -24,8 +24,6 @@ def toss(run, z, ruby=False):
                 "Second wind",
                 "Siphon",
                 "Heart iron",
-                "Capacity",
-                "Speed",
             )
         ]
     pool = [o for o in pool if any(b.ranks[o[0]] < o[2] for b in run.builds)]
@@ -75,7 +73,19 @@ class Vault:
         self.shots = []
         self.boss = None
         self.inside = set()
-        if random.random() >= 0.15:
+        self.revealed = False
+        self.trial = []
+        roll = random.random()
+        self.kind = (
+            "Vault"
+            if roll < 0.15
+            else (
+                random.choice(("Treasury", "Shrine", "Cache", "Archive", "Trial"))
+                if roll < 0.4
+                else "None"
+            )
+        )
+        if self.kind == "None":
             return
         self.state = "hidden"
         room = m.rooms[1]
@@ -95,7 +105,9 @@ class Vault:
         for h in (y - 4, y + 5):
             room.floor.update(complex(x, h) for x in range(9))
         room.boxes.intersection_update(room.floor)
-        self.mimic = random.random() < (0.2, 0.35, 0.5)[self.r.g.level]
+        self.mimic = (
+            self.kind == "Vault" and random.random() < (0.2, 0.35, 0.5)[self.r.g.level]
+        )
 
     def breach(self, z):
         if self.state != "hidden" or z != self.door:
@@ -105,11 +117,103 @@ class Vault:
         g.floor.update(self.inside | {self.door})
         g.landscape = None
         self.r.torches.extend([self.center - 2 - 2j, self.center + 3 + 3j])
-        self.r.hint = "Secret vault!"
+        self.r.hint = f"Secret {self.kind}!"
         self.r.hint_time = 2
         g.sound("forge")
 
+    def options(self):
+        return {
+            "Treasury": ("10 coins", "3 bones"),
+            "Shrine": ("Heal 2", "-1 HP / 12 coins"),
+            "Cache": ("Heal + supplies",),
+            "Archive": ("Amber relic",),
+            "Trial": ("15s trial outside",),
+        }.get(self.kind, ())
+
+    def secret(self, living, dt):
+        r = self.r
+        if self.state == "trial":
+            self.time -= dt
+            self.trial = [e for e in self.trial if e.hp > 0]
+            r.hint, r.hint_time = (
+                f"Trial  {len(self.trial)} left / {math.ceil(self.time)}s",
+                0.3,
+            )
+            if not self.trial or self.time <= 0:
+                if not self.trial:
+                    self.owner.credit_coins(15)
+                    r.hint = "Trial won! +15 coins"
+                else:
+                    for e in self.trial:
+                        r.foes.remove(e)
+                    r.hint = "Trial expired"
+                self.state = "empty"
+                r.hint_time = 2
+            return
+        if self.state != "open":
+            return
+        for p in living:
+            for i, label in enumerate(self.options()):
+                if abs(p.pos - (self.center + (2 * i - 1) * 1.5j)) > 0.8:
+                    continue
+                b = p.build
+                if self.kind == "Trial":
+                    # Trial guards stay outside. They never hold a door key.
+                    room = r.map.rooms[1]
+                    active = sum(e.room == 1 for e in r.foes)
+                    sites = list(
+                        room.floor
+                        - r.g.crates
+                        - room.thresholds
+                        - set(r.g.bombs)
+                        - set(r.g.fire)
+                    )
+                    random.shuffle(sites)
+                    for z in sites:
+                        if len(self.trial) >= min(3, room.cap - active):
+                            break
+                        if (
+                            all(abs(z - e.pos) > e.radius + 0.3 for e in r.foes)
+                            and all(3 < abs(z - p.pos) for p in living)
+                            and abs(z - self.door) < 6
+                        ):
+                            e = self.enemy("Demon", z, room=1)
+                            e.reborn = True
+                            self.trial.append(e)
+                            r.foes.append(e)
+                    if self.trial:
+                        self.state, self.owner, self.time = "trial", b, 15
+                    else:
+                        r.hint, r.hint_time = "Clear space outside", 1
+                    return
+                if self.kind == "Shrine" and i:
+                    if p.hp <= 1:
+                        r.hint, r.hint_time = "Need more than 1 HP", 1
+                        return
+                    p.hp -= 1
+                    b.credit_coins(12)
+                elif self.kind == "Treasury":
+                    if i:
+                        b.bag["Bone"] += 3
+                    else:
+                        b.credit_coins(10)
+                elif self.kind == "Archive":
+                    b.ranks["Amber"] += 1
+                    b.apply(p)
+                    p.hp += 0.5
+                else:
+                    p.hp = min(b.maxhp, p.hp + 2)
+                    if self.kind == "Cache":
+                        b.bag.update(Bone=2, Blood=2)
+                self.state = "empty"
+                r.hint, r.hint_time = label, 2
+                r.g.sound("forge")
+                return
+
     def tick(self, living, dt):
+        if self.kind != "Vault":
+            self.secret(living, dt)
+            return
         r = self.r
         if self.state in ("open", "ruby"):
             for p in living:
@@ -132,7 +236,7 @@ class Vault:
                     r.hint_time = 2
                 else:
                     ruby = self.state == "ruby"
-                    p.build.bag["Coin"] += 20 if ruby else 10
+                    p.build.credit_coins(20 if ruby else 10)
                     toss(r, self.center, ruby)
                     self.state = "empty"
                 break
@@ -184,6 +288,13 @@ class Vault:
     def paint(self, s, xy, font):
         if self.state == "hidden":
             x, y = xy(self.door)
+            pg.draw.circle(
+                s,
+                "#ffe281" if self.revealed else "#a78753",
+                (x, y),
+                22 if self.revealed else 10,
+                4,
+            )
             pg.draw.rect(s, "#716578", (x - 26, y - 25, 52, 21))
             pg.draw.lines(
                 s,
@@ -192,7 +303,13 @@ class Vault:
                 [(x - 7, y - 28), (x + 3, y - 17), (x - 3, y - 9), (x + 5, y + 5)],
                 4,
             )
-        if self.state in ("open", "ruby"):
+        if self.state == "open" and self.options():
+            for i, label in enumerate(self.options()):
+                x, y = xy(self.center + (2 * i - 1) * 1.5j)
+                pg.draw.circle(s, "#dbad65", (x, y), 27, 4)
+                im = font(22).render(label, True, "#fff4d9", "#211d26")
+                s.blit(im, im.get_rect(center=(x, y)))
+        elif self.state in ("open", "ruby"):
             x, y = xy(self.center)
             for dx, dy in [(-38, 6), (34, 21), (43, -9), (-26, 22)]:
                 pg.draw.circle(s, "#f7bd4c", (x + dx, y + dy), 9)
@@ -216,7 +333,7 @@ class Vault:
             )
             label = font(22).render(name, True, color)
             rect = label.get_rect(center=(x, y - 32)).clamp(s.get_rect())
-            if -20 < y < 950:
+            if -20 < y < s.get_height() + 50:
                 pg.draw.rect(s, "#211d26", rect.inflate(8, 4))
                 s.blit(label, rect)
 
