@@ -1,3 +1,4 @@
+import forge, dungeon
 import rogue
 import math
 import random
@@ -50,6 +51,10 @@ class Player:
 
 @lru_cache(None)
 def tone(freq):
+    if isinstance(freq, str):
+        clip = pg.mixer.Sound(str(AUDIO / (freq + ".ogg")))
+        clip.set_volume(0.43)
+        return clip
     if freq in (110, 320, 1050):
         name = {110: "burst", 320: "drop", 1050: "pickup"}[freq]
         sound = pg.mixer.Sound(str(AUDIO / (name + ".ogg")))
@@ -112,7 +117,6 @@ def maze():
 
 class Game:
     def __init__(self):
-        self.job = 0
         self.choice = 0
         self.rogue = False
         self.run = None
@@ -169,7 +173,13 @@ class Game:
             and cell(p.pos) not in self.bombs
             and sum(b[0] == i for b in self.bombs.values()) < p.capacity
         ):
-            self.bombs[cell(p.pos)] = (i, self.time - 2.1, p.radius)
+            self.bombs[cell(p.pos)] = (
+                i,
+                self.time
+                - 2.1
+                + (0.25 * self.run.ranks["Quick fuse"] if self.run else 0),
+                p.radius,
+            )
             self.sound(320)
 
     def reach(self, z, r):
@@ -314,7 +324,9 @@ class Game:
                 continue
             self.sound(110)
             for m in self.reach(z, self.bombs.pop(z)[2]):
-                self.fire[m] = 0.38
+                self.fire[m] = 0.38 + (
+                    0.15 * self.run.ranks["Afterglow"] if self.run else 0
+                )
                 self.items.pop(m, None)
                 if m in self.crates:
                     if self.run:
@@ -589,7 +601,7 @@ def draw(s, g, pads):
 
     s.blit(timber(), (0, 0))
     if g.mode == "Shop":
-        rogue.workshop(g, text, box)
+        forge.workshop(g, text, box)
         return
     if g.mode == "Clear":
         text(f"ROUND {g.run.round} CLEAR", 640, 216, 76, GOLD)
@@ -617,7 +629,7 @@ def draw(s, g, pads):
         )
         if g.rogue:
             text(
-                f"Team class   {rogue.CLASSES[g.job]}     /     Up or Down to change",
+                "Start unbound   /   Choose your class after round 5",
                 560,
                 157,
                 22,
@@ -728,7 +740,7 @@ def draw(s, g, pads):
     box("#211e19", 24, 57, 892, 640, 6)
     window = s
     if g.landscape is None:
-        g.landscape = landscape(g.floor, rogue.HEIGHT if g.run else H)
+        g.landscape = dungeon.background(g.floor) if g.run else landscape(g.floor)
     offset = round(g.run.top * 60) if g.run else 0
     s = g.landscape.subsurface((0, offset, W * 60, H * 60)).copy()
 
@@ -758,13 +770,13 @@ def draw(s, g, pads):
     for z, remaining in g.fire.items():
         for d in (1, 1j):
             if z + d in g.fire:
-                life = min(remaining, g.fire[z + d]) / 0.38
+                life = min(1, min(remaining, g.fire[z + d]) / 0.38)
                 width = math.sin(math.pi * life**1.7) ** 0.6
                 for size, color in ((49, "#ff7338"), (36, "#ffc441"), (21, "#fff9b8")):
                     pg.draw.line(s, color, xy(z), xy(z + d), int(size * width))
     for z, remaining in g.fire.items():
         x, y = xy(z)
-        frame = min(30, int((1 - remaining / 0.38) * 31))
+        frame = max(0, min(30, int((1 - remaining / 0.38) * 31)))
         s.blit(burst(frame, int(z.real + z.imag * W) % 4), (x - 60, y - 60))
     for i, p in enumerate(g.players):
         col = COLORS[i]
@@ -784,8 +796,16 @@ def draw(s, g, pads):
                 dot("#ff5326", x + 17, y - 15, 7)
     if g.run:
         # Keep the HUD sharp while quantizing the arena to a two-pixel art grid.
+        dungeon.lights(g.run, s, xy)
+        shake = g.run.shake * 8
         pixels = pg.transform.smoothscale(s, (441, 315))
-        window.blit(pg.transform.scale(pixels, (882, 630)), (29, 62))
+        window.blit(
+            pg.transform.scale(pixels, (882, 630)),
+            (
+                29 + round(shake * math.sin(119 * g.run.elapsed)),
+                62 + round(shake * math.cos(87 * g.run.elapsed)),
+            ),
+        )
     else:
         window.blit(pg.transform.smoothscale(s, (882, 630)), (29, 62))
     s = window
@@ -796,7 +816,7 @@ def draw(s, g, pads):
         text(f"P{i + 1}", 994, h, 26, col)
         name = g.seats[i] if i < len(g.seats) else "CPU"
         text(name if p.alive else "OUT", 1090, h)
-        text(f"{p.hp}/5" if g.run else g.wins[i], 1198, h, 26, GOLD)
+        text(f"{p.hp}/{g.run.maxhp}" if g.run else g.wins[i], 1198, h, 26, GOLD)
     text(g.result or g.mode, 1097, 65, 34 if g.run else 41, GOLD)
     text(
         (g.run.hint if g.run.hint_time > 0 else "Climb north together")
@@ -841,7 +861,14 @@ def draw(s, g, pads):
         box(GOLD, 972, 544, int(250 * g.run.xp / g.run.threshold), 6, 3)
         for i, (name, col) in enumerate(rogue.LOOT.items()):
             text(f"{name}   {g.run.bag[name]}", 1097, 576 + i * 30, 25, col)
-        text("Clear the wall   /   Every fifth round opens the shop", 262, 710, 21)
+        text(
+            f"{g.run.path}     Hold X / E / Right Ctrl"
+            if g.run.job in ("Engineer", "Melee")
+            else f"{g.run.path or 'Unbound'}   /   Workshop every fifth round",
+            262,
+            710,
+            21,
+        )
     else:
         text("Drop controls", 1097, 534, 25, GOLD)
         for i, line in enumerate(
@@ -854,7 +881,7 @@ def draw(s, g, pads):
             text(line, 1097, 562 + i * 27, 22)
         text("+  Capacity       R  Range       >>  Speed", 262, 710, 21)
     text(
-        "F11  Fullscreen     F2  Menu     G  Guitar     M  Sound "
+        "F11  Fullscreen     F2  Menu     G  Music     M  Sound "
         + ("off" if g.mute else "on"),
         955,
         710,
@@ -932,6 +959,7 @@ def main():
     game.choice = 0
     previous = horizontal = 0
     music = True
+    track = "drift"
     if pg.mixer.get_init():
         pg.mixer.music.load(str(AUDIO / "drift.ogg"))
         pg.mixer.music.set_volume(0.32)
@@ -939,11 +967,9 @@ def main():
 
     def reset_menu():
         nonlocal game
-        job = game.job
         level = game.level
         muted = game.mute
         game = Game()
-        game.job = job
         game.level = level
         game.mute = muted
         game.mode = "Menu"
@@ -1052,17 +1078,15 @@ def main():
             ):
                 reset_menu()
                 continue
-            if (
-                game.mode == "Lobby"
-                and game.rogue
-                and e.type == pg.KEYDOWN
-                and e.key in (pg.K_UP, pg.K_DOWN, pg.K_w, pg.K_s)
-            ):
-                game.job = 1 - game.job
-                game.sound(550)
-                continue
             if game.mode in ("Shop", "Clear"):
                 shop = game.mode == "Shop"
+                if shop and (
+                    (e.type == pg.KEYDOWN and e.key == pg.K_r)
+                    or (e.type == pg.CONTROLLERBUTTONDOWN and e.button == 3)
+                ):
+                    forge.roll(game.run)
+                    game.sound(550)
+                    continue
                 if e.type == pg.KEYDOWN:
                     if e.key == pg.K_RETURN:
                         select()
@@ -1080,7 +1104,7 @@ def main():
                     click = e.type == pg.MOUSEBUTTONDOWN and e.button == 1
                     if shop:
                         for i in range(len(game.run.offers) + 1):
-                            if rogue.row(i).collidepoint(e.pos):
+                            if forge.row(i).collidepoint(e.pos):
                                 game.choice = i
                                 if click:
                                     select()
@@ -1172,9 +1196,6 @@ def main():
             game.sound(550)
         horizontal = side
         vertical = menu_axis(d.imag for d in moves.values())
-        if game.mode == "Lobby" and game.rogue and vertical and vertical != previous:
-            game.job = 1 - game.job
-            game.sound(550)
         if (
             game.mode in ("Menu", "Paused", "Shop")
             and vertical
@@ -1184,6 +1205,24 @@ def main():
         previous = vertical
         for name, keys in KEYS.items():
             moves[name] = sum(d for key, d in zip(keys, DIR) if key in held)
+        if game.run:
+            game.run.buttons = {
+                name
+                for name, pad in pads.values()
+                if pad.attached() and pad.get_button(2)
+            }
+            if pg.K_e in held:
+                game.run.buttons.add("WASD")
+            if pg.K_RCTRL in held:
+                game.run.buttons.add("Arrows")
+        desired = (
+            "iron" if game.rogue and game.mode not in ("Menu", "Help") else "drift"
+        )
+        if track != desired and pg.mixer.get_init():
+            track = desired
+            pg.mixer.music.load(str(AUDIO / (track + ".ogg")))
+            pg.mixer.music.set_volume(0.32 if music and not game.mute else 0)
+            pg.mixer.music.play(-1)
         game.tick(dt, moves)
         draw(screen, game, pads)
         if view.size == screen.get_size():

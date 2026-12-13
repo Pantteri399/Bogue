@@ -1,36 +1,21 @@
 """The ascent. Coordinates are in world squares, with north at decreasing y."""
 
 import math
+import forge
+import dungeon
 import random
 from collections import Counter
 from dataclasses import dataclass
 import pygame as pg
 
-HEIGHT = 21
-GATES = (12,)
+HEIGHT = 27
+GATES = (17, 10)
 DIR = (1, -1, 1j, -1j)
 LOOT = {"Coin": "#f6c859", "Blood": "#d34d48", "Bone": "#f7ecdb", "Artifact": "#b997ff"}
 HP = {"Demon": 1, "Slime": 1, "Skeleton": 2, "Big Demon": 5}
 
 
 XP = {"Slime": 6, "Demon": 10, "Skeleton": 16, "Big Demon": 45}
-CLASSES = ("Miner", "Alchemist")
-SPECIALS = {
-    "Miner": [
-        ("Pierce", "Cross one extra crate per rank", 2, {"Coin": 5, "Bone": 1}),
-        ("Overcharge", "Double damage to enemies", 1, {"Blood": 3, "Coin": 8}),
-    ],
-    "Alchemist": [
-        ("Starburst", "Add four diagonal blast arms", 1, {"Coin": 6, "Blood": 1}),
-        ("Distill", "Restore one extra HP each round", 1, {"Bone": 2, "Coin": 6}),
-    ],
-}
-CORE = [
-    ("Blast size", "+25% of base reach", 8, {"Point": 1}),
-    ("Capacity", "+1 active bomb", 4, {"Point": 1}),
-    ("Speed", "+10% movement speed", 5, {"Point": 1}),
-    ("Blast guard", "Ignore all bomb damage", 1, {"Point": 3}),
-]
 
 
 def cell(z):
@@ -52,6 +37,10 @@ class Enemy:
     immune: float = 0
     windup: float = 0
     roar: float = 4
+    cry: float = 0
+    ranged: bool = False
+    swing: float = 0
+    slow: float = 0
     flash: float = 0
     rally: object = None
     replan: float = 0
@@ -73,7 +62,9 @@ class Ascent:
         self.ranks = Counter()
         self.level = 1
         self.xp = 0
-        self.offers = CORE + SPECIALS[CLASSES[g.job]]
+        self.job = self.path = None
+        self.offers = []
+        self.buttons = set()
         self.next_round()
 
     @property
@@ -81,7 +72,11 @@ class Ascent:
         return 20 + 5 * (self.level - 1)
 
     def gain(self, e):
-        amount = XP[e.kind]
+        amount = round(XP[e.kind] * (1 + 0.25 * self.ranks["Scholar"]))
+        self.kills += 1
+        if self.ranks["Siphon"] and self.kills % 3 == 0:
+            for p in self.alive():
+                p.hp = min(self.maxhp, p.hp + 1)
         self.xp += amount
         self.popups.append((e.pos, amount, 1.0))
         self.hint = f"+{amount} XP"
@@ -93,20 +88,11 @@ class Ascent:
             self.hint = f"Level {self.level}   +1 point"
             self.g.sound(1050)
 
-    def buy(self, i):
-        name, desc, cap, cost = self.offers[i]
-        if self.ranks[name] >= cap:
-            self.message = "Already at maximum"
-        elif any(self.bag[k] < v for k, v in cost.items()):
-            self.message = "Not enough resources"
-        else:
-            self.bag.subtract(cost)
-            self.ranks[name] += 1
-            self.message = name + " upgraded"
-            self.g.sound(1050)
-            return True
-        self.g.sound(180)
-        return False
+    buy = forge.buy
+
+    def line(self, a, b):
+        n = max(1, math.ceil(abs(b - a) * 5))
+        return all(self.clear(cell(a + (b - a) * j / n)) for j in range(1, n))
 
     def next_round(self):
         g = self.g
@@ -117,6 +103,14 @@ class Ascent:
         g.fire.clear()
         g.time = 90
         g.landscape = None
+        self.kills = getattr(self, "kills", 0)
+        self.maxhp = 5 + self.ranks["Heart iron"]
+        self.shake = 0
+        self.devices = []
+        self.beams = []
+        self.waves = []
+        if self.ranks["Transmute"]:
+            self.bag["Blood"] += 1
         self.top = HEIGHT - 15
         self.cracked = set()
         self.loot = []
@@ -129,56 +123,45 @@ class Ascent:
         self.hint_time = 0
         g.players = g.players[: len(g.seats)]
         for i, p in enumerate(g.players):
-            p.pos = complex([10, 8, 12, 6][i], 18)
+            p.pos = complex([10, 8, 12, 6][i], 24)
             p.hp = (
-                min(5, getattr(p, "hp", 5) + 1 + self.ranks["Distill"])
+                min(
+                    self.maxhp,
+                    getattr(p, "hp", 5)
+                    + 1
+                    + self.ranks["Distill"]
+                    + self.ranks["Rations"],
+                )
                 if p.alive
                 else 3
             )
+            p.cool = p.charge = p.slash = 0
+            p.ward = self.ranks["Bone ward"]
             p.alive = True
             p.stride = 0
             p.capacity = 1 + self.ranks["Capacity"]
             p.radius = 1 + 0.25 * self.ranks["Blast size"]
             p.speed = 0.16 / (1 + 0.1 * self.ranks["Speed"])
             p.immune = 0
-        g.floor = {complex(x, y) for y in range(HEIGHT) for x in range(21)}
-        g.crates = set()
-        # Continuous cross-walls require a breach. Leave wide approach lanes.
-        for y in GATES:
-            for x in range(21):
-                z = complex(x, y)
-                if x in (0, 20) or (x % 5 == 0 and x != 10 and random.random() < 0.6):
-                    g.floor.remove(z)
-                else:
-                    g.crates.add(z)
-            for x in (2, 6, 14, 18):
-                a = complex(x, y - random.choice((3, 4, 5)))
-                g.floor.difference_update((a, a + 1))
-                g.crates.add(a + 1j)
-            for x in range(21):
-                for dy in (2, 7):
-                    if random.random() < 0.27 and x not in (9, 10, 11):
-                        g.crates.add(complex(x, y - dy))
-        for x in (2, 5, 15, 18):
-            g.crates.add(complex(x, 15))
-        self.foes = [Enemy("Slime", 3 + 14j), Enemy("Demon", 16 + 6j)]
+        self.revive = self.ranks["Second wind"]
+        dungeon.layout(self)
+        self.foes = [Enemy("Slime", 5 + 21j), Enemy("Demon", 15 + 14j)]
         if self.round >= 2:
-            self.foes.append(Enemy("Skeleton", 4 + 6j))
+            self.foes.append(Enemy("Skeleton", 5 + 6j))
         if self.round >= 3:
-            self.foes.append(Enemy("Demon", 17 + 16j))
+            self.foes.append(Enemy("Demon", 16 + 21j))
         if self.round % 5 == 0:
-            self.foes.append(Enemy("Big Demon", 9.5 + 5.5j))
+            self.foes.append(Enemy("Big Demon", 9.5 + 4.5j))
         for x in range(min(5, (self.round - 1) // 5)):
             self.foes.append(
                 Enemy(
-                    random.choice(["Slime", "Demon", "Skeleton"]), complex(3 + x * 3, 3)
+                    random.choice(["Slime", "Demon", "Skeleton"]), complex(2 + x * 4, 2)
                 )
             )
-        self.hint = (
-            "Defeat the Big Demon"
-            if self.round % 5 == 0
-            else f"Round {self.round}  /  {CLASSES[g.job]}"
-        )
+        for e in self.foes:
+            if not e.big:
+                g.crates.discard(e.pos)
+        self.hint = f"Round {self.round}  /  {self.path or 'Unbound'}"
         self.hint_time = 2
 
     def clear(self, z):
@@ -192,12 +175,13 @@ class Ascent:
         )
         for d in directions:
             left = self.ranks["Pierce"]
-            for j in range(1, math.ceil(r) + 1):
+            for j in range(1, math.ceil(r) + 1 + left):
                 m = z + d * j
                 if m not in self.g.floor:
                     break
-                if j > r:
-                    cells.add(z + d * r)
+                limit = r + self.ranks["Pierce"] - left
+                if j > limit:
+                    cells.add(z + d * limit)
                     break
                 cells.add(m)
                 if m in self.g.crates:
@@ -211,6 +195,8 @@ class Ascent:
             self.g.crates.remove(z)
             self.cracked.discard(z)
             self.loot.append((z, "Coin"))
+            if self.ranks["Excavator"] and random.random() < 0.5:
+                self.loot.append((z, "Coin"))
 
     def bone_hit(self, z):
         if z in self.cracked:
@@ -224,8 +210,11 @@ class Ascent:
     def hurt(self, p, amount=1):
         if p.alive and p.immune <= 0:
             p.hp = max(0, p.hp - amount)
+            if not p.hp and self.revive:
+                p.hp = 1
+                self.revive = 0
             p.alive = p.hp > 0
-            p.immune = 1.35
+            p.immune = 1.35 + 0.5 * self.ranks["Grace"]
             self.g.sound(165)
 
     def fits(self, e, z):
@@ -300,7 +289,9 @@ class Ascent:
             return False
         self.hint = "Roar! Demons approaching"
         self.hint_time = 2
-        self.g.sound(125)
+        self.g.sound("roar")
+        boss.cry = 0.95
+        self.shake = 0.7
         return True
 
     def slam(self, e):
@@ -315,7 +306,8 @@ class Ascent:
             if inside(z):
                 self.break_box(z)
         self.effects.append((e.pos, e.facing, 0.36))
-        self.g.sound(110)
+        self.g.sound("quake")
+        self.shake = 0.26
 
     def update_enemy(self, e, dt):
         living = self.alive()
@@ -328,26 +320,37 @@ class Ascent:
             e.rally = None
         if (
             e.big
-            and not any(p.pos.imag < 12 for p in living)
-            and all(
-                complex(x, 12) not in self.g.floor or complex(x, 12) in self.g.crates
+            and not any(p.pos.imag < 10 for p in living)
+            and not any(
+                self.clear(complex(x, 10)) and self.clear(complex(x, 11))
                 for x in range(21)
             )
         ):
             return
         if not e.rally and distance > 11:
             return
+        e.slow -= dt
+        e.swing -= dt
         e.wait -= dt
         e.cooldown -= dt
         e.flash -= dt
         if e.big:
+            if e.cry > 0:
+                e.cry -= dt
+                return
             e.roar -= dt
             if e.roar <= 0 and not e.windup:
                 e.roar = 16 if self.summon(e) else 1
             if e.windup:
                 e.windup = max(0, e.windup - dt)
                 if not e.windup:
-                    self.slam(e)
+                    e.swing = 0.33
+                    if e.ranged:
+                        self.waves.append((e.pos, e.facing, 0.42))
+                        self.g.sound("quake")
+                        self.shake = 0.3
+                    else:
+                        self.slam(e)
                     e.cooldown = 1.7
                 return
         e.replan -= dt
@@ -356,8 +359,11 @@ class Ascent:
             e.replan = 0.15
         if e.goal is None:
             e.facing = unit(diff)
-            if e.big and distance <= 2 and e.cooldown <= 0:
-                e.windup = 0.78
+            if e.big and distance <= 6 and e.cooldown <= 0:
+                e.ranged = distance > 2
+                e.windup = 1.1 if e.ranged else 0.78
+                self.hint = "Dodge sideways!" if e.ranged else "Axe slam!"
+                self.hint_time = e.windup
                 return
             if e.kind == "Skeleton" and distance < 7 and e.cooldown <= 0:
                 if all(cell(e.pos + diff * j / 24) in self.g.floor for j in range(25)):
@@ -404,7 +410,7 @@ class Ascent:
             "Slime": 2.7,
             "Big Demon": 1.08,
         }[e.kind]
-        step = speed * dt * (0.85, 1, 1.15)[self.g.level]
+        step = speed * dt * (0.55 if e.slow > 0 else 1) * (0.85, 1, 1.15)[self.g.level]
         e.stride += min(step, abs(e.goal - e.pos)) * 5
         if abs(e.goal - e.pos) <= step:
             e.pos = e.goal
@@ -423,6 +429,17 @@ class Ascent:
     def tick(self, dt, moves):
         g = self.g
         self.elapsed += dt
+        self.shake = max(0, self.shake - dt)
+        self.waves = [(z, d, t - dt) for z, d, t in self.waves if t > dt]
+        for z, d, t in self.waves:
+            head = z + d * (0.42 - t) * 14
+            for p in self.alive():
+                if abs(p.pos - head) < 0.84:
+                    self.hurt(p, 2)
+            for box in list(g.crates):
+                if abs(box - head) < 0.84:
+                    self.break_box(box)
+        forge.devices(self, dt)
         self.popups = [(z, n, t - dt) for z, n, t in self.popups if t > dt]
         self.hint_time -= dt
         self.effects = [(z, d, t - dt) for z, d, t in self.effects if t > dt]
@@ -430,6 +447,7 @@ class Ascent:
             if not p.alive:
                 continue
             p.immune -= dt
+            p.slash = max(0, p.slash - dt)
             old = p.pos
             d = moves.get(g.seats[i], 0)
             g.walk(p, d / max(1, abs(d)) * p.travel_distance(dt))
@@ -441,6 +459,7 @@ class Ascent:
             if travel:
                 p.facing = unit(travel)
             p.stride = p.stride + abs(travel) * math.pi if travel else 0
+            forge.action(self, p, dt, g.seats[i] in self.buttons)
             if not self.ranks["Blast guard"] and any(
                 abs(p.pos - z) < 0.66 or abs(old - z) < 0.66 for z in g.fire
             ):
@@ -456,28 +475,29 @@ class Ascent:
                 abs(z - e.pos) < (1.38 if e.big else 0.73) for z in g.fire
             ):
                 e.hp -= 1 + self.ranks["Overcharge"]
-                e.immune = 0.45
-                if e.hp <= 0:
-                    self.foes.remove(e)
-                    self.gain(e)
-                    loot = {
-                        "Skeleton": "Bone",
-                        "Demon": "Blood",
-                        "Big Demon": "Blood",
-                    }.get(e.kind)
-                    if (
-                        e.kind == "Slime"
-                        and random.random() < (0.01, 0.03, 0.05)[g.level]
-                    ):
-                        loot = "Artifact"
-                    if loot:
-                        self.loot.append((e.pos, loot))
-                    continue
+                e.immune = 0.45 + 0.16 * self.ranks["Afterglow"]
+                if self.ranks["Frostbite"]:
+                    e.slow = 2
+            if e.hp <= 0:
+                self.foes.remove(e)
+                self.gain(e)
+                loot = {
+                    "Skeleton": "Bone",
+                    "Demon": "Blood",
+                    "Big Demon": "Blood",
+                }.get(e.kind)
+                if e.kind == "Slime" and random.random() < (0.01, 0.03, 0.05)[g.level]:
+                    loot = "Artifact"
+                if loot:
+                    self.loot.append((e.pos, loot))
+                continue
             self.update_enemy(e, dt)
         shots = []
         for z, v, t in self.shots:
             z += v * dt
             m = cell(z)
+            if self.ranks["Shatter"] and m in g.fire:
+                continue
             if m not in g.floor or t <= dt:
                 continue
             if m in g.crates:
@@ -485,16 +505,19 @@ class Ascent:
                 continue
             for p in self.alive():
                 if abs(z - p.pos) < 0.5:
-                    self.hurt(p)
+                    if p.ward:
+                        p.ward = False
+                    else:
+                        self.hurt(p)
                     break
             else:
                 shots.append((z, v, t - dt))
         self.shots = shots
         living = self.alive()
         for z, item in self.loot[:]:
-            if any(abs(p.pos - z) < 0.76 for p in living):
+            if any(abs(p.pos - z) < 0.76 + 2 * self.ranks["Lodestone"] for p in living):
                 self.loot.remove((z, item))
-                self.bag[item] += 1
+                self.bag[item] += 1 + (self.ranks["Scavenger"] if item == "Coin" else 0)
                 g.sound(1050)
                 if item == "Artifact":
                     self.bag["Coin"] += 5
@@ -509,7 +532,8 @@ class Ascent:
                 self.hint_time = 0.4
             else:
                 g.mode = "Shop" if self.round % 5 == 0 else "Clear"
-                self.message = "Choose a team upgrade"
+                if g.mode == "Shop":
+                    forge.roll(self)
                 g.choice = 0
                 g.sound(940)
 
@@ -582,8 +606,10 @@ class Ascent:
 
         for z, d, t in self.effects:
             arc(z, d, "#ffcf74", int(t * 30) + 1)
+        forge.paint(self, s, xy)
+        dungeon.boss_cues(self, s, xy)
         for e in self.foes:
-            if e.windup:
+            if e.windup and not e.ranged:
                 arc(e.pos, e.facing, "#ff754c", 4)
             x, y = xy(e.pos)
             if -100 < y < 1000:
@@ -614,6 +640,8 @@ def enemy_sprite(s, x, y, e, t):
     dark = "#26262b"
     base = "#a0a1a1" if e.immune <= 0 else "#fff4d7"
     light = "#dadbd5"
+    if e.cry > 0:
+        y -= round(11 * math.sin(3.3 * e.cry))
     angle = e.stride + 0.35 * math.sin(t * 4)
     pg.draw.ellipse(s, "#504d42", (x - 23 * k, y + 10 * k, 46 * k, 14 * k))
     if e.kind != "Slime":
@@ -660,94 +688,51 @@ def enemy_sprite(s, x, y, e, t):
         pg.draw.circle(s, dark, (x, y), 23 * k)
         pg.draw.circle(s, base, (x, y), 20 * k)
         pg.draw.ellipse(
-            s, dark, (x - 11 * k, y + 4 * k, 22 * k, (14 if e.flash > 0 else 8) * k)
+            s,
+            dark,
+            (
+                x - 11 * k,
+                y + 4 * k,
+                22 * k,
+                (17 if e.cry > 0 else 14 if e.flash > 0 else 8) * k,
+            ),
         )
         for j in (-1, 1):
             poly(light, [(j * 9, 4), (j * 4, 4), (j * 7, 12)])
             poly(dark, [(j * 2, -6), (j * 18, -15), (j * 14, -7), (j * 3, -2)])
         if big:
-            a = x + (45 if e.facing.real >= 0 else -45)
-            b = y - (round(22 + 48 * math.sin(2 * e.windup)) if e.windup else 22)
-            pg.draw.line(s, "#422f21", (a, y + 30), (a, b), 9)
-            pg.draw.polygon(
-                s,
-                dark,
-                [(a - 17, b - 12), (a + 24, b - 20), (a + 24, b + 20), (a - 17, b + 9)],
-            )
-            pg.draw.polygon(
-                s,
-                light,
-                [
-                    (a + 12, b - 13),
-                    (a + 22, b - 16),
-                    (a + 22, b + 16),
-                    (a + 12, b + 10),
-                ],
-            )
-    for sign in (-1, 1):
-        pg.draw.circle(s, dark, (x + sign * 8 * k, y - 3 * k), 5 * k)
-        pg.draw.circle(
-            s, "#ff5036" if big else "#ffd68c", (x + sign * 8 * k, y - 3 * k), 3 * k
-        )
+            side = 1 if e.facing.real >= 0 else -1
+            tilt = -0.7 if e.cry > 0 else (0.18 if e.windup else 1.0)
+            if e.swing > 0:
+                tilt = 0.2 + 2.2 * math.sin((0.33 - e.swing) * 6)
+            elif e.windup:
+                tilt = 0.12 + 0.76 * e.windup
+            v = complex(side * math.sin(tilt), -math.cos(tilt))
+            pivot = complex(x + side * 32, y + 18)
 
+            def point(a, b):
+                z = pivot + v * (a + b * 1j)
+                return round(z.real), round(z.imag)
 
-def row(i):
-    return pg.Rect(173, 180 + 65 * i, 934, 54)
+            pg.draw.line(s, "#291c1a", point(-12, 0), point(87, 0), 13)
+            pg.draw.line(s, "#ae7343", point(-12, 0), point(87, 0), 6)
+            for color, w in ((dark, 30), ("#b6c6d1", 25)):
+                pg.draw.polygon(
+                    s,
+                    color,
+                    [
+                        point(74, -w),
+                        point(90, -w),
+                        point(83, 0),
+                        point(90, w),
+                        point(55, w),
+                        point(67, 0),
+                    ],
+                )
 
-
-def workshop(g, text, box):
-    run = g.run
-    gold = "#edc078"
-    cream = "#eee0bf"
-    text(f"ROUND {run.round}   /   WORKSHOP", 640, 51, 50, gold)
-    text(
-        f"{CLASSES[g.job]}   •   Level {run.level}   •   {run.xp} / {run.threshold} XP",
-        640,
-        97,
-        29,
-        cream,
-    )
-    text(
-        "      ".join(
-            f"{key}  {run.bag[key]}"
-            for key in ["Point", "Coin", "Blood", "Bone", "Artifact"]
-        ),
-        640,
-        142,
-        26,
-        gold,
-    )
-    for i, (name, desc, limit, cost) in enumerate(run.offers):
-        a = row(i)
-        active = i == g.choice
-        color = "#241e17" if active else cream
-        box(gold if active else "#494033", *a, 8)
-        text(name, a.x + 111, a.centery, 28, color)
-        text(desc, a.x + 393, a.centery, 23, color)
-        text(f"{run.ranks[name]} / {limit}", a.x + 610, a.centery, 24, color)
-        price = " + ".join(f"{v} {k}{'s' if v > 1 else ''}" for k, v in cost.items())
-        text(
-            "MAX" if run.ranks[name] >= limit else price,
-            a.x + 790,
-            a.centery,
-            23,
-            color,
-        )
-    a = row(len(run.offers))
-    active = g.choice == len(run.offers)
-    box(gold if active else "#394d40", *a, 9)
-    text(
-        f"Continue to round {run.round + 1}",
-        640,
-        a.centery,
-        29,
-        "#241e17" if active else cream,
-    )
-    text(run.message, 640, 654, 26, gold)
-    text(
-        "Up / Down to choose     A / Enter to confirm     Start to continue",
-        640,
-        690,
-        22,
-        cream,
-    )
+    for j in (-1, 1):
+        center = (x + j * 8 * k, y - 3 * k)
+        pg.draw.circle(s, dark, center, 5 * k)
+        pg.draw.circle(s, "#ff4f2c" if big else "#ffcf74", center, 3 * k)
+        if big:
+            pg.draw.circle(s, "#fff8bc", center, 2)

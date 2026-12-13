@@ -28,7 +28,7 @@ Move freely with WASD, arrows, D-pad or the analog stick. Diagonals have the sam
 
 In the lobby press Left or Right on the keyboard, D-pad or stick to change all bots. Easy bots react slowly and sometimes wander. Normal is the default. All bots move at the same base speed as human players and receive identical speed boosts. Hard bots check for an escape route before dropping a bomb.
 
-G toggles the original synthesized guitar loop, Drift. M mutes or restores all audio. Keep the audio folder alongside bogue.py.
+G toggles the music. Classic uses the acoustic Drift loop and Rogue uses the heavier Iron loop. M mutes or restores all audio. Keep the audio folder alongside bogue.py.
 
 Bogue starts fullscreen with a 16:9 layout. Press F11 to toggle windowed mode. Other screen shapes use black bars to keep the picture proportional. In Classic, crates fill 75% of available floor outside protected start areas.
 
@@ -36,11 +36,11 @@ Bogue starts fullscreen with a 16:9 layout. Press F11 to toggle windowed mode. O
 
 ![Round five in Rogue](ascent.png)
 
-Choose a shared class with Up or Down in the lobby. Left and Right set difficulty. Bring one to four local players. There are no bot teammates.
+Every party starts unbound. Classes unlock at the first workshop. Left and Right set difficulty. Bring one to four local players. There are no bot teammates.
 
-Breach the wall and move all survivors to the green exit. The camera follows the group vertically. Stay within eight rows of one another. Each new round restores one HP to survivors and returns fallen teammates with three HP. Losing the whole party ends the run and resets progress on retry.
+Breach both double-depth barricades and move all survivors to the green exit. The camera follows the group vertically. Stay within eight rows of one another. Each new round restores one HP to survivors and returns fallen teammates with three HP. Losing the whole party ends the run and resets progress on retry.
 
-Enemies cross planted bombs freely. Demons bite, skeletons throw bones that crack a crate on the first hit and break it on the second, and only slimes hop square by square. Every fifth round, defeat the Big Demon before leaving. Dodge its marked axe swing and watch for reinforcements.
+Enemies cross planted bombs freely. Demons bite, skeletons throw bones that crack a crate on the first hit and break it on the second, and only slimes hop square by square. Every fifth round, defeat the Big Demon before leaving. Dodge its marked axe swing, step sideways out of the long quake lane and watch for reinforcements when the camera shakes.
 
 | Enemy | Shared XP | Loot |
 | --- | ---: | --- |
@@ -55,13 +55,23 @@ XP is credited on defeat. Each level gives one point. The first level costs 20 X
 
 ![Rogue workshop](shop.png)
 
-The shop opens after rounds 5, 10, 15 and so on. Select with Up / Down and buy with A or Enter, or click a row. Select Continue or press controller Start to leave. Purchases apply to the entire team from the next round. Unspent points and loot carry forward within the run.
+After each fifth round, the Forge shows two offers. First choose a free team class, then pick one of its two paths. Both choices last for the run. Use Y on a controller or R on the keyboard to see the other pair of classes before committing. Both paths are always shown together.
 
-| Upgrade | Cost per rank | Maximum |
+| Class | First path | Second path |
 | --- | --- | --- |
-| Blast size | 1 point | 8 ranks, +25% of base reach each, up to 3 squares |
-| Capacity | 1 point | 4 ranks, up to 5 active bombs per player |
-| Speed | 1 point | 5 ranks, up to +50% |
-| Blast guard | 3 points | 1 rank, immunity to bomb damage only |
+| Miner | Driller extends blasts through one crate | Blaster doubles bomb damage against enemies |
+| Alchemist | Pyromancer adds four diagonal blast arms | Apothecary restores an extra HP each round |
+| Melee | Knight swings a wide sword for two damage | Assassin lunges and strikes rapidly |
+| Engineer | Gunner builds an automatic turret | Sapper sets up to three proximity mines |
 
-Miner can buy Pierce to pass through crates within blast range and Overcharge for double enemy damage. Alchemist can buy Starburst for diagonal blast arms and Distill for extra recovery. Each class spends coins and monster drops.
+Hold **Xbox X** (left face button), **E** (WASD) or **Right Ctrl** (arrows) to use Melee or Engineer skills. Melee auto-aims at nearby enemies. Engineers take 0.65 seconds to build. Each player can maintain one turret or three mines. New builds replace the oldest at the limit. Devices expire when the round ends.
+
+After choosing a path, buy upgrades with points or collected loot. Only the purchased offer changes. R or Y refreshes both for free. Up and Down select, Enter or A confirms, and Start goes straight to the next round. Mouse clicks work too. The pool shrinks when upgrades reach their caps.
+
+- Blast size adds 25% of base reach per rank up to three squares. Capacity tops out at five bombs, speed at +50%. Blast guard costs three points.
+- Heart iron, Second wind, Bone ward, Grace, Siphon and Rations improve survival.
+- Frostbite slows enemies, Shatter destroys incoming bones, Quick fuse shortens the timer and Afterglow extends blast duration.
+- Lodestone increases pickup distance, Scholar boosts XP and Scavenger doubles coin pickups.
+- Class-specific upgrades include Excavator for extra coins, Transmute for blood each round, Tempered edge for melee damage and Clockwork for faster builds.
+
+Resources, upgrades and class choices are shared by all players in the run. Returning to the main menu or restarting after defeat resets them.
