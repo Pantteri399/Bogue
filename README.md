@@ -34,14 +34,34 @@ Bogue starts fullscreen with a 16:9 layout. Press F11 to toggle windowed mode. O
 
 ## Rogue — Ascent
 
-![The Big Demon preparing a slam in Rogue](ascent.png)
+![Round five in Rogue](ascent.png)
 
-Play alone or in local co-op with up to four people. Blast openings through five barricades, then get every surviving player to the green exit at the north end. The vertical camera follows the average position of the surviving players. Stay within eight rows of one another. There is no timer. Each robot starts with five health and takes damage from blasts, including friendly ones.
+Choose a shared class with Up or Down in the lobby. Left and Right set difficulty. Bring one to four local players. There are no bot teammates.
 
-- Demons chase and bite. Both demon types leave blood.
-- Slimes hop and sometimes hesitate at narrow gaps. Artifact chances are 1% on Easy, 3% on Normal and 5% on Hard. An artifact increases every survivor’s blast range by one.
-- Skeletons throw bones. The first hit cracks a crate and the second breaks it. Defeated skeletons drop bones.
-- Big Demons smash crates, call reinforcements and swing an axe across a two-square semicircle. Dodge the marked area before the swing lands.
-- Burrowers advance in short bursts and drop coins.
+Breach the wall and move all survivors to the green exit. The camera follows the group vertically. Stay within eight rows of one another. Each new round restores one HP to survivors and returns fallen teammates with three HP. Losing the whole party ends the run and resets progress on retry.
 
-Walk over loot to collect it. Coins, blood and bones are shared run totals. They have no spending or crafting system yet. Crates always leave coins. Restarting resets the run.
+Enemies cross planted bombs freely. Demons bite, skeletons throw bones that crack a crate on the first hit and break it on the second, and only slimes hop square by square. Every fifth round, defeat the Big Demon before leaving. Dodge its marked axe swing and watch for reinforcements.
+
+| Enemy | Shared XP | Loot |
+| --- | ---: | --- |
+| Slime | 6 | Artifact chance of 1% / 3% / 5% on Easy / Normal / Hard |
+| Demon | 10 | Blood |
+| Skeleton | 16 | Bone |
+| Big Demon | 45 | Blood |
+
+XP is credited on defeat. Each level gives one point. The first level costs 20 XP and each subsequent level costs five more. Walk over drops to collect them before leaving. Crates drop coins. Artifacts grant five coins and one bonus point.
+
+## Workshop
+
+![Rogue workshop](shop.png)
+
+The shop opens after rounds 5, 10, 15 and so on. Select with Up / Down and buy with A or Enter, or click a row. Select Continue or press controller Start to leave. Purchases apply to the entire team from the next round. Unspent points and loot carry forward within the run.
+
+| Upgrade | Cost per rank | Maximum |
+| --- | --- | --- |
+| Blast size | 1 point | 8 ranks, +25% of base reach each, up to 3 squares |
+| Capacity | 1 point | 4 ranks, up to 5 active bombs per player |
+| Speed | 1 point | 5 ranks, up to +50% |
+| Blast guard | 3 points | 1 rank, immunity to bomb damage only |
+
+Miner can buy Pierce to pass through crates within blast range and Overcharge for double enemy damage. Alchemist can buy Starburst for diagonal blast arms and Distill for extra recovery. Each class spends coins and monster drops.

@@ -112,6 +112,8 @@ def maze():
 
 class Game:
     def __init__(self):
+        self.job = 0
+        self.choice = 0
         self.rogue = False
         self.run = None
         self.seats = []
@@ -171,6 +173,8 @@ class Game:
             self.sound(320)
 
     def reach(self, z, r):
+        if self.run:
+            return self.run.blast(z, r)
         cells = {z}
         for d in DIR:
             for j in range(1, r + 1):
@@ -426,6 +430,10 @@ def robot(s, x, y, i, k, stride=0, facing=0, dance=False):
     rect(col, -21, -19, 42, 25, r)
     rect("#ede3c5", -16, -19, 32, 1)
     rect("#665842", -18, 4, 36, 2)
+    for j in range(4):
+        rect("#775c42", -12 + j * 6, 12, 4, 2, 0)
+    rect("#fff2c7", -14, -17, 7, 2, 0)
+    rect("#806442", 9, -17, 6, 2, 0)
     for side in (-19, 19):
         circle("#494537", side, -9, 2)
         circle("#ddc9a6", side, -10, 1)
@@ -580,6 +588,21 @@ def draw(s, g, pads):
         s.blit(im, im.get_rect(center=(x, y)))
 
     s.blit(timber(), (0, 0))
+    if g.mode == "Shop":
+        rogue.workshop(g, text, box)
+        return
+    if g.mode == "Clear":
+        text(f"ROUND {g.run.round} CLEAR", 640, 216, 76, GOLD)
+        text(
+            f"Level {g.run.level}    /    {g.run.xp} of {g.run.threshold} XP    /    {g.run.bag['Point']} upgrade points",
+            640,
+            300,
+            30,
+        )
+        text(f"Workshop after round {(g.run.round // 5 + 1) * 5}", 640, 364, 27, GOLD)
+        box(GOLD, 395, 428, 490, 64, 10)
+        text("Enter / Start for next round", 640, 460, 32, INK)
+        return
     if g.mode in ("Menu", "Lobby", "Help"):
         s = s.subsurface((80, 5, 1120, 710))
     if g.mode == "Lobby":
@@ -594,7 +617,7 @@ def draw(s, g, pads):
         )
         if g.rogue:
             text(
-                "Blast through the walls and climb together to the exit.",
+                f"Team class   {rogue.CLASSES[g.job]}     /     Up or Down to change",
                 560,
                 157,
                 22,
@@ -696,7 +719,7 @@ def draw(s, g, pads):
     )
     t = max(0, math.ceil(g.time))
     text(
-        f"{g.run.progress}%" if g.run else f"{t // 60}:{t % 60:02}",
+        f"R {g.run.round}" if g.run else f"{t // 60}:{t % 60:02}",
         844,
         32,
         41,
@@ -722,7 +745,11 @@ def draw(s, g, pads):
             dot(GOLD, x, y - 2, 18)
             text(g.items[z], x, y, 25, INK)
         if z in g.bombs:
-            dot(INK, x, y + 4, 22)
+            if g.run:
+                left = g.time - g.bombs[z][1]
+                pulse = round(3 * math.sin(40 * left))
+                dot("#db6e35" if left < 0.7 else "#b39262", x, y + 4, 28 + pulse)
+            dot(INK, x, y + 4, 27 if g.run else 22)
             dot("#888fc4", x - 7, y - 3, 5)
             dot("#ff6242", x + 9, y - 18, 7)
     if g.run:
@@ -755,7 +782,12 @@ def draw(s, g, pads):
             )
             if cell(p.pos) in g.bombs:
                 dot("#ff5326", x + 17, y - 15, 7)
-    window.blit(pg.transform.smoothscale(s, (882, 630)), (29, 62))
+    if g.run:
+        # Keep the HUD sharp while quantizing the arena to a two-pixel art grid.
+        pixels = pg.transform.smoothscale(s, (441, 315))
+        window.blit(pg.transform.scale(pixels, (882, 630)), (29, 62))
+    else:
+        window.blit(pg.transform.smoothscale(s, (882, 630)), (29, 62))
     s = window
     for i, p in enumerate(g.players):
         col = COLORS[i]
@@ -798,10 +830,18 @@ def draw(s, g, pads):
     )
     text("Enter / Start", 1097, 492, 24)
     if g.run:
-        text("Shared loot", 1097, 530, 28, GOLD)
+        text(
+            f"Lv {g.run.level}   {g.run.xp}/{g.run.threshold} XP   {g.run.bag['Point']} pts",
+            1097,
+            528,
+            24,
+            GOLD,
+        )
+        box("#493e30", 972, 544, 250, 6, 3)
+        box(GOLD, 972, 544, int(250 * g.run.xp / g.run.threshold), 6, 3)
         for i, (name, col) in enumerate(rogue.LOOT.items()):
-            text(f"{name}   {g.run.bag[name]}", 1097, 562 + i * 30, 25, col)
-        text("Blast crate walls   /   Reach the green exit", 262, 710, 21)
+            text(f"{name}   {g.run.bag[name]}", 1097, 576 + i * 30, 25, col)
+        text("Clear the wall   /   Every fifth round opens the shop", 262, 710, 21)
     else:
         text("Drop controls", 1097, 534, 25, GOLD)
         for i, line in enumerate(
@@ -899,9 +939,11 @@ def main():
 
     def reset_menu():
         nonlocal game
+        job = game.job
         level = game.level
         muted = game.mute
         game = Game()
+        game.job = job
         game.level = level
         game.mute = muted
         game.mode = "Menu"
@@ -909,6 +951,13 @@ def main():
         held.clear()
 
     def select():
+        if game.mode in ("Shop", "Clear"):
+            if game.mode == "Clear" or game.choice == len(game.run.offers):
+                game.run.next_round()
+                held.clear()
+            else:
+                game.run.buy(game.choice)
+            return
         if game.mode == "Paused":
             if game.choice == 0:
                 game.start()
@@ -925,6 +974,10 @@ def main():
         game.sound(800)
 
     def navigate(delta):
+        if game.mode == "Shop":
+            game.choice = (game.choice + delta) % (len(game.run.offers) + 1)
+            game.sound(550)
+            return
         game.choice = (game.choice + delta) % len(
             PAUSE if game.mode == "Paused" else MENU
         )
@@ -998,6 +1051,42 @@ def main():
                 or (e.type == pg.CONTROLLERBUTTONDOWN and e.button == 1)
             ):
                 reset_menu()
+                continue
+            if (
+                game.mode == "Lobby"
+                and game.rogue
+                and e.type == pg.KEYDOWN
+                and e.key in (pg.K_UP, pg.K_DOWN, pg.K_w, pg.K_s)
+            ):
+                game.job = 1 - game.job
+                game.sound(550)
+                continue
+            if game.mode in ("Shop", "Clear"):
+                shop = game.mode == "Shop"
+                if e.type == pg.KEYDOWN:
+                    if e.key == pg.K_RETURN:
+                        select()
+                    elif shop and e.key in (pg.K_UP, pg.K_w):
+                        navigate(-1)
+                    elif shop and e.key in (pg.K_DOWN, pg.K_s):
+                        navigate(1)
+                elif e.type == pg.CONTROLLERBUTTONDOWN:
+                    if e.button == 6:
+                        game.choice = len(game.run.offers)
+                        select()
+                    elif e.button == 0:
+                        select()
+                elif e.type in (pg.MOUSEMOTION, pg.MOUSEBUTTONDOWN):
+                    click = e.type == pg.MOUSEBUTTONDOWN and e.button == 1
+                    if shop:
+                        for i in range(len(game.run.offers) + 1):
+                            if rogue.row(i).collidepoint(e.pos):
+                                game.choice = i
+                                if click:
+                                    select()
+                                break
+                    elif click and pg.Rect(395, 428, 490, 64).collidepoint(e.pos):
+                        select()
                 continue
             paused = game.mode == "Paused"
             if paused and (
@@ -1083,7 +1172,14 @@ def main():
             game.sound(550)
         horizontal = side
         vertical = menu_axis(d.imag for d in moves.values())
-        if game.mode in ("Menu", "Paused") and vertical and vertical != previous:
+        if game.mode == "Lobby" and game.rogue and vertical and vertical != previous:
+            game.job = 1 - game.job
+            game.sound(550)
+        if (
+            game.mode in ("Menu", "Paused", "Shop")
+            and vertical
+            and vertical != previous
+        ):
             navigate(vertical)
         previous = vertical
         for name, keys in KEYS.items():
