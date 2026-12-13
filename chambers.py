@@ -48,6 +48,36 @@ def make_room(room, enemy, boss):
     l, t, w, h = rect
     mid = l + w // 2
     room.floor = {complex(x, y) for x in range(l, l + w) for y in range(t, t + h)}
+    if boss:
+        boss_layout(room)
+    else:
+        shape(room)
+    room.lamps.extend([complex(l, t), complex(rect.right - 1, t)])
+    if boss:
+        guard = enemy("Big Demon", 9.5 + 4.5j)
+        for x in range(8, 13):
+            for y in range(3, 7):
+                room.floor.add(complex(x, y))
+                room.boxes.discard(complex(x, y))
+    else:
+        guard = enemy(
+            random.choice(("Demon", "Skeleton", "Slime")), complex(mid, t + 2)
+        )
+    guard.key = True
+    room.guards.append(guard)
+    room.guards.append(
+        enemy(random.choice(("Demon", "Slime")), complex(l + 1, t + h - 3))
+    )
+    if h >= 19:
+        room.guards.append(enemy("Slime", complex(l + w - 2, t + 2)))
+    for e in room.guards:
+        room.floor.add(complex(round(e.pos.real), round(e.pos.imag)))
+        room.boxes.discard(e.pos)
+
+
+def boss_layout(room):
+    l, t, w, h = room.bounds
+    mid = l + w // 2
     # Keep clear cross aisles near doors and a continuous central digging lane.
     for y in range(t + 3, t + h - 3, 6):
         for x in (l + 1, l + w - 3):
@@ -76,60 +106,42 @@ def make_room(room, enemy, boss):
         for z in room.boxes
         if z.imag in walls or z.imag - 1 in walls or abs(z.real - mid) > 1
     }
-    room.lamps.extend([complex(l, t), complex(rect.right - 1, t)])
-    if boss:
-        guard = enemy("Big Demon", 9.5 + 4.5j)
-        for x in range(8, 13):
-            for y in range(3, 7):
-                room.floor.add(complex(x, y))
-                room.boxes.discard(complex(x, y))
-    else:
-        guard = enemy(
-            random.choice(("Demon", "Skeleton", "Slime")), complex(mid, t + 2)
-        )
-    guard.key = True
-    room.guards.append(guard)
-    room.guards.append(
-        enemy(random.choice(("Demon", "Slime")), complex(l + 1, t + h - 3))
-    )
-    if h >= 19:
-        room.guards.append(enemy("Slime", complex(l + w - 2, t + 2)))
-    for e in room.guards:
-        room.floor.add(complex(round(e.pos.real), round(e.pos.imag)))
-        room.boxes.discard(e.pos)
 
 
 def shape(room):
+    """Repeat square wall sections around a three-tile central lane."""
     l, t, w, h = room.bounds
     mid = l + w // 2
-    protected = {e.pos for e in room.guards}
-    # Recessed walls retain one clear cross aisle at each threshold.
-    for y in range(t + 3, t + h - 3, 3):
-        for edge, sign in ((l, 1), (l + w - 1, -1)):
-            depth = random.randint(0, max(1, w // 3))
-            removed = {
-                complex(edge + sign * j, y + k) for j in range(depth) for k in range(3)
-            }
-            candidate = room.floor - removed
-            if not protected <= candidate:
-                continue
-            q = [next(iter(candidate))]
-            seen = set(q)
-            for z in q:
-                for d in (1, -1, 1j, -1j):
-                    if z + d in candidate and z + d not in seen:
-                        seen.add(z + d)
-                        q.append(z + d)
-            if seen == candidate:
-                room.floor = candidate
-    room.boxes.intersection_update(room.floor)
-    for z in room.floor - protected:
-        if (
-            t + 2 < z.imag < t + h - 4
-            and abs(z.real - mid) > 1
-            and random.random() < 0.24
-        ):
-            room.boxes.add(z)
+    # Reserve three rows at each end for doors, guards and player starts.
+    rows = 4 if h >= 30 else 2
+    available = h - 6
+    limit = min(7, (w - 3) // 2, (available - rows + 1) // rows)
+    size = random.randint(3, limit)
+    gap = (available - rows * size) // (rows - 1)
+    inset = random.randint(0, min(2, (w - 3) // 2 - size))
+    stack = random.randint(2, size)
+    for row in range(rows):
+        y = t + 3 + round(row * (available - size) / (rows - 1))
+        for edge, step in ((l, 1), (l + w - 1, -1)):
+            # One face of each square is a stack of breakable crates.
+            x = edge + step * inset
+            room.floor.difference_update(
+                complex(x + step * i, y + j)
+                for i in range(size - 1)
+                for j in range(size)
+            )
+            room.lamps.append(complex(x + step * (size - 2), y + size - 1))
+            face = x + step * (size - 1)
+            offset = 0 if row % 2 else size - stack
+            room.boxes.update(complex(face, y + offset + j) for j in range(stack))
+
+        # Keep the digging barriers between sections, clear of stone.
+        if row % 2 == 0:
+            depth = min(2, gap)
+            start = y + size + (gap - depth) // 2
+            room.boxes.update(
+                complex(x, start + j) for x in range(l, l + w) for j in range(depth)
+            )
 
 
 def corridor(room):
@@ -208,8 +220,6 @@ class Chambers:
                 and random.random() < 0.45
             ):
                 corridor(room)
-            else:
-                shape(room)
         self.vault = vault.Vault(self, enemy)
         if (
             split
