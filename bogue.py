@@ -1,3 +1,4 @@
+import rogue
 import math
 import random
 from array import array
@@ -111,6 +112,8 @@ def maze():
 
 class Game:
     def __init__(self):
+        self.rogue = False
+        self.run = None
         self.seats = []
         self.wins = [0] * 4
         self.mute = False
@@ -140,8 +143,10 @@ class Game:
             self.mode = "Paused"
             self.choice = 0
         else:
-            if self.mode == "Finished":
+            if self.mode == "Finished" or (self.mode == "Lobby" and self.rogue):
                 self.board()
+                if self.rogue:
+                    self.run = rogue.Ascent(self)
             self.mode = "Playing"
         self.sound(800)
 
@@ -308,11 +313,17 @@ class Game:
                 self.fire[m] = 0.38
                 self.items.pop(m, None)
                 if m in self.crates:
+                    if self.run:
+                        self.run.break_box(m)
+                        continue
                     self.crates.remove(m)
                     if random.random() < 0.45:
                         self.items[m] = random.choice(["+", "R", ">>"])
                 if m in self.bombs:
                     pending.append(m)
+        if self.run:
+            self.run.tick(dt, moves)
+            return
         for i, p in enumerate(self.players):
             if not p.alive:
                 continue
@@ -357,7 +368,7 @@ def font(size):
     return pg.font.Font(None, size)
 
 
-MENU = ["Battle lobby", "How to play", "Quit"]
+MENU = ["Classic", "Rogue", "How to play", "Quit"]
 
 
 PAUSE = ["Resume", "Main Menu"]
@@ -366,7 +377,7 @@ PAUSE = ["Resume", "Main Menu"]
 def button(i, paused=False):
     if paused:
         return pg.Rect(298, 306 + 68 * i, 344, 54)
-    return pg.Rect(388, 374 + i * 74, 344, 56)
+    return pg.Rect(388, 355 + i * 69, 344, 56)
 
 
 def robot(s, x, y, i, k, stride=0, facing=0, dance=False):
@@ -543,10 +554,10 @@ def terrain(kind, variant):
     return tile
 
 
-def landscape(floor):
-    field = pg.Surface((W * 60, H * 60))
+def landscape(floor, height=H):
+    field = pg.Surface((W * 60, height * 60))
     for x in range(W):
-        for y in range(H):
+        for y in range(height):
             z = complex(x, y)
             field.blit(
                 terrain("stone" if z not in floor else "earth", (x * 17 + y * 31) % 43),
@@ -573,7 +584,7 @@ def draw(s, g, pads):
         s = s.subsurface((80, 5, 1120, 710))
     if g.mode == "Lobby":
         muted = "#d3bea0"
-        text("BATTLE LOBBY", 560, 76, 67, GOLD)
+        text("ROGUE  /  CO-OP" if g.rogue else "CLASSIC LOBBY", 560, 76, 67, GOLD)
         text(
             f"{len(g.seats)} / 4 joined      •      {len(pads)} controllers connected",
             560,
@@ -581,6 +592,14 @@ def draw(s, g, pads):
             26,
             muted,
         )
+        if g.rogue:
+            text(
+                "Blast through the walls and climb together to the exit.",
+                560,
+                157,
+                22,
+                GOLD,
+            )
         for i, col in enumerate(COLORS):
             x = 176 + i * 256
             ready = i < len(g.seats)
@@ -596,7 +615,7 @@ def draw(s, g, pads):
                 "white" if ready else muted,
             )
             text(
-                "READY" if ready else "Bot if empty",
+                "READY" if ready else ("No bots" if g.rogue else "Bot if empty"),
                 x,
                 427,
                 23,
@@ -619,7 +638,13 @@ def draw(s, g, pads):
             INK if g.seats else muted,
         )
         text("Esc / B back", 158, 674, 23, muted)
-        text(f"<   Bots   {LEVELS[g.level]}   >", 560, 674, 29, GOLD)
+        text(
+            f"<   {'Enemies' if g.rogue else 'Bots'}   {LEVELS[g.level]}   >",
+            560,
+            674,
+            29,
+            GOLD,
+        )
         text("Left / Right to change", 929, 674, 23, muted)
         return
     if g.mode in ("Menu", "Help"):
@@ -627,12 +652,12 @@ def draw(s, g, pads):
             text("HOW TO PLAY", 560, 110, 66, GOLD)
             for i, line in enumerate(
                 [
-                    "Last robot standing wins. Empty seats become bots.",
+                    "Classic: last robot wins. Rogue: blast walls and climb together.",
                     "Join with A / Cross or Space. Use Right Shift + Space for arrows.",
                     "WASD + Space     /     Arrow keys + Right Shift",
                     "Controller stick or D-pad + A / Cross",
                     "Drop a bomb and move around a corner to dodge the blast.",
-                    "Crates hide upgrades     + Capacity     R Range     >> Speed",
+                    "Classic crates hide upgrades. Rogue crates drop coins.",
                     "Enter / Start to play or pause     M for sound",
                 ]
             ):
@@ -662,18 +687,30 @@ def draw(s, g, pads):
         return
     text("BOGUE", 122, 36, 57, "#855431")
     text("BOGUE", 122, 32, 57, GOLD)
-    text("T H E    O L D    Q U A R R Y", 470, 32, 23, "#d3bea0")
+    text(
+        "R O G U E    /    A S C E N T" if g.run else "T H E    O L D    Q U A R R Y",
+        470,
+        32,
+        23,
+        "#d3bea0",
+    )
     t = max(0, math.ceil(g.time))
-    text(f"{t // 60}:{t % 60:02}", 844, 32, 41)
+    text(
+        f"{g.run.progress}%" if g.run else f"{t // 60}:{t % 60:02}",
+        844,
+        32,
+        41,
+    )
     box("#a47c4b", 21, 54, 898, 646, 8)
     box("#211e19", 24, 57, 892, 640, 6)
     window = s
     if g.landscape is None:
-        g.landscape = landscape(g.floor)
-    s = g.landscape.copy()
+        g.landscape = landscape(g.floor, rogue.HEIGHT if g.run else H)
+    offset = round(g.run.top * 60) if g.run else 0
+    s = g.landscape.subsurface((0, offset, W * 60, H * 60)).copy()
 
     def xy(z):
-        return round(30 + 60 * z.real), round(30 + 60 * z.imag)
+        return round(30 + 60 * z.real), round(30 + 60 * z.imag) - offset
 
     for z in g.crates:
         x, y = xy(z)
@@ -688,6 +725,8 @@ def draw(s, g, pads):
             dot(INK, x, y + 4, 22)
             dot("#888fc4", x - 7, y - 3, 5)
             dot("#ff6242", x + 9, y - 18, 7)
+    if g.run:
+        g.run.paint(s, xy, font)
     # Join adjacent blast centers with a tapering ribbon of light.
     for z, remaining in g.fire.items():
         for d in (1, 1j):
@@ -725,10 +764,25 @@ def draw(s, g, pads):
         text(f"P{i + 1}", 994, h, 26, col)
         name = g.seats[i] if i < len(g.seats) else "CPU"
         text(name if p.alive else "OUT", 1090, h)
-        text(g.wins[i], 1198, h, 26, GOLD)
-    text(g.result or g.mode, 1097, 65, 41, GOLD)
-    text(f"{len(pads)} gamepads connected", 1097, 108, 23)
-    text("PLAYER           INPUT            WINS", 1097, 153, 19, "#d3bea0")
+        text(f"{p.hp}/5" if g.run else g.wins[i], 1198, h, 26, GOLD)
+    text(g.result or g.mode, 1097, 65, 34 if g.run else 41, GOLD)
+    text(
+        (g.run.hint if g.run.hint_time > 0 else "Climb north together")
+        if g.run
+        else f"{len(pads)} gamepads connected",
+        1097,
+        108,
+        23,
+    )
+    text(
+        "PLAYER           INPUT             HP"
+        if g.run
+        else "PLAYER           INPUT            WINS",
+        1097,
+        153,
+        19,
+        "#d3bea0",
+    )
     box(GOLD, 966, 416, 262, 52, 12)
     text(
         {
@@ -743,16 +797,22 @@ def draw(s, g, pads):
         INK,
     )
     text("Enter / Start", 1097, 492, 24)
-    text("Drop controls", 1097, 534, 25, GOLD)
-    for i, line in enumerate(
-        [
-            "WASD   +   Space",
-            "Arrows   +   Right Shift",
-            "Stick / D-pad   +   A / Cross",
-        ]
-    ):
-        text(line, 1097, 562 + i * 27, 22)
-    text("+  Capacity       R  Range       >>  Speed", 262, 710, 21)
+    if g.run:
+        text("Shared loot", 1097, 530, 28, GOLD)
+        for i, (name, col) in enumerate(rogue.LOOT.items()):
+            text(f"{name}   {g.run.bag[name]}", 1097, 562 + i * 30, 25, col)
+        text("Blast crate walls   /   Reach the green exit", 262, 710, 21)
+    else:
+        text("Drop controls", 1097, 534, 25, GOLD)
+        for i, line in enumerate(
+            [
+                "WASD   +   Space",
+                "Arrows   +   Right Shift",
+                "Stick / D-pad   +   A / Cross",
+            ]
+        ):
+            text(line, 1097, 562 + i * 27, 22)
+        text("+  Capacity       R  Range       >>  Speed", 262, 710, 21)
     text(
         "F11  Fullscreen     F2  Menu     G  Guitar     M  Sound "
         + ("off" if g.mute else "on"),
@@ -857,10 +917,11 @@ def main():
             return
         if game.mode == "Help":
             game.mode = "Menu"
-        elif game.choice == 2:
+        elif game.choice == 3:
             pg.event.post(pg.event.Event(pg.QUIT))
         else:
-            game.mode = ["Lobby", "Help"][game.choice]
+            game.rogue = game.choice == 1
+            game.mode = ["Lobby", "Lobby", "Help"][game.choice]
         game.sound(800)
 
     def navigate(delta):
