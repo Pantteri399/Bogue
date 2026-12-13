@@ -1,6 +1,6 @@
 # Bogue
 
-Open index.html in Chrome or Edge. Runs offline with no installation.
+On Windows install Python 3.12 or 3.13 and double-click Play.bat. First launch needs internet to install pygame-ce locally in .venv. For manual setup run `python -m pip install -r requirements.txt` and `python bogue.py`. The previous browser version remains available in index.html.
 
 Join in the lobby with your drop button. Press it again to leave. Up to four people can share one PC. Unclaimed seats become bots. Starting without joining assigns WASD, or the controller that pressed Start.
 
@@ -10,6 +10,6 @@ Join in the lobby with your drop button. Press it again to leave. Up to four peo
 | Keyboard 2 | Arrow keys | Right Shift |
 | Standard gamepad | Left stick or D-pad | A / Cross |
 
-Connect controllers via USB or Bluetooth and press a button with the game focused. Enter or Start begins, pauses, resumes or replays. Escape also pauses and resumes. Reset lobby clears scores and players.
+Press M to toggle audio. Connect SDL-compatible controllers via USB or Bluetooth and press a button with the game focused. Enter or Start begins, pauses, resumes or replays. Escape also pauses and resumes. F2 clears scores and players.
 
-Dodge blasts, including your own. Crates can reveal extra capacity (+), longer range (✦) or speed (»). The last survivor wins. Multiple survivors at 90 seconds or simultaneous elimination means a draw.
+Dodge blasts, including your own. Crates can reveal extra capacity (+), longer range (R) or speed (>>). The last survivor wins. Multiple survivors at 90 seconds or simultaneous elimination means a draw.
