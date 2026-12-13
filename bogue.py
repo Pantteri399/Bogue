@@ -72,6 +72,7 @@ class Game:
     def start(self, device="WASD"):
         if self.mode == "Playing":
             self.mode = "Paused"
+            self.choice = 0
         else:
             if self.mode == "Finished":
                 self.board()
@@ -211,7 +212,12 @@ def font(size):
 MENU = ["Battle lobby", "How to play", "Quit"]
 
 
-def button(i):
+PAUSE = ["Resume", "Main Menu"]
+
+
+def button(i, paused=False):
+    if paused:
+        return pg.Rect(242, 306 + 68 * i, 344, 54)
     return pg.Rect(388, 374 + i * 74, 344, 56)
 
 
@@ -426,7 +432,25 @@ def draw(s, g, pads):
         23,
         "#c7cbea",
     )
-    if g.mode in ("Paused", "Finished"):
+    if g.mode == "Paused":
+        shade = pg.Surface((796, 556), pg.SRCALPHA)
+        shade.fill((9, 10, 30, 155))
+        s.blit(shade, (16, 88))
+        box(INK, 206, 214, 416, 304, 20)
+        text("PAUSED", 414, 263, 48, GOLD)
+        for i, title in enumerate(PAUSE):
+            area = button(i, True)
+            active = i == g.choice
+            pg.draw.rect(s, GOLD if active else "#343759", area, border_radius=12)
+            text(title, *area.center, 31, INK if active else "white")
+        text(
+            "Ends battle and resets scores" if g.choice else "A / Enter to select",
+            414,
+            468,
+            23,
+            "#c7cbea",
+        )
+    elif g.mode == "Finished":
         box(INK, 206, 315, 416, 100, 18)
         text(g.result or g.mode, 414, 353, 44, GOLD)
         text("Enter / Start to continue", 414, 389, 23)
@@ -463,7 +487,22 @@ def main():
     game.choice = 0
     previous = 0
 
+    def reset_menu():
+        nonlocal game
+        muted = game.mute
+        game = Game()
+        game.mute = muted
+        game.mode = "Menu"
+        game.choice = 0
+        held.clear()
+
     def select():
+        if game.mode == "Paused":
+            if game.choice == 0:
+                game.start()
+            else:
+                reset_menu()
+            return
         if game.mode == "Help":
             game.mode = "Menu"
         elif game.choice == 2:
@@ -473,7 +512,9 @@ def main():
         game.sound(800)
 
     def navigate(delta):
-        game.choice = (game.choice + delta) % len(MENU)
+        game.choice = (game.choice + delta) % len(
+            PAUSE if game.mode == "Paused" else MENU
+        )
         game.sound(550)
 
     pads = {}
@@ -508,20 +549,27 @@ def main():
             if (e.type == pg.KEYDOWN and e.key == pg.K_F2) or (
                 e.type == pg.CONTROLLERBUTTONDOWN and e.button == 4
             ):
-                muted = game.mute
-                game = Game()
-                game.mute = muted
-                game.mode = "Menu"
-                game.choice = 0
-                held.clear()
+                reset_menu()
                 continue
-            if game.mode in ("Menu", "Help"):
+            paused = game.mode == "Paused"
+            if paused and (
+                (e.type == pg.KEYDOWN and e.key == pg.K_ESCAPE)
+                or (e.type == pg.CONTROLLERBUTTONDOWN and e.button in (1, 6))
+                or (
+                    e.type == pg.MOUSEBUTTONDOWN
+                    and e.button == 1
+                    and pg.Rect(834, 416, 262, 52).collidepoint(e.pos)
+                )
+            ):
+                game.start()
+                continue
+            if game.mode in ("Menu", "Help", "Paused"):
                 if e.type == pg.KEYDOWN:
                     if e.key in (pg.K_RETURN, pg.K_SPACE):
                         select()
                     elif e.key == pg.K_ESCAPE:
                         game.mode = "Menu"
-                    elif game.mode == "Menu":
+                    elif game.mode in ("Menu", "Paused"):
                         if e.key in (pg.K_w, pg.K_UP):
                             navigate(-1)
                         if e.key in (pg.K_s, pg.K_DOWN):
@@ -537,8 +585,8 @@ def main():
                         if click:
                             select()
                     else:
-                        for i in range(3):
-                            if button(i).collidepoint(e.pos):
+                        for i in range(len(PAUSE if paused else MENU)):
+                            if button(i, paused).collidepoint(e.pos):
                                 game.choice = i
                                 if click:
                                     select()
@@ -574,7 +622,7 @@ def main():
                     game.mute = not game.mute
         moves = {name: direction(pad) for name, pad in pads.values() if pad.attached()}
         vertical = next((int(d.imag) for d in moves.values() if d.imag), 0)
-        if game.mode == "Menu" and vertical and vertical != previous:
+        if game.mode in ("Menu", "Paused") and vertical and vertical != previous:
             navigate(vertical)
         previous = vertical
         for name, keys in KEYS.items():

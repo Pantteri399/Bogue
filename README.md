@@ -15,3 +15,5 @@ Press M to toggle audio. Connect SDL-compatible controllers via USB or Bluetooth
 Dodge blasts, including your own. Crates can reveal extra capacity (+), longer range (R) or speed (>>). The last survivor wins. Multiple survivors at 90 seconds or simultaneous elimination means a draw.
 
 Use Up and Down or the controller stick or D-pad to highlight a menu option. Press Enter or A to select it. You can also click each option. Robots blink, walk and celebrate victories.
+
+During battle press Start or Escape to pause. Choose Resume or Main Menu with the stick, D-pad or arrow keys and press A / Cross or Enter. Start, B or Escape resumes directly. Main Menu ends the battle and resets scores.
