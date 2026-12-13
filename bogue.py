@@ -603,18 +603,6 @@ def draw(s, g, pads):
     if g.mode == "Shop":
         forge.workshop(g, text, box)
         return
-    if g.mode == "Clear":
-        text(f"ROUND {g.run.round} CLEAR", 640, 216, 76, GOLD)
-        text(
-            f"Level {g.run.level}    /    {g.run.xp} of {g.run.threshold} XP    /    {g.run.bag['Point']} upgrade points",
-            640,
-            300,
-            30,
-        )
-        text(f"Workshop after round {(g.run.round // 5 + 1) * 5}", 640, 364, 27, GOLD)
-        box(GOLD, 395, 428, 490, 64, 10)
-        text("Enter / Start for next round", 640, 460, 32, INK)
-        return
     if g.mode in ("Menu", "Lobby", "Help"):
         s = s.subsurface((80, 5, 1120, 710))
     if g.mode == "Lobby":
@@ -687,7 +675,7 @@ def draw(s, g, pads):
             text("HOW TO PLAY", 560, 110, 66, GOLD)
             for i, line in enumerate(
                 [
-                    "Classic: last robot wins. Rogue: blast walls and climb together.",
+                    "Rogue: hunt key carriers and approach doors to unlock them.",
                     "Join with A / Cross or Space. Use Right Shift + Space for arrows.",
                     "WASD + Space     /     Arrow keys + Right Shift",
                     "Controller stick or D-pad + A / Cross",
@@ -740,7 +728,11 @@ def draw(s, g, pads):
     box("#211e19", 24, 57, 892, 640, 6)
     window = s
     if g.landscape is None:
-        g.landscape = dungeon.background(g.floor) if g.run else landscape(g.floor)
+        g.landscape = (
+            dungeon.background(g.floor, g.run.map.height)
+            if g.run
+            else landscape(g.floor)
+        )
     offset = round(g.run.top * 60) if g.run else 0
     s = g.landscape.subsurface((0, offset, W * 60, H * 60)).copy()
 
@@ -797,6 +789,7 @@ def draw(s, g, pads):
     if g.run:
         # Keep the HUD sharp while quantizing the arena to a two-pixel art grid.
         dungeon.lights(g.run, s, xy)
+        g.run.map.paint(s, xy, font)
         shake = g.run.shake * 8
         pixels = pg.transform.smoothscale(s, (441, 315))
         window.blit(
@@ -819,7 +812,11 @@ def draw(s, g, pads):
         text(f"{p.hp}/{g.run.maxhp}" if g.run else g.wins[i], 1198, h, 26, GOLD)
     text(g.result or g.mode, 1097, 65, 34 if g.run else 41, GOLD)
     text(
-        (g.run.hint if g.run.hint_time > 0 else "Climb north together")
+        (
+            g.run.hint
+            if g.run.hint_time > 0
+            else f"Rooms {len(g.run.map.order)}/{len(g.run.map.rooms)}    Keys {g.run.map.keys}"
+        )
         if g.run
         else f"{len(pads)} gamepads connected",
         1097,
@@ -977,8 +974,8 @@ def main():
         held.clear()
 
     def select():
-        if game.mode in ("Shop", "Clear"):
-            if game.mode == "Clear" or game.choice == len(game.run.offers):
+        if game.mode == "Shop":
+            if game.choice == len(game.run.offers):
                 game.run.next_round()
                 held.clear()
             else:
@@ -1078,7 +1075,7 @@ def main():
             ):
                 reset_menu()
                 continue
-            if game.mode in ("Shop", "Clear"):
+            if game.mode == "Shop":
                 shop = game.mode == "Shop"
                 if shop and (
                     (e.type == pg.KEYDOWN and e.key == pg.K_r)
@@ -1109,8 +1106,6 @@ def main():
                                 if click:
                                     select()
                                 break
-                    elif click and pg.Rect(395, 428, 490, 64).collidepoint(e.pos):
-                        select()
                 continue
             paused = game.mode == "Paused"
             if paused and (

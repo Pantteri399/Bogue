@@ -2,7 +2,8 @@ import forge
 import unittest
 from unittest.mock import patch
 import bogue
-from rogue import Enemy, GATES, HP
+from rogue import Enemy, HP
+import chambers
 
 
 def start(n=1):
@@ -21,26 +22,35 @@ class AscentTests(unittest.TestCase):
             self.assertEqual(len(g.players), n)
             g.run.round = 4
             g.run.next_round()
-            self.assertEqual(set(HP), {e.kind for e in g.run.foes})
+            self.assertTrue(all(e.kind in HP for e in g.run.foes))
         g = start(2)
-        g.players[0].pos = 10 + 8j
-        g.players[1].pos = 10 + 10j
+        r = g.run
+        y = r.map.height - 9
+        g.players[0].pos = complex(10, y)
+        g.players[1].pos = complex(10, y + 2)
         g.tick(0.01, {})
-        self.assertEqual(g.run.top, 2)
+        self.assertEqual(r.top, y - 6)
+        for k in r.map.rooms:
+            r.map.open_room(k)
+        r.foes.clear()
+        r.map.keys = 1
         g.players[0].pos = 10 + 1j
+        g.players[1].pos = 10 + 6j
+        g.tick(0.01, {})
+        self.assertEqual(r.round, 1)
         g.players[1].pos = 11 + 1j
         g.tick(0.01, {})
-        self.assertEqual(g.mode, "Clear")
-        g.run.next_round()
         self.assertEqual(len(g.players), 2)
-        self.assertEqual(g.run.round, 2)
+        self.assertEqual(r.round, 2)
 
     def test_climb(self):
-        g = start()
-        g.run.foes.clear()
+        with patch("random.choices", return_value=[1]):
+            g = start()
+        r = g.run
+        r.foes.clear()
         p = g.players[0]
-        for y in [row for gate in GATES for row in (gate + 1, gate)]:
-            for _ in range(300):
+        for y in (24, 23, 12, 11):
+            for _ in range(500):
                 if p.pos.imag <= y + 1.05:
                     break
                 g.tick(0.02, {"0": -1j})
@@ -48,15 +58,63 @@ class AscentTests(unittest.TestCase):
             for i in range(130):
                 g.tick(0.02, {"0": 1j if i < 28 else 0})
             self.assertNotIn(complex(10, y), g.crates)
-        for i in range(300):
+        for _ in range(350):
             g.tick(0.02, {"0": -1j})
-        self.assertEqual(g.mode, "Clear")
+        self.assertEqual(r.round, 1)
+        self.assertGreaterEqual(r.bag["Coin"], 4)
+        r.map.keys = 1
+        g.tick(0.01, {})
+        self.assertEqual(r.round, 2)
+
+    def test_branch(self):
+        for choice in (0, 1):
+            g = start()
+            r = g.run
+            r.foes = []
+            m = r.map = chambers.Chambers(r, Enemy, 4, True)
+            first = m.doors[choice]
+            side = next(d for d in m.doors if d.side)
+            upper = next(d for d in m.doors if d.targets == (m.last,))
+            self.assertFalse(any(z in g.floor for z in first.tiles))
+            p = g.players[0]
+            p.pos = first.center + 1j
+            m.process([p])
+            self.assertEqual(m.order, [1])
+            for door in (first, side, upper, m.exit):
+                key = next(e for e in r.foes if getattr(e, "key", False))
+                r.foes = [key]
+                key.hp = 0
+                p.pos = key.pos
+                g.tick(0.01, {})
+                self.assertEqual(m.keys, 1)
+                if door == side:
+                    self.assertFalse(m.ready(upper))
+                p.pos = door.center + (
+                    1j if not door.side else (-1 if choice == 0 else 1)
+                )
+                m.process([p])
+                self.assertEqual(m.keys, 0)
+            self.assertEqual(m.order[1], first.targets[0])
+            self.assertEqual(len(m.order), 4)
+            self.assertEqual(r.round, 2)
+
+    def test_chests(self):
+        self.assertEqual(
+            [chambers.chest_count(i) for i in (0, 0.39, 0.4, 0.89, 0.9, 0.99)],
+            [0, 0, 1, 1, 2, 2],
+        )
+        g = start()
+        m = g.run.map
+        m.chests = {g.players[0].pos: 1}
+        for _ in range(2):
+            m.process(g.players)
         self.assertEqual(g.run.bag["Coin"], 4)
+        self.assertEqual(len(m.chests), 0)
 
     def test_bones(self):
         g = start()
         g.run.foes = []
-        z = 10 + 15j
+        z = g.players[0].pos - 1j
         g.crates.add(z)
         for _ in range(2):
             g.run.shots = [(z - 0.6j, 5j, 1)]
@@ -70,7 +128,9 @@ class AscentTests(unittest.TestCase):
         g = start(3)
         g.run.round = 4
         g.run.next_round()
-        e = g.run.foes[-1]
+        for num in g.run.map.rooms:
+            g.run.map.open_room(num)
+        e = next(e for e in g.run.foes if e.big)
         e.facing = 1
         for p, d in zip(g.players, [2, -1, 2.1]):
             p.pos = e.pos + d
@@ -116,16 +176,20 @@ class AscentTests(unittest.TestCase):
         r = g.run
         for n in range(1, 11):
             self.assertEqual(r.round, n)
+            for num in r.map.rooms:
+                r.map.open_room(num)
+            r.foes.clear()
             g.players[0].pos = 10 + 1j
             g.tick(0.01, {})
+            self.assertEqual(g.mode, "Playing")
+            r.map.keys = 1
+            g.tick(0.01, {})
             if n % 5 == 0:
-                self.assertEqual(g.mode, "Playing")
-                r.foes.clear()
-                g.tick(0.01, {})
                 self.assertEqual(g.mode, "Shop")
+                r.next_round()
             else:
-                self.assertEqual(g.mode, "Clear")
-            r.next_round()
+                self.assertEqual(g.mode, "Playing")
+            self.assertEqual(r.round, n + 1)
 
     def test_shop(self):
         g = start()
@@ -197,6 +261,8 @@ class AscentTests(unittest.TestCase):
         r = g.run
         p = g.players[0]
         p.pos = 10 + 8j
+        for num in r.map.rooms:
+            r.map.open_room(num)
         e = Enemy("Big Demon", 9.5 + 4.5j)
         r.foes = [e]
         g.tick(0.02, {})
@@ -227,3 +293,30 @@ class AscentTests(unittest.TestCase):
                 g.run.update_enemy(e, 0.02)
                 self.assertGreater(e.pos.real, 9)
                 self.assertGreater(e.pos.imag, 16)
+
+    def test_room_connectivity(self):
+        g = start()
+        r = g.run
+        for n in range(1, 5):
+            for split in (False, True):
+                r.foes = []
+                m = chambers.Chambers(r, Enemy, n, split)
+                self.assertEqual(len(m.rooms), n)
+                self.assertEqual(g.floor, m.rooms[1].floor)
+                self.assertTrue(all(2 <= len(d.tiles) <= 4 for d in m.doors))
+                for room in m.rooms.values():
+                    self.assertEqual(
+                        sum(bool(getattr(e, "key", False)) for e in room.guards), 1
+                    )
+                    for e in room.guards:
+                        self.assertIn(e.pos, room.floor - room.boxes)
+                    m.open_room(room.number)
+                queue = [next(iter(g.floor))]
+                seen = set(queue)
+                for z in queue:
+                    for d in (1, -1, 1j, -1j):
+                        if z + d in g.floor and z + d not in seen:
+                            seen.add(z + d)
+                            queue.append(z + d)
+                self.assertEqual(seen, g.floor)
+                self.assertTrue(set(m.chests) <= seen - g.crates)

@@ -34,11 +34,19 @@ Bogue starts fullscreen with a 16:9 layout. Press F11 to toggle windowed mode. O
 
 ## Rogue — Ascent
 
-![Round five in Rogue](ascent.png)
+![Choose a locked wing in Rogue](doors.png)
 
 Every party starts unbound. Classes unlock at the first workshop. Left and Right set difficulty. Bring one to four local players. There are no bot teammates.
 
-Breach both double-depth barricades and move all survivors to the green exit. The camera follows the group vertically. Stay within eight rows of one another. Each new round restores one HP to survivors and returns fallen teammates with three HP. Losing the whole party ends the run and resets progress on retry.
+Rounds contain one to four rooms and span 37 to 76 rows. Blast through barricades and defeat the enemy marked with a gold key in each room. Walk over the key and approach a door to unlock it automatically. Closed rooms stay dark until opened. Keys are shared.
+
+Some four-room layouts let you pick either wing first. Use its key at the connecting side door, or return to the fork. Both wings must be opened before you can enter the last room. Gather all survivors at the final door with the last key to proceed directly to the next round. Every fifth exit takes you to the Forge first.
+
+Walk onto a chest to receive four coins and one random bonus of blood, a bone or an upgrade point. Each round has a 40% chance of no chests, a 50% chance of one and a 10% chance of two.
+
+![One wing opened while the second stays dark](branch.png)
+
+ The camera follows the group vertically. Stay within eight rows of one another. Each new round restores one HP to survivors and returns fallen teammates with three HP. Losing the whole party ends the run and resets progress on retry.
 
 Enemies cross planted bombs freely. Demons bite, skeletons throw bones that crack a crate on the first hit and break it on the second, and only slimes hop square by square. Every fifth round, defeat the Big Demon before leaving. Dodge its marked axe swing, step sideways out of the long quake lane and watch for reinforcements when the camera shakes.
 

@@ -1,3 +1,5 @@
+import chambers
+
 """The ascent. Coordinates are in world squares, with north at decreasing y."""
 
 import math
@@ -8,8 +10,6 @@ from collections import Counter
 from dataclasses import dataclass
 import pygame as pg
 
-HEIGHT = 27
-GATES = (17, 10)
 DIR = (1, -1, 1j, -1j)
 LOOT = {"Coin": "#f6c859", "Blood": "#d34d48", "Bone": "#f7ecdb", "Artifact": "#b997ff"}
 HP = {"Demon": 1, "Slime": 1, "Skeleton": 2, "Big Demon": 5}
@@ -111,19 +111,21 @@ class Ascent:
         self.waves = []
         if self.ranks["Transmute"]:
             self.bag["Blood"] += 1
-        self.top = HEIGHT - 15
+
         self.cracked = set()
         self.loot = []
         self.shots = []
         self.effects = []
         self.foes = []
+        self.map = chambers.Chambers(self, Enemy)
+        self.top = self.map.height - 15
         self.popups = []
         self.elapsed = 0
         self.hint = ""
         self.hint_time = 0
         g.players = g.players[: len(g.seats)]
         for i, p in enumerate(g.players):
-            p.pos = complex([10, 8, 12, 6][i], 24)
+            p.pos = complex([10, 8, 12, 6][i], self.map.height - 3)
             p.hp = (
                 min(
                     self.maxhp,
@@ -144,24 +146,7 @@ class Ascent:
             p.speed = 0.16 / (1 + 0.1 * self.ranks["Speed"])
             p.immune = 0
         self.revive = self.ranks["Second wind"]
-        dungeon.layout(self)
-        self.foes = [Enemy("Slime", 5 + 21j), Enemy("Demon", 15 + 14j)]
-        if self.round >= 2:
-            self.foes.append(Enemy("Skeleton", 5 + 6j))
-        if self.round >= 3:
-            self.foes.append(Enemy("Demon", 16 + 21j))
-        if self.round % 5 == 0:
-            self.foes.append(Enemy("Big Demon", 9.5 + 4.5j))
-        for x in range(min(5, (self.round - 1) // 5)):
-            self.foes.append(
-                Enemy(
-                    random.choice(["Slime", "Demon", "Skeleton"]), complex(2 + x * 4, 2)
-                )
-            )
-        for e in self.foes:
-            if not e.big:
-                g.crates.discard(e.pos)
-        self.hint = f"Round {self.round}  /  {self.path or 'Unbound'}"
+        self.hint = f"Round {self.round}  /  Find the key"
         self.hint_time = 2
 
     def clear(self, z):
@@ -282,7 +267,7 @@ class Ascent:
                     q.append(z + d)
         if count == 0:
             # At the summit, enter over the north edge if the last gate is sealed.
-            for z in [m for m in q if m.imag == 0 and self.clear(m)][:2]:
+            for z in [m for m in q if m.imag == 1 and self.clear(m)][:2]:
                 self.foes.append(Enemy("Demon", z - 2j, goal=z, rally=boss))
                 count += 1
         if not count:
@@ -318,15 +303,6 @@ class Ascent:
         distance = abs(diff)
         if e.rally and (e.rally.hp <= 0 or abs(e.rally.pos - e.pos) < 2.3):
             e.rally = None
-        if (
-            e.big
-            and not any(p.pos.imag < 10 for p in living)
-            and not any(
-                self.clear(complex(x, 10)) and self.clear(complex(x, 11))
-                for x in range(21)
-            )
-        ):
-            return
         if not e.rally and distance > 11:
             return
         e.slow -= dt
@@ -354,7 +330,7 @@ class Ascent:
                     e.cooldown = 1.7
                 return
         e.replan -= dt
-        if e.kind != "Slime" and e.replan <= 0 and e.pos.imag >= 0:
+        if e.kind != "Slime" and e.replan <= 0 and e.pos.imag >= 1:
             e.goal = None
             e.replan = 0.15
         if e.goal is None:
@@ -467,7 +443,11 @@ class Ascent:
         living = self.alive()
         if living:
             self.top = max(
-                0, min(HEIGHT - 15, sum(p.pos.imag for p in living) / len(living) - 7)
+                0,
+                min(
+                    self.map.height - 15,
+                    sum(p.pos.imag for p in living) / len(living) - 7,
+                ),
             )
         for e in self.foes[:]:
             e.immune -= dt
@@ -481,6 +461,10 @@ class Ascent:
             if e.hp <= 0:
                 self.foes.remove(e)
                 self.gain(e)
+                if getattr(e, "key", False):
+                    self.loot.append((e.pos, "Key"))
+                    self.hint = "Key dropped!"
+                    self.hint_time = 2
                 loot = {
                     "Skeleton": "Bone",
                     "Demon": "Blood",
@@ -517,6 +501,12 @@ class Ascent:
         for z, item in self.loot[:]:
             if any(abs(p.pos - z) < 0.76 + 2 * self.ranks["Lodestone"] for p in living):
                 self.loot.remove((z, item))
+                if item == "Key":
+                    self.map.keys += 1
+                    self.hint = "Key collected"
+                    self.hint_time = 1.5
+                    g.sound("forge")
+                    continue
                 self.bag[item] += 1 + (self.ranks["Scavenger"] if item == "Coin" else 0)
                 g.sound(1050)
                 if item == "Artifact":
@@ -526,16 +516,8 @@ class Ascent:
             g.mode = "Finished"
             g.result = "Run over"
             g.sound(145)
-        elif all(p.pos.imag < 1.5 for p in living):
-            if any(e.big for e in self.foes):
-                self.hint = "Defeat the Big Demon"
-                self.hint_time = 0.4
-            else:
-                g.mode = "Shop" if self.round % 5 == 0 else "Clear"
-                if g.mode == "Shop":
-                    forge.roll(self)
-                g.choice = 0
-                g.sound(940)
+        else:
+            self.map.process(living)
 
     def paint(self, s, xy, font):
         dark = "#242427"
@@ -545,19 +527,6 @@ class Ascent:
             im = font(25).render(msg, True, color)
             s.blit(im, im.get_rect(center=(x, y)))
 
-        for y in GATES:
-            if self.top - 1 < y < self.top + 16:
-                for x in range(1, 21, 3):
-                    z = complex(x, y)
-                    if z in self.g.crates:
-                        a, b = xy(z)
-                        pg.draw.lines(
-                            s,
-                            "#ffe199",
-                            False,
-                            [(a - 10, b + 6), (a, b - 6), (a + 10, b + 6)],
-                            4,
-                        )
         for z in self.cracked:
             x, y = xy(z)
             pg.draw.lines(
@@ -567,15 +536,9 @@ class Ascent:
                 [(x - 9, y - 25), (x + 6, y - 9), (x - 6, y + 4), (x + 11, y + 25)],
                 5,
             )
-        if self.top < 2:
-            pg.draw.rect(s, "#50634e", (0, -round(self.top * 60), 1260, 120))
-            for x in (3, 10, 17):
-                label(
-                    x + 0.5j,
-                    "LOCKED" if any(e.big for e in self.foes) else "EXIT",
-                    "#fff3b7",
-                )
         for z, item in self.loot:
+            if item == "Key":
+                continue
             x, y = xy(z)
             y += int(math.sin(4 * self.elapsed + x) * 3)
             pg.draw.circle(s, dark, (x, y), 16)

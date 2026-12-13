@@ -6,47 +6,12 @@ from functools import lru_cache
 import pygame as pg
 
 
-def layout(run):
-    g = run.g
-    g.floor = {complex(x, y) for x in range(21) for y in range(27)}
-    g.crates = set()
-    run.torches = []
-    # Two double-depth barricades, offset passages and side vaults.
-    for y in (10, 17):
-        for x in range(21):
-            for h in (y, y + 1):
-                if x in (0, 1, 6, 7, 13, 14, 19, 20):
-                    g.floor.remove(complex(x, h))
-                else:
-                    g.crates.add(complex(x, h))
-        run.torches.extend(complex(x, y + 1) for x in (1, 7, 13, 19))
-    for start, end in ((2, 9), (12, 16), (19, 24)):
-        for x in (3, 7, 13, 17):
-            y = random.randint(start, end - 2)
-            for dx in (0, 1):
-                for dy in (0, 1):
-                    g.floor.discard(complex(x + dx, y + dy))
-            run.torches.append(complex(x, y + 1))
-        for x in (0, 5, 11, 15, 19):
-            y = random.randint(start, end - 1)
-            for dx in (0, 1):
-                z = complex(x + dx, y)
-                if z in g.floor and z.real not in (9, 10):
-                    g.crates.add(z)
-    for x in (0, 20):
-        for y in (1, 6, 13, 15, 21, 24):
-            g.floor.discard(complex(x, y))
-    for z in [10 + 4j, 11 + 4j, 10 + 5j, 11 + 5j, 9 + 4j, 9 + 5j]:
-        g.crates.discard(z)
-    run.torches.extend((1j, 20 + 1j, 24j, 20 + 24j))
-
-
-def background(floor):
+def background(floor, height):
     rng = random.Random(826)
-    s = pg.Surface((1260, 1620))
+    s = pg.Surface((1260, height * 60))
     s.fill("#181a25")
     for x in range(21):
-        for y in range(27):
+        for y in range(height):
             a, b = x * 60, y * 60
             z = complex(x, y)
             if z in floor:
