@@ -1,9 +1,9 @@
-import chambers
-
 """The ascent. Coordinates are in world squares, with north at decreasing y."""
 
 import math
 import forge
+import chambers
+import vault
 import dungeon
 import random
 from collections import Counter
@@ -12,10 +12,10 @@ import pygame as pg
 
 DIR = (1, -1, 1j, -1j)
 LOOT = {"Coin": "#f6c859", "Blood": "#d34d48", "Bone": "#f7ecdb", "Artifact": "#b997ff"}
-HP = {"Demon": 1, "Slime": 1, "Skeleton": 2, "Big Demon": 5}
+HP = {"Mimic": 6, "Demon": 1, "Slime": 1, "Skeleton": 2, "Big Demon": 5}
 
 
-XP = {"Slime": 6, "Demon": 10, "Skeleton": 16, "Big Demon": 45}
+XP = {"Mimic": 40, "Slime": 6, "Demon": 10, "Skeleton": 16, "Big Demon": 45}
 
 
 def cell(z):
@@ -50,11 +50,15 @@ class Enemy:
         self.hp = HP[self.kind]
 
     @property
+    def radius(self):
+        return 0.9 if self.big else 0.75 if self.kind == "Mimic" else 0.3
+
+    @property
     def big(self):
         return self.kind == "Big Demon"
 
 
-class Ascent:
+class Build:
     def __init__(self, g):
         self.g = g
         self.round = 0
@@ -64,31 +68,46 @@ class Ascent:
         self.xp = 0
         self.job = self.path = None
         self.offers = []
-        self.buttons = set()
-        self.next_round()
+        self.choice = 0
+        self.ready = False
+        self.kills = 0
+        self.axis = 0
 
     @property
     def threshold(self):
         return 20 + 5 * (self.level - 1)
 
-    def gain(self, e):
-        amount = round(XP[e.kind] * (1 + 0.25 * self.ranks["Scholar"]))
-        self.kills += 1
-        if self.ranks["Siphon"] and self.kills % 3 == 0:
-            for p in self.alive():
-                p.hp = min(self.maxhp, p.hp + 1)
-        self.xp += amount
-        self.popups.append((e.pos, amount, 1.0))
-        self.hint = f"+{amount} XP"
-        self.hint_time = 1.3
-        while self.xp >= self.threshold:
-            self.xp -= self.threshold
-            self.level += 1
-            self.bag["Point"] += 1
-            self.hint = f"Level {self.level}   +1 point"
-            self.g.sound(1050)
-
     buy = forge.buy
+
+    def apply(self, p):
+        self.maxhp = 5 + self.ranks["Heart iron"]
+        p.capacity = 1 + self.ranks["Capacity"]
+        p.radius = 1 + 0.25 * self.ranks["Blast size"]
+        p.speed = 0.16 / (1 + 0.1 * self.ranks["Speed"])
+
+
+class Ascent(Build):
+    def __init__(self, g):
+        super().__init__(g)
+        self.builds = [self] + [Build(g) for _ in g.seats[1:]]
+        self.buttons = set()
+        self.next_round()
+
+    def gain(self, e):
+        self.popups.append((e.pos, XP[e.kind], 1.0))
+        for i, p in enumerate(self.g.players):
+            b = p.build
+            b.kills += 1
+            if p.alive and b.ranks["Siphon"] and b.kills % 3 == 0:
+                p.hp = min(b.maxhp, p.hp + 1)
+            b.xp += round(XP[e.kind] * (1 + 0.25 * b.ranks["Scholar"]))
+            while b.xp >= b.threshold:
+                b.xp -= b.threshold
+                b.level += 1
+                b.bag["Point"] += 1
+                self.hint = f"P{i + 1} level {b.level}   +1 point"
+                self.hint_time = 1.5
+                self.g.sound(1050)
 
     def line(self, a, b):
         n = max(1, math.ceil(abs(b - a) * 5))
@@ -103,15 +122,11 @@ class Ascent:
         g.fire.clear()
         g.time = 90
         g.landscape = None
-        self.kills = getattr(self, "kills", 0)
-        self.maxhp = 5 + self.ranks["Heart iron"]
+        self.owners = {}
         self.shake = 0
         self.devices = []
         self.beams = []
         self.waves = []
-        if self.ranks["Transmute"]:
-            self.bag["Blood"] += 1
-
         self.cracked = set()
         self.loot = []
         self.shots = []
@@ -120,51 +135,51 @@ class Ascent:
         self.map = chambers.Chambers(self, Enemy)
         self.top = self.map.height - 15
         self.popups = []
+        self.delta = 0
         self.elapsed = 0
         self.hint = ""
         self.hint_time = 0
         g.players = g.players[: len(g.seats)]
         for i, p in enumerate(g.players):
             p.pos = complex([10, 8, 12, 6][i], self.map.height - 3)
+            b = p.build = self.builds[i]
+            b.apply(p)
+            if b.ranks["Transmute"]:
+                b.bag["Blood"] += 1
             p.hp = (
                 min(
-                    self.maxhp,
-                    getattr(p, "hp", 5)
-                    + 1
-                    + self.ranks["Distill"]
-                    + self.ranks["Rations"],
+                    b.maxhp,
+                    getattr(p, "hp", 5) + 1 + b.ranks["Distill"] + b.ranks["Rations"],
                 )
                 if p.alive
                 else 3
             )
-            p.cool = p.charge = p.slash = 0
-            p.ward = self.ranks["Bone ward"]
+            p.cool = p.charge = p.slash = p.stride = p.immune = 0
+            p.ward = b.ranks["Bone ward"]
+            p.revive = b.ranks["Second wind"]
             p.alive = True
-            p.stride = 0
-            p.capacity = 1 + self.ranks["Capacity"]
-            p.radius = 1 + 0.25 * self.ranks["Blast size"]
-            p.speed = 0.16 / (1 + 0.1 * self.ranks["Speed"])
-            p.immune = 0
-        self.revive = self.ranks["Second wind"]
         self.hint = f"Round {self.round}  /  Find the key"
         self.hint_time = 2
 
     def clear(self, z):
         return z in self.g.floor and z not in self.g.crates
 
-    def blast(self, z, r):
+    def blast(self, z, r, owner=0):
+        ranks = self.builds[owner].ranks
         # Quarter-square samples extend the visible tips and damage area together.
         cells = {z}
         directions = DIR + (
-            (1 + 1j, 1 - 1j, -1 + 1j, -1 - 1j) if self.ranks["Starburst"] else ()
+            (1 + 1j, 1 - 1j, -1 + 1j, -1 - 1j) if ranks["Starburst"] else ()
         )
         for d in directions:
-            left = self.ranks["Pierce"]
+            left = ranks["Pierce"]
             for j in range(1, math.ceil(r) + 1 + left):
                 m = z + d * j
                 if m not in self.g.floor:
+                    if j <= r:
+                        self.map.vault.breach(m)
                     break
-                limit = r + self.ranks["Pierce"] - left
+                limit = r + ranks["Pierce"] - left
                 if j > limit:
                     cells.add(z + d * limit)
                     break
@@ -175,12 +190,16 @@ class Ascent:
                     left -= 1
         return cells
 
-    def break_box(self, z):
+    def break_box(self, z, owner=None):
         if z in self.g.crates:
             self.g.crates.remove(z)
             self.cracked.discard(z)
             self.loot.append((z, "Coin"))
-            if self.ranks["Excavator"] and random.random() < 0.5:
+            if (
+                owner is not None
+                and self.builds[owner].ranks["Excavator"]
+                and random.random() < 0.5
+            ):
                 self.loot.append((z, "Coin"))
 
     def bone_hit(self, z):
@@ -195,15 +214,15 @@ class Ascent:
     def hurt(self, p, amount=1):
         if p.alive and p.immune <= 0:
             p.hp = max(0, p.hp - amount)
-            if not p.hp and self.revive:
+            if not p.hp and p.revive:
                 p.hp = 1
-                self.revive = 0
+                p.revive = 0
             p.alive = p.hp > 0
-            p.immune = 1.35 + 0.5 * self.ranks["Grace"]
+            p.immune = 1.35 + 0.5 * p.build.ranks["Grace"]
             self.g.sound(165)
 
     def fits(self, e, z):
-        half = 0.895 if e.big else 0.3
+        half = e.radius - 0.00001
         for x in range(
             math.floor(z.real - half + 0.5), math.floor(z.real + half + 0.5) + 1
         ):
@@ -211,6 +230,8 @@ class Ascent:
                 math.floor(z.imag - half + 0.5), math.floor(z.imag + half + 0.5) + 1
             ):
                 m = complex(x, y)
+                if e.kind != "Mimic" and m in self.map.vault.inside:
+                    return False
                 if m not in self.g.floor or (not e.big and m in self.g.crates):
                     return False
         return True
@@ -221,8 +242,7 @@ class Ascent:
 
     def route(self, e, target):
         # Path nodes guide steering. Only slimes finish each grid step.
-        leap = e.kind == "Slime"
-        if not leap and self.visible(e, e.pos, target):
+        if self.visible(e, e.pos, target):
             return target
         offset = 0.5 + 0.5j if e.big else 0
         start = cell(e.pos - offset) + offset
@@ -242,10 +262,7 @@ class Ascent:
         if best == start:
             return None
         while parent[best] is not None:
-            if leap:
-                if parent[best] == start:
-                    return best
-            elif self.visible(e, e.pos, best):
+            if self.visible(e, e.pos, best):
                 return best
             best = parent[best]
         return start if abs(start - e.pos) > 0.01 else None
@@ -255,8 +272,16 @@ class Ascent:
         q = [cell(boss.pos)]
         seen = set(q)
         count = 0
+
+        def free(z):
+            return all(abs(f.pos - z) >= f.radius + 0.3 for f in self.foes)
+
         for z in q:
-            if (z.imag < self.top - 1.6 or z.imag > self.top + 15.6) and self.clear(z):
+            if (
+                (z.imag < self.top - 1.6 or z.imag > self.top + 15.6)
+                and self.clear(z)
+                and free(z)
+            ):
                 self.foes.append(Enemy("Demon", z, rally=boss))
                 count += 1
                 if count == 2:
@@ -267,7 +292,9 @@ class Ascent:
                     q.append(z + d)
         if count == 0:
             # At the summit, enter over the north edge if the last gate is sealed.
-            for z in [m for m in q if m.imag == 1 and self.clear(m)][:2]:
+            for z in [m for m in q if m.imag == 1 and self.clear(m) and free(m - 2j)][
+                :2
+            ]:
                 self.foes.append(Enemy("Demon", z - 2j, goal=z, rally=boss))
                 count += 1
         if not count:
@@ -310,6 +337,9 @@ class Ascent:
         e.wait -= dt
         e.cooldown -= dt
         e.flash -= dt
+        if e.kind == "Mimic":
+            self.map.vault.attack(e, diff, dt)
+            return
         if e.big:
             if e.cry > 0:
                 e.cry -= dt
@@ -370,9 +400,13 @@ class Ascent:
                 e.wait = 0.4
                 return
             d = e.goal - e.pos
+            if e.kind == "Slime" and abs(d) > 1.35:
+                e.goal = e.pos + unit(d) * 1.35
             if (
                 e.kind == "Slime"
-                and all(not self.clear(e.goal + s * d * 1j) for s in (-1, 1))
+                and all(
+                    not self.clear(cell(e.goal + s * unit(d) * 1j)) for s in (-1, 1)
+                )
                 and random.random() < 0.45
             ):
                 e.goal = None
@@ -387,15 +421,28 @@ class Ascent:
             "Big Demon": 1.08,
         }[e.kind]
         step = speed * dt * (0.55 if e.slow > 0 else 1) * (0.85, 1, 1.15)[self.g.level]
-        e.stride += min(step, abs(e.goal - e.pos)) * 5
-        if abs(e.goal - e.pos) <= step:
-            e.pos = e.goal
+        dist = min(step, abs(e.goal - e.pos))
+        move = unit(e.goal - e.pos) * dist
+        for turn in (1, 0.6 + 0.8j, 0.6 - 0.8j):
+            dest = e.pos + move * turn
+            if (dest.imag >= 1 or turn != 1) and not self.fits(e, dest):
+                continue
+            if any(
+                other is not e
+                and abs(dest - other.pos) < e.radius + other.radius
+                and abs(dest - other.pos) <= abs(e.pos - other.pos)
+                for other in self.foes
+            ):
+                continue
+            e.pos = dest
+            e.stride += dist * 5
+            break
+        else:
+            e.goal = None
+        if e.goal is None or abs(e.goal - e.pos) < 0.01:
             e.goal = None
             if e.kind == "Slime":
-                e.wait = random.uniform(0.25, 0.65)
-
-        else:
-            e.pos += unit(e.goal - e.pos) * step
+                e.wait = random.uniform(0.25, 0.55)
         if e.big:
             for z in list(self.g.crates):
                 v = z - e.pos
@@ -404,6 +451,7 @@ class Ascent:
 
     def tick(self, dt, moves):
         g = self.g
+        self.delta = dt
         self.elapsed += dt
         self.shake = max(0, self.shake - dt)
         self.waves = [(z, d, t - dt) for z, d, t in self.waves if t > dt]
@@ -436,7 +484,7 @@ class Ascent:
                 p.facing = unit(travel)
             p.stride = p.stride + abs(travel) * math.pi if travel else 0
             forge.action(self, p, dt, g.seats[i] in self.buttons)
-            if not self.ranks["Blast guard"] and any(
+            if not p.build.ranks["Blast guard"] and any(
                 abs(p.pos - z) < 0.66 or abs(old - z) < 0.66 for z in g.fire
             ):
                 self.hurt(p)
@@ -451,12 +499,12 @@ class Ascent:
             )
         for e in self.foes[:]:
             e.immune -= dt
-            if e.immune <= 0 and any(
-                abs(z - e.pos) < (1.38 if e.big else 0.73) for z in g.fire
-            ):
-                e.hp -= 1 + self.ranks["Overcharge"]
-                e.immune = 0.45 + 0.16 * self.ranks["Afterglow"]
-                if self.ranks["Frostbite"]:
+            hit = next((z for z in g.fire if abs(z - e.pos) < 0.5 + e.radius), None)
+            if e.immune <= 0 and hit is not None:
+                ranks = self.builds[self.owners.get(hit, 0)].ranks
+                e.hp -= 1 + ranks["Overcharge"]
+                e.immune = 0.45 + 0.16 * ranks["Afterglow"]
+                if ranks["Frostbite"]:
                     e.slow = 2
             if e.hp <= 0:
                 self.foes.remove(e)
@@ -480,7 +528,7 @@ class Ascent:
         for z, v, t in self.shots:
             z += v * dt
             m = cell(z)
-            if self.ranks["Shatter"] and m in g.fire:
+            if m in g.fire and self.builds[self.owners.get(m, 0)].ranks["Shatter"]:
                 continue
             if m not in g.floor or t <= dt:
                 continue
@@ -499,7 +547,17 @@ class Ascent:
         self.shots = shots
         living = self.alive()
         for z, item in self.loot[:]:
-            if any(abs(p.pos - z) < 0.76 + 2 * self.ranks["Lodestone"] for p in living):
+            picker = min(
+                (
+                    p
+                    for p in living
+                    if abs(p.pos - z) < 0.76 + 2 * p.build.ranks["Lodestone"]
+                ),
+                key=lambda p: abs(p.pos - z),
+                default=None,
+            )
+            if picker:
+                b = picker.build
                 self.loot.remove((z, item))
                 if item == "Key":
                     self.map.keys += 1
@@ -507,11 +565,11 @@ class Ascent:
                     self.hint_time = 1.5
                     g.sound("forge")
                     continue
-                self.bag[item] += 1 + (self.ranks["Scavenger"] if item == "Coin" else 0)
+                b.bag[item] += 1 + (b.ranks["Scavenger"] if item == "Coin" else 0)
                 g.sound(1050)
                 if item == "Artifact":
-                    self.bag["Coin"] += 5
-                    self.bag["Point"] += 1
+                    b.bag["Coin"] += 5
+                    b.bag["Point"] += 1
         if not living:
             g.mode = "Finished"
             g.result = "Run over"
@@ -578,7 +636,7 @@ class Ascent:
             if -100 < y < 1000:
                 enemy_sprite(s, x, y, e, self.elapsed)
                 if e.big:
-                    label(e.pos - 1.42j, f"BIG DEMON   {e.hp} / 5", "#fff2c9")
+                    label(e.pos - 1.62j, "BIG DEMON", "#fff2c9")
         for z, n, t in self.popups:
             label(z - (1.4 - t) * 1j, f"+{n} XP", "#fff3ba")
         for p in self.alive():
@@ -598,6 +656,9 @@ def bone(s, x, y, a):
 
 
 def enemy_sprite(s, x, y, e, t):
+    if e.kind == "Mimic":
+        vault.sprite(s, x, y, e)
+        return
     big = e.big
     k = 2 if big else 1
     dark = "#26262b"
@@ -614,7 +675,9 @@ def enemy_sprite(s, x, y, e, t):
             y += round(9 * e.facing.imag)
     if e.kind == "Slime":
         jump = (
-            math.sin(math.pi * min(1, abs(e.goal - e.pos))) if e.goal is not None else 0
+            math.sin(math.pi * min(1, abs(e.goal - e.pos) / 1.35))
+            if e.goal is not None
+            else 0
         )
         y -= int(26 * jump)
         w = 26 - int(jump * 7)
@@ -699,3 +762,24 @@ def enemy_sprite(s, x, y, e, t):
         pg.draw.circle(s, "#ff4f2c" if big else "#ffcf74", center, 3 * k)
         if big:
             pg.draw.circle(s, "#fff8bc", center, 2)
+
+
+def bars(s, g, xy, colors):
+    def bar(z, f, w, col, up):
+        x, y = xy(z)
+        y -= up
+        pg.draw.rect(s, "#17141d", (x - w // 2 - 2, y - 2, w + 4, 11), border_radius=3)
+        pg.draw.rect(s, "#4e3034", (x - w // 2, y, w, 7))
+        pg.draw.rect(s, col, (x - w // 2, y, max(1, round(w * f)), 7))
+
+    for e in g.run.foes:
+        bar(
+            e.pos,
+            e.hp / HP[e.kind],
+            85 if e.radius > 0.6 else 42,
+            "#ed6358",
+            81 if e.radius > 0.6 else 48,
+        )
+    for i, p in enumerate(g.players):
+        if p.alive:
+            bar(p.pos, p.hp / p.build.maxhp, 49, colors[i], 45)

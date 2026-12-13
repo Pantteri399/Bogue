@@ -16,6 +16,81 @@ def start(n=1):
 
 
 class AscentTests(unittest.TestCase):
+    def test_personal_shop(self):
+        g = start(4)
+        g.seats = ["WASD", "Arrows", "Pad 1", "Pad 2"]
+        r = g.run
+        r.round = 5
+        m = r.map
+        for n in m.rooms:
+            m.open_room(n)
+        m.keys = 1
+        for p in g.players:
+            p.pos = m.exit.center + 1j
+        m.process(g.players)
+        self.assertEqual(g.mode, "Shop")
+        self.assertTrue(all(len(b.offers) == 2 for b in r.builds))
+        pg = bogue.pg
+        forge.shop_event(g, pg.event.Event(pg.KEYDOWN, key=pg.K_RSHIFT), {})
+        self.assertTrue(r.builds[1].job)
+        self.assertIsNone(r.job)
+        forge.shop_event(
+            g,
+            pg.event.Event(pg.CONTROLLERBUTTONDOWN, instance_id=2, button=0),
+            {2: ("Pad 2", None)},
+        )
+        self.assertTrue(r.builds[3].job)
+        self.assertIsNone(r.builds[2].job)
+        r.builds[1].ranks["Capacity"] = 1
+        for b in r.builds:
+            self.assertEqual(g.mode, "Shop")
+            forge.shop_command(g, b, "done")
+        self.assertEqual(g.mode, "Playing")
+        self.assertEqual([p.capacity for p in g.players], [1, 2, 1, 1])
+
+    def test_mimic(self):
+        g = start(2)
+        r = g.run
+        with patch("vault.random.random", return_value=0.1):
+            r.next_round()
+        v = r.map.vault
+        r.foes = []
+        r.map.chests.clear()
+        g.crates.discard(v.door + 1)
+        p, q = g.players
+        p.pos = v.door + 1
+        g.drop(0)
+        p.pos = q.pos = v.door + 3
+        for _ in range(140):
+            g.tick(0.02, {})
+        self.assertEqual(v.state, "open")
+        p.pos = v.center
+        g.tick(0.02, {})
+        self.assertNotIn(v.door, g.floor)
+        self.assertTrue(all(p.pos in v.inside for p in g.players))
+        for _ in range(58):
+            g.tick(0.02, {})
+        self.assertTrue(v.shots)
+        v.boss.hp = 0
+        g.tick(0.02, {})
+        self.assertIn(v.door, g.floor)
+        self.assertEqual(v.state, "ruby")
+        q.pos = v.center
+        g.tick(0.02, {})
+        self.assertEqual(q.build.bag["Coin"], 20)
+        self.assertEqual(p.build.bag["Coin"], 0)
+        self.assertTrue(r.relics[0][-1])
+
+    def test_enemy_spacing(self):
+        g = start()
+        g.floor = {complex(i, 10) for i in range(20)}
+        g.crates.clear()
+        g.players[0].pos = 10 + 10j
+        a, b = g.run.foes = [Enemy("Demon", 5 + 10j), Enemy("Demon", 5.61 + 10j)]
+        for _ in range(30):
+            g.run.update_enemy(a, 0.02)
+        self.assertGreaterEqual(abs(a.pos - b.pos), 0.6)
+
     def test_party(self):
         for n in range(1, 5):
             g = start(n)
@@ -66,12 +141,49 @@ class AscentTests(unittest.TestCase):
         g.tick(0.01, {})
         self.assertEqual(r.round, 2)
 
+    def test_hallway_fork(self):
+        for index in (0, -1):
+            g = start()
+            r = g.run
+            r.foes = []
+            import random
+
+            pick = random.choice
+
+            def choose(seq):
+                return seq[index] if isinstance(seq[0], chambers.Door) else pick(seq)
+
+            with (
+                patch("random.random", return_value=0.6),
+                patch("random.choice", side_effect=choose),
+            ):
+                m = r.map = chambers.Chambers(r, Enemy, 4, True, start_hall=True)
+            self.assertTrue(m.rooms[1].hall)
+            door = m.doors[:2][index]
+            self.assertEqual(m.order, [1, door.targets[0]])
+            self.assertTrue(set(door.tiles) <= g.floor)
+            for door in [
+                next(d for d in m.doors if d.side),
+                next(d for d in m.doors if d.targets == (m.last,)),
+                m.exit,
+            ]:
+                key = next(e for e in r.foes if getattr(e, "key", False))
+                key.hp = 0
+                p = g.players[0]
+                p.pos = key.pos
+                g.tick(0.01, {})
+                p.pos = door.center + (
+                    1j if not door.side else (-1 if index == 0 else 1)
+                )
+                m.process([p])
+            self.assertEqual(r.round, 2)
+
     def test_branch(self):
         for choice in (0, 1):
             g = start()
             r = g.run
             r.foes = []
-            m = r.map = chambers.Chambers(r, Enemy, 4, True)
+            m = r.map = chambers.Chambers(r, Enemy, 4, True, start_hall=False)
             first = m.doors[choice]
             side = next(d for d in m.doors if d.side)
             upper = next(d for d in m.doors if d.targets == (m.last,))
@@ -108,7 +220,12 @@ class AscentTests(unittest.TestCase):
         m.chests = {g.players[0].pos: 1}
         for _ in range(2):
             m.process(g.players)
-        self.assertEqual(g.run.bag["Coin"], 4)
+        origin, z, name, _, _ = g.run.relics[0]
+        self.assertLessEqual(abs(z - origin), 2)
+        g.players[0].pos = z
+        g.run.elapsed += 0.6
+        m.process(g.players)
+        self.assertEqual(g.run.ranks[name], 1)
         self.assertEqual(len(m.chests), 0)
 
     def test_bones(self):
@@ -285,10 +402,8 @@ class AscentTests(unittest.TestCase):
             g.bombs[10 + 16j] = (0, 0, 1)
             self.assertTrue(g.run.fits(e, 10 + 16j))
             goal = g.run.route(e, g.players[0].pos)
-            self.assertEqual(
-                abs(goal - e.pos), 1
-            ) if kind == "Slime" else self.assertEqual(goal, g.players[0].pos)
-            if kind != "Slime":
+            self.assertEqual(goal, g.players[0].pos)
+            if kind != "Mimic":
                 e.cooldown = 2
                 g.run.update_enemy(e, 0.02)
                 self.assertGreater(e.pos.real, 9)
@@ -300,13 +415,14 @@ class AscentTests(unittest.TestCase):
         for n in range(1, 5):
             for split in (False, True):
                 r.foes = []
-                m = chambers.Chambers(r, Enemy, n, split)
+                m = chambers.Chambers(r, Enemy, n, split, start_hall=False)
                 self.assertEqual(len(m.rooms), n)
                 self.assertEqual(g.floor, m.rooms[1].floor)
                 self.assertTrue(all(2 <= len(d.tiles) <= 4 for d in m.doors))
                 for room in m.rooms.values():
                     self.assertEqual(
-                        sum(bool(getattr(e, "key", False)) for e in room.guards), 1
+                        sum(bool(getattr(e, "key", False)) for e in room.guards),
+                        int(not room.hall),
                     )
                     for e in room.guards:
                         self.assertIn(e.pos, room.floor - room.boxes)

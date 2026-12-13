@@ -75,11 +75,11 @@ def roll(r, slot=None):
                 if r.ranks[o[0]] < o[2] and o not in r.offers
             ]
             r.offers += remaining[: 2 - len(r.offers)]
-    r.g.choice = min(len(r.offers), r.g.choice)
+    r.choice = min(len(r.offers), r.choice)
     r.message = (
         "Pick your class"
         if not r.job
-        else ("Choose a specialization" if not r.path else "Upgrades apply to the team")
+        else ("Choose a specialization" if not r.path else "Personal upgrades")
     )
 
 
@@ -120,20 +120,20 @@ def action(r, p, dt, down):
     if not down or p.cool or not p.alive:
         p.charge = 0
         return
-    if r.job == "Engineer":
+    if p.build.job == "Engineer":
         p.charge += dt
         if p.charge < 0.65:
             return
         p.charge = 0
-        mine = r.path == "Sapper"
+        mine = p.build.path == "Sapper"
         own = [device for device in r.devices if device[0] is p]
         if len(own) >= (3 if mine else 1):
             r.devices.remove(own[0])
         r.devices.append([p, p.pos, 0, mine])
-        p.cool = (2 if mine else 6) * (0.5 if r.ranks["Clockwork"] else 1)
+        p.cool = (2 if mine else 6) * (0.5 if p.build.ranks["Clockwork"] else 1)
         r.g.sound("forge")
-    if r.job == "Melee":
-        knight = r.path == "Knight"
+    if p.build.job == "Melee":
+        knight = p.build.path == "Knight"
         p.cool = 0.78 if knight else 0.4
         reach = 2 if knight else 1.65
         nearby = sorted(
@@ -146,7 +146,7 @@ def action(r, p, dt, down):
             r.g.walk(p, 0.42 * d)
         for e in nearby:
             if ((e.pos - p.pos) * d.conjugate()).real >= -0.2:
-                e.hp -= (2 if knight else 1) + r.ranks["Tempered edge"]
+                e.hp -= (2 if knight else 1) + p.build.ranks["Tempered edge"]
                 if not knight:
                     break
         p.slash = 0.22
@@ -197,7 +197,7 @@ def paint(r, s, xy):
         pg.draw.line(s, "#a4fff9", xy(a), xy(b), 5)
     for p in r.alive():
         if p.slash:
-            knight = r.path == "Knight"
+            knight = p.build.path == "Knight"
             angle = (0.11 - p.slash) * 12 if knight else 0
             d = p.aim * complex(math.cos(angle), math.sin(angle))
             h = p.pos + d * 0.46
@@ -222,72 +222,134 @@ def paint(r, s, xy):
             )
 
 
-def row(i):
-    return pg.Rect(154, 212 + 134 * i, 972, 114)
+def panels(g):
+    n = len(g.seats)
+    w = 1280 if n == 1 else 640
+    h = 720 if n <= 2 else 360
+    for i, b in enumerate(g.run.builds):
+        yield b, pg.Rect(i % 2 * w, i // 2 * h, w, h)
+
+
+def shop_command(g, b, key):
+    if b.ready:
+        if key in ("done", "buy"):
+            b.ready = False
+        return
+    if key in ("up", "down"):
+        b.choice = (b.choice + (1 if key == "down" else -1)) % (len(b.offers) + 1)
+    elif key == "reroll":
+        roll(b)
+    elif key == "done" or (key == "buy" and b.choice == len(b.offers)):
+        b.ready = True
+        if all(v.ready for v in g.run.builds):
+            g.run.next_round()
+    elif key == "buy":
+        buy(b, b.choice)
+
+
+def shop_axes(g, moves):
+    for seat, b in zip(g.seats, g.run.builds):
+        value = moves.get(seat, 0).imag
+        axis = 1 if value > 0.55 else -1 if value < -0.55 else 0
+        if axis and axis != b.axis:
+            shop_command(g, b, "down" if axis > 0 else "up")
+        b.axis = axis
+
+
+def shop_event(g, e, pads):
+    if e.type == pg.MOUSEBUTTONDOWN and e.button == 1:
+        for b, rect in panels(g):
+            if rect.collidepoint(e.pos):
+                y = e.pos[1] - rect.centery + 175
+                if 85 <= y < 274:
+                    b.choice = min(len(b.offers), (y - 85) // 64)
+                    shop_command(g, b, "buy")
+                elif y >= 280:
+                    shop_command(g, b, "reroll")
+        return
+    if e.type == pg.CONTROLLERBUTTONDOWN and e.instance_id in pads:
+        seat = pads[e.instance_id][0]
+        action = {0: "buy", 3: "reroll", 6: "done"}.get(e.button)
+    elif e.type == pg.KEYDOWN:
+        first = {
+            pg.K_w: "up",
+            pg.K_s: "down",
+            pg.K_SPACE: "buy",
+            pg.K_r: "reroll",
+            pg.K_RETURN: "done",
+        }
+        second = {
+            pg.K_UP: "up",
+            pg.K_DOWN: "down",
+            pg.K_RSHIFT: "buy",
+            pg.K_SLASH: "reroll",
+            pg.K_RCTRL: "done",
+        }
+        seat = "WASD" if e.key in first else "Arrows"
+        action = (first | second).get(e.key)
+        if len(g.seats) == 1:
+            seat = g.seats[0]
+            if e.key == pg.K_RETURN:
+                action = "buy"
+    else:
+        return
+    if seat in g.seats and action:
+        shop_command(g, g.run.builds[g.seats.index(seat)], action)
 
 
 def workshop(g, text, box):
-    r = g.run
-    gold = "#efc981"
-    cream = "#eee0bf"
-    text(f"ROUND {r.round}   /   THE FORGE", 640, 57, 51, gold)
-    text(
-        f"{r.job or 'Unbound'}   /   {r.path or 'Choose a path'}      •      Level {r.level}     {r.xp} / {r.threshold} XP",
-        640,
-        114,
-        28,
-        cream,
-    )
-    text(
-        "       ".join(
-            f"{key}  {r.bag[key]}"
-            for key in ["Point", "Coin", "Blood", "Bone", "Artifact"]
-        ),
-        640,
-        166,
-        26,
-        gold,
-    )
-    for i, (name, desc, limit, cost) in enumerate(r.offers):
-        a = row(i)
-        active = i == g.choice
-        color = "#261c16" if active else cream
-        box(gold if active else "#494033", *a, 12)
-        text(name, a.x + 159, a.centery, 38, color)
-        text(desc, a.x + 516, a.centery - 13, 25, color)
+    from pygame import Color
+
+    for i, (b, rect) in enumerate(panels(g)):
+        tint = Color(("#66cbd4", "#ef8266", "#f8cf61", "#bca0ef")[i])
+        x, y = rect.center
+        y -= 175
+        w = min(rect.w - 34, 830)
+        box("#242120", x - w // 2, y, w, 349, 12)
         text(
-            f"Rank {r.ranks[name]} / {limit}" if cost else "Permanent for this run",
-            a.x + 516,
-            a.centery + 20,
+            f"P{i + 1}   /   {g.seats[i]}    •    {b.path or b.job or 'The Forge'}    •    Level {b.level}",
+            x,
+            y + 24,
+            29,
+            tint,
+        )
+        text(
+            "    ".join(
+                f"{key} {b.bag[key]}"
+                for key in ["Point", "Coin", "Bone", "Blood", "Artifact"]
+            ),
+            x,
+            y + 53,
             21,
-            color,
         )
-        text(
-            " + ".join(
-                f"{v} {k}{'s' if v > 1 and k != 'Blood' else ''}"
-                for k, v in cost.items()
+        if b.ready:
+            text("READY", x, y + 145, 43, tint)
+            text("Waiting for the others. Confirm to return.", x, y + 195, 22)
+            continue
+        for j, (name, desc, cap, cost) in enumerate(
+            b.offers + [("Ready", "Continue when everyone is ready", 1, {})]
+        ):
+            active = j == b.choice
+            yy = y + 85 + 64 * j
+            col = "#211c16" if active else "#ffedcf"
+            box(tint if active else "#4c4035", x - w // 2 + 12, yy, w - 24, 57, 9)
+            price = " + ".join(f"{v} {k}" for k, v in cost.items())
+            text(
+                name + (f"    {b.ranks[name]}/{cap}     {price}" if price else ""),
+                x,
+                yy + 17,
+                24,
+                col,
             )
-            or "FREE",
-            a.x + 863,
-            a.centery,
-            25,
-            color,
+            text(desc, x, yy + 40, 20, col)
+        text(b.message, x, y + 290, 21, tint)
+        controls = {
+            "WASD": "W/S   Space buy   R reroll",
+            "Arrows": "Arrows   Right Shift buy   / reroll",
+        }
+        text(
+            controls.get(g.seats[i], "Stick   A buy   Y reroll   Start ready"),
+            x,
+            y + 322,
+            22,
         )
-    i = len(r.offers)
-    a = row(i)
-    box(gold if g.choice == i else "#32463f", a.x, a.y, a.w, 70, 10)
-    text(
-        f"Continue to round {r.round + 1}",
-        640,
-        a.y + 35,
-        28,
-        "#211c14" if g.choice == i else cream,
-    )
-    text(r.message, 640, 604, 27, gold)
-    text(
-        "Up / Down    •    A / Enter to buy    •    Y / R to reroll free    •    Start to leave",
-        640,
-        664,
-        23,
-        cream,
-    )

@@ -177,7 +177,7 @@ class Game:
                 i,
                 self.time
                 - 2.1
-                + (0.25 * self.run.ranks["Quick fuse"] if self.run else 0),
+                + (0.25 * p.build.ranks["Quick fuse"] if self.run else 0),
                 p.radius,
             )
             self.sound(320)
@@ -258,17 +258,6 @@ class Game:
     def walk(self, p, delta):
         # Resolve one axis at a time for wall sliding. A robot can exit
         # a bomb already underfoot but cannot walk back through it.
-        # Guide near misses into open corridors without snapping to a tile.
-        if delta and (not delta.imag or not delta.real):
-            axis = delta / abs(delta)
-            offset = (cell(p.pos) - p.pos) / axis
-            if abs(offset.imag) < 0.46 and self.free(cell(p.pos) + axis):
-                correction = max(
-                    -abs(delta) * 0.75, min(abs(delta) * 0.75, offset.imag)
-                )
-                delta = axis * complex(
-                    math.sqrt(abs(delta) ** 2 - correction**2), correction
-                )
         count = max(1, math.ceil(abs(delta) / 0.07))
         for _ in range(count):
             for step in (delta.real / count, 1j * delta.imag / count):
@@ -323,14 +312,19 @@ class Game:
             if z not in self.bombs:
                 continue
             self.sound(110)
-            for m in self.reach(z, self.bombs.pop(z)[2]):
+            owner, _, radius = self.bombs.pop(z)
+            for m in (
+                self.run.blast(z, radius, owner) if self.run else self.reach(z, radius)
+            ):
+                if self.run:
+                    self.run.owners[m] = owner
                 self.fire[m] = 0.38 + (
-                    0.15 * self.run.ranks["Afterglow"] if self.run else 0
+                    0.15 * self.run.builds[owner].ranks["Afterglow"] if self.run else 0
                 )
                 self.items.pop(m, None)
                 if m in self.crates:
                     if self.run:
-                        self.run.break_box(m)
+                        self.run.break_box(m, owner)
                         continue
                     self.crates.remove(m)
                     if random.random() < 0.45:
@@ -790,6 +784,7 @@ def draw(s, g, pads):
         # Keep the HUD sharp while quantizing the arena to a two-pixel art grid.
         dungeon.lights(g.run, s, xy)
         g.run.map.paint(s, xy, font)
+        rogue.bars(s, g, xy, COLORS)
         shake = g.run.shake * 8
         pixels = pg.transform.smoothscale(s, (441, 315))
         window.blit(
@@ -809,7 +804,7 @@ def draw(s, g, pads):
         text(f"P{i + 1}", 994, h, 26, col)
         name = g.seats[i] if i < len(g.seats) else "CPU"
         text(name if p.alive else "OUT", 1090, h)
-        text(f"{p.hp}/{g.run.maxhp}" if g.run else g.wins[i], 1198, h, 26, GOLD)
+        text(f"{p.hp}/{p.build.maxhp}" if g.run else g.wins[i], 1198, h, 26, GOLD)
     text(g.result or g.mode, 1097, 65, 34 if g.run else 41, GOLD)
     text(
         (
@@ -847,25 +842,17 @@ def draw(s, g, pads):
     )
     text("Enter / Start", 1097, 492, 24)
     if g.run:
-        text(
-            f"Lv {g.run.level}   {g.run.xp}/{g.run.threshold} XP   {g.run.bag['Point']} pts",
-            1097,
-            528,
-            24,
-            GOLD,
-        )
-        box("#493e30", 972, 544, 250, 6, 3)
-        box(GOLD, 972, 544, int(250 * g.run.xp / g.run.threshold), 6, 3)
-        for i, (name, col) in enumerate(rogue.LOOT.items()):
-            text(f"{name}   {g.run.bag[name]}", 1097, 576 + i * 30, 25, col)
-        text(
-            f"{g.run.path}     Hold X / E / Right Ctrl"
-            if g.run.job in ("Engineer", "Melee")
-            else f"{g.run.path or 'Unbound'}   /   Workshop every fifth round",
-            262,
-            710,
-            21,
-        )
+        for i, (name, b) in enumerate(zip(g.seats, g.run.builds)):
+            text(
+                f"P{i + 1}  {b.path or 'Unbound'}   Lv {b.level}   {b.bag['Point']} pts",
+                1097,
+                533 + 42 * i,
+                22,
+                COLORS[i],
+            )
+            box("#493e30", 972, 547 + i * 42, 250, 6, 3)
+            box(COLORS[i], 972, 547 + i * 42, int(250 * b.xp / b.threshold), 6, 3)
+        text("Hold X / E / Right Ctrl for skills", 262, 710, 21)
     else:
         text("Drop controls", 1097, 534, 25, GOLD)
         for i, line in enumerate(
@@ -974,13 +961,6 @@ def main():
         held.clear()
 
     def select():
-        if game.mode == "Shop":
-            if game.choice == len(game.run.offers):
-                game.run.next_round()
-                held.clear()
-            else:
-                game.run.buy(game.choice)
-            return
         if game.mode == "Paused":
             if game.choice == 0:
                 game.start()
@@ -997,10 +977,6 @@ def main():
         game.sound(800)
 
     def navigate(delta):
-        if game.mode == "Shop":
-            game.choice = (game.choice + delta) % (len(game.run.offers) + 1)
-            game.sound(550)
-            return
         game.choice = (game.choice + delta) % len(
             PAUSE if game.mode == "Paused" else MENU
         )
@@ -1076,36 +1052,8 @@ def main():
                 reset_menu()
                 continue
             if game.mode == "Shop":
-                shop = game.mode == "Shop"
-                if shop and (
-                    (e.type == pg.KEYDOWN and e.key == pg.K_r)
-                    or (e.type == pg.CONTROLLERBUTTONDOWN and e.button == 3)
-                ):
-                    forge.roll(game.run)
-                    game.sound(550)
-                    continue
-                if e.type == pg.KEYDOWN:
-                    if e.key == pg.K_RETURN:
-                        select()
-                    elif shop and e.key in (pg.K_UP, pg.K_w):
-                        navigate(-1)
-                    elif shop and e.key in (pg.K_DOWN, pg.K_s):
-                        navigate(1)
-                elif e.type == pg.CONTROLLERBUTTONDOWN:
-                    if e.button == 6:
-                        game.choice = len(game.run.offers)
-                        select()
-                    elif e.button == 0:
-                        select()
-                elif e.type in (pg.MOUSEMOTION, pg.MOUSEBUTTONDOWN):
-                    click = e.type == pg.MOUSEBUTTONDOWN and e.button == 1
-                    if shop:
-                        for i in range(len(game.run.offers) + 1):
-                            if forge.row(i).collidepoint(e.pos):
-                                game.choice = i
-                                if click:
-                                    select()
-                                break
+                forge.shop_event(game, e, pads)
+                held.clear()
                 continue
             paused = game.mode == "Paused"
             if paused and (
@@ -1191,15 +1139,13 @@ def main():
             game.sound(550)
         horizontal = side
         vertical = menu_axis(d.imag for d in moves.values())
-        if (
-            game.mode in ("Menu", "Paused", "Shop")
-            and vertical
-            and vertical != previous
-        ):
+        if game.mode in ("Menu", "Paused") and vertical and vertical != previous:
             navigate(vertical)
         previous = vertical
         for name, keys in KEYS.items():
             moves[name] = sum(d for key, d in zip(keys, DIR) if key in held)
+        if game.mode == "Shop":
+            forge.shop_axes(game, moves)
         if game.run:
             game.run.buttons = {
                 name

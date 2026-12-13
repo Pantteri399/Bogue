@@ -38,17 +38,17 @@ Bogue starts fullscreen with a 16:9 layout. Press F11 to toggle windowed mode. O
 
 Every party starts unbound. Classes unlock at the first workshop. Left and Right set difficulty. Bring one to four local players. There are no bot teammates.
 
-Rounds contain one to four rooms and span 37 to 76 rows. Blast through barricades and defeat the enemy marked with a gold key in each room. Walk over the key and approach a door to unlock it automatically. Closed rooms stay dark until opened. Keys are shared.
+Rounds contain one to four rooms and span 37 to 76 rows. Blast through barricades and defeat the enemy marked with a gold key in each guarded room. Narrow halls are three to five tiles wide and automatically open a connected room. At a hallway fork, one wing opens at random. Walk over the key and approach a door to unlock it automatically. Closed rooms stay dark until opened. Keys are shared.
 
 Some four-room layouts let you pick either wing first. Use its key at the connecting side door, or return to the fork. Both wings must be opened before you can enter the last room. Gather all survivors at the final door with the last key to proceed directly to the next round. Every fifth exit takes you to the Forge first.
 
-Walk onto a chest to receive four coins and one random bonus of blood, a bone or an upgrade point. Each round has a 40% chance of no chests, a 50% chance of one and a 10% chance of two.
+Walk onto a chest to launch an upgrade up to two tiles away. The player who picks it up keeps it. Each round has a 40% chance of no chests, a 50% chance of one and a 10% chance of two.
 
 ![One wing opened while the second stays dark](branch.png)
 
- The camera follows the group vertically. Stay within eight rows of one another. Each new round restores one HP to survivors and returns fallen teammates with three HP. Losing the whole party ends the run and resets progress on retry.
+The camera follows the group vertically. Stay within eight rows of one another. Each new round restores one HP to survivors and returns fallen teammates with three HP. Losing the whole party ends the run and resets progress on retry.
 
-Enemies cross planted bombs freely. Demons bite, skeletons throw bones that crack a crate on the first hit and break it on the second, and only slimes hop square by square. Every fifth round, defeat the Big Demon before leaving. Dodge its marked axe swing, step sideways out of the long quake lane and watch for reinforcements when the camera shakes.
+Enemies cross planted bombs freely. Demons bite, skeletons throw bones that crack a crate on the first hit and break it on the second, and slimes hop freely in any direction. Every fifth round, defeat the Big Demon before leaving. Dodge its marked axe swing, step sideways out of the long quake lane and watch for reinforcements when the camera shakes.
 
 | Enemy | Shared XP | Loot |
 | --- | ---: | --- |
@@ -59,11 +59,19 @@ Enemies cross planted bombs freely. Demons bite, skeletons throw bones that crac
 
 XP is credited on defeat. Each level gives one point. The first level costs 20 XP and each subsequent level costs five more. Walk over drops to collect them before leaving. Crates drop coins. Artifacts grant five coins and one bonus point.
 
+## Secret vaults
+
+Each round has a 15% chance of hiding a vault. Look for a cracked brick and blast it open. A safe chest gives ten coins and an upgrade. The chance of a Mimic is 20% on Easy, 35% on Normal and 50% on Hard.
+
+The Mimic pulls all surviving players into the vault and seals the entrance. Dodge the fan of damaging silver coins. Defeating it reopens the vault and awards 40 XP. Open the ruby chest for 20 coins and a premium upgrade.
+
+![Mimic firing a silver volley](mimic.png)
+
 ## Workshop
 
 ![Rogue workshop](shop.png)
 
-After each fifth round, the Forge shows two offers. First choose a free team class, then pick one of its two paths. Both choices last for the run. Use Y on a controller or R on the keyboard to see the other pair of classes before committing. Both paths are always shown together.
+After each fifth round, the Forge shows two offers. First choose your own free class, then pick one of its two paths. Both choices last for the run. Use Y on a controller or R on the keyboard to see the other pair of classes before committing. Both paths are always shown together.
 
 | Class | First path | Second path |
 | --- | --- | --- |
@@ -74,7 +82,7 @@ After each fifth round, the Forge shows two offers. First choose a free team cla
 
 Hold **Xbox X** (left face button), **E** (WASD) or **Right Ctrl** (arrows) to use Melee or Engineer skills. Melee auto-aims at nearby enemies. Engineers take 0.65 seconds to build. Each player can maintain one turret or three mines. New builds replace the oldest at the limit. Devices expire when the round ends.
 
-After choosing a path, buy upgrades with points or collected loot. Only the purchased offer changes. R or Y refreshes both for free. Up and Down select, Enter or A confirms, and Start goes straight to the next round. Mouse clicks work too. The pool shrinks when upgrades reach their caps.
+After choosing a path, buy upgrades with points or collected loot. Only the purchased offer changes. R or Y refreshes both for free. Each player has a separate panel. Everyone must ready up to continue. You can also click offers or Ready. The pool shrinks when upgrades reach their caps.
 
 - Blast size adds 25% of base reach per rank up to three squares. Capacity tops out at five bombs, speed at +50%. Blast guard costs three points.
 - Heart iron, Second wind, Bone ward, Grace, Siphon and Rations improve survival.
@@ -82,4 +90,10 @@ After choosing a path, buy upgrades with points or collected loot. Only the purc
 - Lodestone increases pickup distance, Scholar boosts XP and Scavenger doubles coin pickups.
 - Class-specific upgrades include Excavator for extra coins, Transmute for blood each round, Tempered edge for melee damage and Clockwork for faster builds.
 
-Resources, upgrades and class choices are shared by all players in the run. Returning to the main menu or restarting after defeat resets them.
+| Player | Select | Buy | Reroll | Ready |
+| --- | --- | --- | --- | --- |
+| WASD | W / S | Space | R | Enter in co-op |
+| Arrows | Up / Down | Right Shift | Slash | Right Ctrl |
+| Controller | Stick or D-pad | A | Y | Start |
+
+In solo play Enter confirms the selected option. Each player has their own loot, points, upgrades, class and specialization. Everyone earns XP from defeated enemies. Returning to the main menu or restarting after defeat resets them.

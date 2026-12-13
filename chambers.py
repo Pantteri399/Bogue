@@ -6,9 +6,9 @@ import random
 
 import pygame as pg
 import forge
+import vault
 
 GOLD = "#ffcf62"
-MINT = "#7ef4ca"
 
 
 @dataclass
@@ -21,6 +21,7 @@ class Room:
     lamps: list = field(default_factory=list)
     guards: list = field(default_factory=list)
     opened: bool = False
+    hall: bool = False
 
 
 @dataclass
@@ -98,8 +99,58 @@ def make_room(room, enemy, boss):
         room.boxes.discard(e.pos)
 
 
+def shape(room):
+    l, t, w, h = room.bounds
+    mid = l + w // 2
+    protected = {e.pos for e in room.guards}
+    # Recessed walls retain one clear cross aisle at each threshold.
+    for y in range(t + 3, t + h - 3, 3):
+        for edge, sign in ((l, 1), (l + w - 1, -1)):
+            depth = random.randint(0, max(1, w // 3))
+            removed = {
+                complex(edge + sign * j, y + k) for j in range(depth) for k in range(3)
+            }
+            candidate = room.floor - removed
+            if not protected <= candidate:
+                continue
+            q = [next(iter(candidate))]
+            seen = set(q)
+            for z in q:
+                for d in (1, -1, 1j, -1j):
+                    if z + d in candidate and z + d not in seen:
+                        seen.add(z + d)
+                        q.append(z + d)
+            if seen == candidate:
+                room.floor = candidate
+    room.boxes.intersection_update(room.floor)
+    for z in room.floor - protected:
+        if (
+            t + 2 < z.imag < t + h - 4
+            and abs(z.real - mid) > 1
+            and random.random() < 0.24
+        ):
+            room.boxes.add(z)
+
+
+def corridor(room):
+    room.hall = True
+    l, t, w, h = room.bounds
+    width = random.randint(3, 5)
+    room.floor = set()
+    room.guards = []
+    room.boxes.clear()
+    room.lamps = []
+    for y in range(h):
+        left = 10 - width // 2 + round(math.sin(y * 0.52) * 2)
+        for x in range(21):
+            if y < 2 or y >= h - 3 or left <= x < left + width:
+                room.floor.add(complex(x, t + y))
+        if y % 4 == 2:
+            room.lamps.append(complex(left - 1, t + y))
+
+
 class Chambers:
-    def __init__(self, r, enemy, count=None, branch=None):
+    def __init__(self, r, enemy, count=None, branch=None, start_hall=None):
         self.run = r
         self.keys = 0
         self.order = []
@@ -147,6 +198,27 @@ class Chambers:
                 )
             prior.update(ids)
             bottom = top - 1
+        for room in self.rooms.values():
+            if room.number == self.last and r.round % 5 == 0:
+                continue
+            if (
+                room.layer > 0
+                and room.number != self.last
+                and room.bounds.w == 21
+                and random.random() < 0.45
+            ):
+                corridor(room)
+            else:
+                shape(room)
+        self.vault = vault.Vault(self, enemy)
+        if (
+            split
+            and self.vault.state == "absent"
+            and (random.random() < 0.30 if start_hall is None else start_hall)
+        ):
+            corridor(self.rooms[1])
+        r.relics = []
+        r.found = set()
         self.exit = Door([complex(x, 0) for x in range(9, 13)], (), prior)
         self.doors.append(self.exit)
         for room in self.rooms.values():
@@ -157,6 +229,11 @@ class Chambers:
                         if room.bounds.collidepoint(m.real, m.imag):
                             room.floor.add(m)
                             room.boxes.discard(m)
+        spawn = self.rooms[1]
+        for x in (6, 8, 10, 12):
+            z = complex(x, self.height - 3)
+            spawn.floor.add(z)
+            spawn.boxes.discard(z)
         sites = [
             (z, room.number)
             for room in self.rooms.values()
@@ -186,6 +263,17 @@ class Chambers:
             if door.targets and self.exposed(door) and not self.pending(door):
                 r.g.floor.update(door.tiles)
         r.g.landscape = None
+        if room.hall:
+            options = [
+                d
+                for d in self.doors
+                if d.targets
+                and self.exposed(d)
+                and self.pending(d)
+                and d.requires.issubset(self.order)
+            ]
+            if options:
+                self.open_room(random.choice(options).targets[0])
 
     def exposed(self, door):
         if door.side:
@@ -205,15 +293,14 @@ class Chambers:
 
     def process(self, living):
         r = self.run
+        self.vault.tick(living, r.delta)
+        vault.collect(r, living)
+        if self.vault.state == "fight":
+            return
         for z, num in list(self.chests.items()):
             if self.rooms[num].opened and any(abs(p.pos - z) < 0.85 for p in living):
                 del self.chests[z]
-                item = random.choice(["Blood", "Bone", "Point"])
-                r.bag[item] += 1
-                r.bag["Coin"] += 4
-                r.hint = f"+4 coins   +1 {item}"
-                r.hint_time = 2
-                r.g.sound("forge")
+                vault.toss(r, z)
         for door in self.doors:
             if not self.exposed(door) or not any(door.near(p) for p in living):
                 continue
@@ -244,7 +331,10 @@ class Chambers:
             if r.round % 5 == 0:
                 r.g.mode = "Shop"
                 r.g.choice = 0
-                forge.roll(r)
+                for b in r.builds:
+                    b.ready = False
+                    b.choice = b.axis = 0
+                    forge.roll(b)
             else:
                 r.next_round()
             return
@@ -282,7 +372,7 @@ class Chambers:
             pending = self.pending(door)
             if door.targets and not pending:
                 continue
-            col = MINT if self.ready(door) else GOLD
+            col = "#9c876b" if self.ready(door) else "#514739"
             for z in door.tiles:
                 x, y = xy(z)
                 pg.draw.rect(s, "#191521", (x - 30, y - 30, 60, 60))
@@ -297,7 +387,15 @@ class Chambers:
                 if door.side
                 else f"ROOM {pending[0]}"
             )
-            im = font(24).render(msg, True, col)
+            if not self.ready(door):
+                pg.draw.rect(s, "#362d28", (x - 13, y - 17, 26, 30), 5, border_radius=9)
+                pg.draw.rect(s, "#aa9470", (x - 16, y - 5, 32, 22), border_radius=4)
+                pg.draw.circle(s, "#272120", (x, y + 4), 5)
+                pg.draw.line(s, "#272120", (x, y + 4), (x, y + 12), 4)
+                if door.side:
+                    continue
+                y += 41
+            im = font(23).render(msg, True, "#d4bd96")
             pg.draw.rect(
                 s,
                 "#181623",
@@ -305,9 +403,10 @@ class Chambers:
                 border_radius=5,
             )
             s.blit(im, im.get_rect(center=(x, y)))
+        self.vault.paint(s, xy, font)
         for e in r.foes:
             if getattr(e, "key", False):
-                key_icon(s, *xy(e.pos - (1.85j if e.big else 0.78j)))
+                key_icon(s, *xy(e.pos - (2.1j if e.big else 1.08j)))
         for z, item in r.loot:
             if item == "Key":
                 key_icon(s, *xy(z))
