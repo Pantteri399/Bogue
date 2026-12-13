@@ -17,3 +17,11 @@ Dodge blasts, including your own. Crates can reveal extra capacity (+), longer r
 Use Up and Down or the controller stick or D-pad to highlight a menu option. Press Enter or A to select it. You can also click each option. Robots blink, walk and celebrate victories.
 
 During battle press Start or Escape to pause. Choose Resume or Main Menu with the stick, D-pad or arrow keys and press A / Cross or Enter. Start, B or Escape resumes directly. Main Menu ends the battle and resets scores.
+
+## Movement, bots and audio
+
+Move freely with WASD, arrows, D-pad or the analog stick. Diagonals have the same maximum speed as straight movement. Bombs land at the nearest arena square.
+
+In the lobby press Left or Right on the keyboard, D-pad or stick to change all bots. Easy bots react slowly and sometimes wander. Normal is the default. Hard bots move faster and check for an escape route before dropping a bomb.
+
+G toggles the original synthesized guitar loop, Drift. M mutes or restores all audio. Keep the audio folder alongside bogue.py.

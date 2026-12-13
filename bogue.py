@@ -1,9 +1,25 @@
-import math, random
+import math
+import random
 from array import array
 from dataclasses import dataclass
 from functools import lru_cache
 import pygame as pg
 from pygame._sdl2 import controller
+
+from pathlib import Path
+
+AUDIO = Path(__file__).resolve().parent / "audio"
+LEVELS = ("Easy", "Normal", "Hard")
+
+
+def cell(z):
+    return complex(math.floor(z.real + 0.5), math.floor(z.imag + 0.5))
+
+
+def overlaps(z, block):
+    d = z - block
+    return abs(d.real) < 0.805 and abs(d.imag) < 0.805
+
 
 DIR = (1, -1, 1j, -1j)
 COLORS = ["#61e4ff", "#ff809a", "#ffda50", "#c49aff"]
@@ -25,11 +41,16 @@ class Player:
     wait: float = 0
     facing: complex = 0
     stride: float = 0
-    step: int = 1
+    goal: complex | None = None
 
 
 @lru_cache(None)
 def tone(freq):
+    if freq in (110, 320, 1050):
+        name = {110: "burst", 320: "drop", 1050: "pickup"}[freq]
+        sound = pg.mixer.Sound(str(AUDIO / (name + ".ogg")))
+        sound.set_volume(0.32 if freq == 110 else 0.22)
+        return sound
     data = array(
         "h",
         (
@@ -45,6 +66,7 @@ class Game:
         self.seats = []
         self.wins = [0] * 4
         self.mute = False
+        self.level = 1
         self.board()
         self.mode = "Lobby"
 
@@ -96,10 +118,10 @@ class Game:
         p = self.players[i]
         if (
             p.alive
-            and p.pos not in self.bombs
+            and cell(p.pos) not in self.bombs
             and sum(b[0] == i for b in self.bombs.values()) < p.capacity
         ):
-            self.bombs[p.pos] = (i, self.time - 2.1, p.radius)
+            self.bombs[cell(p.pos)] = (i, self.time - 2.1, p.radius)
             self.sound(320)
 
     def reach(self, z, r):
@@ -122,8 +144,15 @@ class Game:
         danger = set(self.fire)
         for z, (_, _, r) in self.bombs.items():
             danger.update(self.reach(z, r))
-        targets = self.crates | {q.pos for q in self.players if q.alive and q != p}
+        targets = self.crates | {
+            cell(q.pos) for q in self.players if q.alive and q is not p
+        }
         escape = p.pos in danger
+        if self.level == 0 and not escape and random.random() < 0.32:
+            return random.choice(
+                [0]
+                + [d for d in DIR if self.free(p.pos + d) and p.pos + d not in danger]
+            )
         # Breadth-first search keeps the first move on each candidate route.
         queue = [(p.pos, 0)]
         seen = {p.pos}
@@ -133,6 +162,25 @@ class Game:
                     return first
                 if self.reach(z, p.radius) & targets:
                     if not first:
+                        if self.level == 2:
+                            # Only commit when a route out of the predicted blast exists.
+                            unsafe = danger | self.reach(z, p.radius)
+                            route = [z]
+                            visited = {z}
+                            for node in route:
+                                if node not in unsafe:
+                                    break
+                                for d in DIR:
+                                    dest = node + d
+                                    if (
+                                        dest not in visited
+                                        and self.free(dest)
+                                        and dest not in danger
+                                    ):
+                                        route.append(dest)
+                                        visited.add(dest)
+                            else:
+                                return 0
                         self.drop(i)
                     return first
             for d in random.sample(DIR, 4):
@@ -146,6 +194,60 @@ class Game:
                     queue.append((m, first or d))
                     seen.add(m)
         return 0
+
+    def walk(self, p, delta):
+        # Resolve one axis at a time for wall sliding. A robot can exit
+        # a bomb already underfoot but cannot walk back through it.
+        # Guide near misses into open corridors without snapping to a tile.
+        if delta and (not delta.imag or not delta.real):
+            axis = delta / abs(delta)
+            offset = (cell(p.pos) - p.pos) / axis
+            if abs(offset.imag) < 0.46 and self.free(cell(p.pos) + axis):
+                correction = max(
+                    -abs(delta) * 0.75, min(abs(delta) * 0.75, offset.imag)
+                )
+                delta = axis * complex(
+                    math.sqrt(abs(delta) ** 2 - correction**2), correction
+                )
+        count = max(1, math.ceil(abs(delta) / 0.07))
+        for _ in range(count):
+            for step in (delta.real / count, 1j * delta.imag / count):
+                if not step:
+                    continue
+                dest = p.pos + step
+                center = cell(dest)
+                blocked = False
+                for off in (0, 1, -1, 1j, -1j, 1 + 1j, 1 - 1j, -1 + 1j, -1 - 1j):
+                    z = center + off
+                    if overlaps(dest, z) and (
+                        z not in self.floor
+                        or z in self.crates
+                        or (z in self.bombs and not overlaps(p.pos, z))
+                    ):
+                        blocked = True
+                        break
+                if not blocked:
+                    p.pos = dest
+
+    def drive_bot(self, i, p, dt):
+        p.wait -= dt
+        if p.goal is None and p.wait <= 0:
+            d = self.bot(i)
+            if d and self.free(p.pos + d):
+                p.goal = p.pos + d
+            else:
+                p.wait = (0.38, 0.16, 0.055)[self.level]
+        if p.goal in self.bombs and not overlaps(p.pos, p.goal):
+            p.goal = cell(p.pos)
+        if p.goal is not None:
+            delta = p.goal - p.pos
+            distance = dt / (p.speed * (1.9, 1.35, 1.03)[self.level])
+            if abs(delta) <= distance:
+                p.pos = p.goal
+                p.goal = None
+                p.wait = (0.10, 0.035, 0)[self.level]
+            else:
+                p.pos += delta * distance / abs(delta)
 
     def tick(self, dt, moves):
         if self.mode != "Playing":
@@ -170,23 +272,23 @@ class Game:
         for i, p in enumerate(self.players):
             if not p.alive:
                 continue
-            p.wait -= dt
-            p.stride = max(0, p.stride - dt)
-            if p.wait <= 0 and p.pos not in self.fire:
-                cpu = i >= len(self.seats)
-                d = self.bot(i) if cpu else moves.get(self.seats[i], 0)
-                if d and self.free(p.pos + d):
-                    p.pos += d
-                    p.facing = d
-                    p.step *= -1
-                    p.stride = p.speed
-                    p.wait = p.speed + (0.09 if cpu else 0)
-                elif cpu:
-                    p.wait = 0.11
-            if p.pos in self.fire:
+            old = p.pos
+            if cell(old) not in self.fire:
+                if i >= len(self.seats):
+                    self.drive_bot(i, p, dt)
+                else:
+                    d = moves.get(self.seats[i], 0)
+                    self.walk(p, d / max(1, abs(d)) * dt / p.speed)
+            travel = p.pos - old
+            if travel:
+                p.facing = travel / abs(travel)
+                p.stride += abs(travel) * math.pi
+            else:
+                p.stride = 0
+            if cell(old) in self.fire or cell(p.pos) in self.fire:
                 p.alive = False
                 continue
-            item = self.items.pop(p.pos, None)
+            item = self.items.pop(cell(p.pos), None)
             if item:
                 self.sound(1050)
             if item == "+":
@@ -275,6 +377,34 @@ def robot(s, x, y, i, k, stride=0, facing=0, dance=False):
         )
 
 
+@lru_cache(124)
+def burst(frame, variant):
+    surface = pg.Surface((120, 120), pg.SRCALPHA)
+    t = frame / 31
+    fade = int(255 * (1 - t**2))
+    r = math.sin(math.pi * t**0.56) ** 0.6
+    for size, color, opacity in [
+        (49, "#ff6428", 0.28),
+        (37, "#ff5222", 0.9),
+        (30, "#ffb429", 1),
+        (22, "#fff19c", 1),
+        (13, "#fffdec", 1),
+    ]:
+        c = pg.Color(color)
+        c.a = int(fade * opacity)
+        pg.draw.circle(surface, c, (60, 60), int(size * (0.32 + 0.68 * r)))
+    pg.draw.circle(
+        surface, (255, 239, 153, int(160 * (1 - t))), (60, 60), int(18 + 37 * t), 2
+    )
+    for i in range(10):
+        angle = i * 2.4 + variant
+        radius = (29 + i * 3) * (1 - (1 - t) ** 3)
+        x = 60 + math.cos(angle) * radius
+        y = 60 + math.sin(angle) * radius - 9 * t
+        pg.draw.circle(surface, (255, 225, 122, fade), (x, y), max(1, int(5 * (1 - t))))
+    return surface
+
+
 def draw(s, g, pads):
     def box(color, x, y, w, h, r=8):
         pg.draw.rect(s, color, (x, y, w, h), border_radius=r)
@@ -337,7 +467,9 @@ def draw(s, g, pads):
             33,
             INK if g.seats else muted,
         )
-        text("Esc / B to return", 560, 674, 23, muted)
+        text("Esc / B back", 158, 674, 23, muted)
+        text(f"<   Bots   {LEVELS[g.level]}   >", 560, 674, 29, GOLD)
+        text("Left / Right to change", 929, 674, 23, muted)
         return
     if g.mode in ("Menu", "Help"):
         for x in range(0, 1120, 32):
@@ -425,25 +557,33 @@ def draw(s, g, pads):
                 dot(INK, x, y + 4, 22)
                 dot("#888fc4", x - 7, y - 3, 5)
                 dot("#ff6242", x + 9, y - 18, 7)
-            if z in g.fire:
-                for r, col in [(31, "#ff7547"), (24, GOLD), (14, "#fffada")]:
-                    dot(col, x, y, r)
+    # Join adjacent blast centers with a tapering ribbon of light.
+    for z, remaining in g.fire.items():
+        for d in (1, 1j):
+            if z + d in g.fire:
+                life = min(remaining, g.fire[z + d]) / 0.38
+                width = math.sin(math.pi * life**1.7) ** 0.6
+                for size, color in ((49, "#ff7338"), (36, "#ffc441"), (21, "#fff9b8")):
+                    pg.draw.line(s, color, xy(z), xy(z + d), int(size * width))
+    for z, remaining in g.fire.items():
+        x, y = xy(z)
+        frame = min(30, int((1 - remaining / 0.38) * 31))
+        s.blit(burst(frame, int(z.real + z.imag * 13) % 4), (x - 60, y - 60))
     for i, p in enumerate(g.players):
         col = COLORS[i]
         if p.alive:
-            progress = p.stride / p.speed
-            x, y = xy(p.pos - p.facing * progress**2)
+            x, y = xy(p.pos)
             robot(
                 s,
                 x,
                 y,
                 i,
                 1,
-                math.sin(progress * math.pi) * p.step,
+                math.sin(p.stride),
                 p.facing,
                 g.mode == "Finished",
             )
-            if p.pos in g.bombs:
+            if cell(p.pos) in g.bombs:
                 dot("#ff5326", x + 17, y - 15, 7)
         h = 197 + i * 55
         box("#303254", 834, h - 23, 262, 46)
@@ -479,7 +619,7 @@ def draw(s, g, pads):
         text(line, 965, 562 + i * 27, 22)
     text("+  Capacity       R  Range       >>  Speed", 242, 679, 23)
     text(
-        "F2  Main menu          M  Sound " + ("off" if g.mute else "on"),
+        "F2  Menu     G  Guitar     M  Sound " + ("off" if g.mute else "on"),
         890,
         679,
         23,
@@ -510,13 +650,16 @@ def draw(s, g, pads):
 
 
 def direction(pad):
-    for button, d in zip((14, 13, 12, 11), DIR):
-        if pad.get_button(button):
-            return d
-    x, y = pad.get_axis(0), pad.get_axis(1)
-    if max(abs(x), abs(y)) < 13500:
+    digital = sum(
+        d for button, d in zip((14, 13, 12, 11), DIR) if pad.get_button(button)
+    )
+    if digital:
+        return digital
+    stick = complex(pad.get_axis(0), pad.get_axis(1)) / 32768
+    magnitude = abs(stick)
+    if magnitude < 0.2:
         return 0
-    return (1 if x > 0 else -1) if abs(x) > abs(y) else (1j if y > 0 else -1j)
+    return stick / magnitude * min(1, (magnitude - 0.2) / 0.8)
 
 
 def main():
@@ -538,12 +681,19 @@ def main():
     game = Game()
     game.mode = "Menu"
     game.choice = 0
-    previous = 0
+    previous = horizontal = 0
+    music = True
+    if pg.mixer.get_init():
+        pg.mixer.music.load(str(AUDIO / "drift.ogg"))
+        pg.mixer.music.set_volume(0.32)
+        pg.mixer.music.play(-1)
 
     def reset_menu():
         nonlocal game
+        level = game.level
         muted = game.mute
         game = Game()
+        game.level = level
         game.mute = muted
         game.mode = "Menu"
         game.choice = 0
@@ -575,6 +725,24 @@ def main():
     while True:
         dt = min(0.06, clock.tick(60) / 1000)
         for e in pg.event.get():
+            if e.type == pg.KEYDOWN and e.key in (pg.K_m, pg.K_g):
+                if e.key == pg.K_m:
+                    game.mute = not game.mute
+                else:
+                    music = not music
+                if pg.mixer.get_init():
+                    pg.mixer.music.set_volume(0.32 if music and not game.mute else 0)
+                continue
+            if (
+                game.mode == "Lobby"
+                and e.type == pg.KEYDOWN
+                and e.key in (pg.K_LEFT, pg.K_RIGHT, pg.K_a, pg.K_d)
+            ):
+                game.level = (
+                    game.level + (1 if e.key in (pg.K_RIGHT, pg.K_d) else -1)
+                ) % 3
+                game.sound(550)
+                continue
             if e.type == pg.QUIT:
                 pg.quit()
                 return
@@ -682,17 +850,23 @@ def main():
                     e.key == pg.K_ESCAPE and game.mode in ("Playing", "Paused")
                 ):
                     game.start()
-                if e.key == pg.K_m:
-                    game.mute = not game.mute
+
         moves = {name: direction(pad) for name, pad in pads.values() if pad.attached()}
-        vertical = next((int(d.imag) for d in moves.values() if d.imag), 0)
+
+        def menu_axis(values):
+            return next((1 if v > 0 else -1 for v in values if abs(v) > 0.52), 0)
+
+        side = menu_axis(d.real for d in moves.values())
+        if game.mode == "Lobby" and side and side != horizontal:
+            game.level = (game.level + side) % 3
+            game.sound(550)
+        horizontal = side
+        vertical = menu_axis(d.imag for d in moves.values())
         if game.mode in ("Menu", "Paused") and vertical and vertical != previous:
             navigate(vertical)
         previous = vertical
         for name, keys in KEYS.items():
-            moves[name] = next(
-                (DIR[keys.index(k)] for k in reversed(held) if k in keys), 0
-            )
+            moves[name] = sum(d for key, d in zip(keys, DIR) if key in held)
         game.tick(dt, moves)
         draw(screen, game, pads)
         pg.display.flip()
