@@ -101,7 +101,7 @@ def maze():
             z + a * dx + b * dy for a in range(3) for b in range(3) if (a, b) != (1, 1)
         )
     floor.update(safe)
-    crates = {z for z in floor - safe if random.random() < 0.32}
+    crates = {z for z in floor - safe if random.random() < 0.50}
     return floor, crates
 
 
@@ -335,9 +335,10 @@ class Game:
             if item == ">>":
                 p.speed = max(0.08, p.speed - 0.025)
         alive = [i for i, p in enumerate(self.players) if p.alive]
-        if len(alive) < 2 or self.time <= 0:
+        humans_out = not any(i < len(self.seats) for i in alive)
+        if humans_out or len(alive) < 2 or self.time <= 0:
             self.mode = "Finished"
-            self.result = "Draw!"
+            self.result = "Bots win!" if humans_out and alive else "Draw!"
             if len(alive) == 1:
                 self.wins[alive[0]] += 1
                 self.result = f"Player {alive[0] + 1} wins!"
