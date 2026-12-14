@@ -10,7 +10,7 @@ import tactics
 import encounters as enc
 
 CLASSES = {
-    "Demolitionist": "+0.5 blast reach / burst nearby foes for 2 (6s)",
+    "Demolitionist": "Blast guard / +0.5 reach / burst for 2 (6s)",
     "Engineer": "+1 bomb / turret active within 3 tiles (7s)",
     "Knight": "+10% speed / dash and slash for 2 (1.2s)",
     "Alchemist": "Bombs slow 1s / frost nova for 1, slow 3s (6s)",
@@ -19,7 +19,7 @@ CLASSES = {
 }
 
 HOLY_TRAITS = {
-    "Demolitionist": "Burst radius +40% and cooldown reduced to 5s",
+    "Demolitionist": "2x bombs and fuse, +75% damage, red blasts, +40% burst (5s)",
     "Engineer": "Fire turret shoots every 0.8s for 2 base damage",
     "Knight": "Radiant sword reaches 30% farther",
     "Alchemist": "Nova reaches 1 tile farther and slows for 2s longer",
@@ -273,6 +273,8 @@ def buy(b, i):
         b.stage = "Class" if b.reward_round == 2 else "Confirm"
     elif b.stage == "Class":
         b.job = name
+        if name == "Demolitionist":
+            b.ranks["Blast guard"] = 1
         b.stage = "Confirm" if b.reward_round == 2 else "Shop"
     b.message = name + " unlocked"
     roll(b)
@@ -317,7 +319,7 @@ def bomb_hit(r, b, e, origin):
         + k["Catalyst"] * (e.slow > 0)
         + k["Echo"] * 0.5
     )
-    if not player_hit(b, e, damage * b.power, origin):
+    if not player_hit(b, e, damage * b.damage_scale, origin):
         return False
     slow = max(int(b.job == "Alchemist"), 2 * k["Frostbite"], k["Glue"] * 1.5)
     if slow:
@@ -329,7 +331,7 @@ def bomb_hit(r, b, e, origin):
             if f is not e and abs(f.pos - e.pos) < 3 and r.line(e.pos, f.pos)
         ]
         for f in sorted(near, key=lambda f: abs(f.pos - e.pos))[: 1 + k["Arc flash"]]:
-            player_hit(b, f, (1 + attack_bonus(r, b)) * b.power, e.pos)
+            player_hit(b, f, (1 + attack_bonus(r, b)) * b.damage_scale, e.pos)
             r.beams.append((e.pos, f.pos, 0.22))
     if k["Pulse"] and not e.big and e.kind != "Mimic":
         e.stun = max(e.stun, 0.35)
@@ -354,7 +356,7 @@ def knight_hit(r, p, near):
     # Snapshot each swing so all its targets take the same base damage.
     p.sword_scale = 1.2 ** b.combo
     reach = (2.6 if b.holy else 2) * p.sword_scale
-    damage = (2 + k["Tempered edge"] + attack_bonus(r, b)) * b.power
+    damage = (2 + k["Tempered edge"] + attack_bonus(r, b)) * b.damage_scale
     surrounded = k["Hold fast"] and sum(abs(e.pos - p.pos) <= 2 for e in near) >= 2
     landed = False
     for e in near:
@@ -458,7 +460,7 @@ def action(r, p, dt, down):
     for e in near:
         if abs(e.pos - p.pos) <= radius:
             if damage:
-                tactics.hit(e, damage * b.power, p.pos)
+                tactics.hit(e, damage * b.damage_scale, p.pos)
             if b.job == "Alchemist":
                 e.slow = max(e.slow, 3 + 2 * (k["Deep freeze"] + b.holy + b.mastery))
             if k["Tripwire"]:
@@ -526,7 +528,7 @@ def on_dash(r, p):
             direction = p.dash_direction * complex(math.cos(angle), math.sin(angle))
             for volley in range(1 + b.mastery):
                 r.throws.append(ScoutThrow(
-                    p.pos, direction, b.holy, damage * b.power, reach,
+                    p.pos, direction, b.holy, damage * b.damage_scale, reach,
                     bool(b.ranks["Ricochet"]), bool(b.ranks["Skewer"]),
                     delay=0.15 * volley,
                 ))
@@ -577,7 +579,7 @@ def devices(r, dt):
         if device.mine:
             for e in r.foes:
                 if abs(e.pos - z) < 2.3:
-                    tactics.hit(e, (3 + attack_bonus(r, b)) * b.power, z)
+                    tactics.hit(e, (3 + attack_bonus(r, b)) * b.damage_scale, z)
             r.devices.remove(device)
             r.g.sound(110)
             for d in (1, -1):
@@ -599,7 +601,7 @@ def devices(r, dt):
 
 def turret_hit(r, device, target, base):
     b = device.owner.build
-    if tactics.hit(target, (base + attack_bonus(r, b)) * b.power, device.pos) and b.ranks["Cold coil"]:
+    if tactics.hit(target, (base + attack_bonus(r, b)) * b.damage_scale, device.pos) and b.ranks["Cold coil"]:
         target.slow = max(target.slow, 2)
 
 

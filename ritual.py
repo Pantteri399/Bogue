@@ -66,7 +66,7 @@ class Shrine:
                 r.hint, r.hint_time = "Enter ring to awaken", 0.4
             return False
 
-        rarity = roll_rarity(r.threat)
+        rarity = "Gray" if r.round < 5 else roll_rarity(r.threat)
         self.demon = r.map.enemy(
             KIND, self.center, room=self.number, rarity=rarity, cooldown=1.1, roar=6
         )

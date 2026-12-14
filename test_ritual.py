@@ -81,6 +81,7 @@ class Expedition(unittest.TestCase):
         return shrine
 
     def awaken(self, rarity):
+        self.r.round = 5
         h = self.hall()
         self.g.players[0].pos = h.center
         with patch("ritual.roll_rarity", return_value=rarity):

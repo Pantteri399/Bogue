@@ -123,7 +123,7 @@ class HolyTests(unittest.TestCase):
 
     def test_area_abilities(self):
         self.target.pos = self.p.pos + 3.3
-        self.assertEqual(self.use("Demolitionist"), 5)
+        self.assertEqual(self.use("Demolitionist"), 5 * 1.75)
         self.assertEqual(self.p.cool, 5)
         self.assertEqual(self.use("Alchemist"), 4)
         self.assertEqual(self.target.slow, 5)

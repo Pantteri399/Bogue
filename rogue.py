@@ -13,7 +13,7 @@ import vault
 import dungeon
 import random
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import pygame as pg
 
 DIR = (1, -1, 1j, -1j)
@@ -96,6 +96,15 @@ class Enemy:
         return self.kind == "Big Demon" or self.kind in encounters.BOSSES
 
 
+@dataclass
+class Explosion:
+    build: object
+    origin: complex
+    cells: set
+    expires: float
+    hits: dict = field(default_factory=dict)
+
+
 class Build:
     def __init__(self, g):
         self.g = g
@@ -118,6 +127,18 @@ class Build:
         self.merchant = False
         self.kills = 0
         self.axis = 0
+
+    @property
+    def level_scale(self):
+        return 1.0103 ** (self.level - 1)
+
+    @property
+    def holy_demolitionist(self):
+        return self.holy and self.job == "Demolitionist"
+
+    @property
+    def damage_scale(self):
+        return self.power * self.level_scale * (1.75 if self.holy_demolitionist else 1)
 
     @property
     def threshold(self):
@@ -149,7 +170,7 @@ class Build:
             + self.ranks["Bulwark"]
             + self.ranks["Heart iron"]
             + 3 * self.blessings.count("Vigor")
-        )
+        ) * self.level_scale
         charges = 1 + self.ranks["Dash charge"]
         p.dash_charges += charges - p.dash_max
         p.dash_max = charges
@@ -158,6 +179,8 @@ class Build:
         p.dash_cooldown = cooldown
         p.dash_range = 2 * (1, 1.25, 1.4)[self.ranks["Dash distance"]]
         p.capacity = 1 + (self.job == "Engineer") + self.ranks["Capacity"]
+        if self.holy_demolitionist:
+            p.capacity *= 2
         p.radius = (
             1
             + 0.5 * (self.job == "Demolitionist")
@@ -197,7 +220,11 @@ class Ascent(Build):
             )
             while b.xp >= b.threshold:
                 b.xp -= b.threshold
+                previous = b.maxhp
                 b.level += 1
+                b.apply(p)
+                if p.alive:
+                    p.hp = min(b.maxhp, p.hp + (b.maxhp - previous))
                 b.bag["Point"] += 1
                 self.hint = f"P{i + 1} level {b.level}   +1 point"
                 self.hint_time = 1.5
@@ -216,8 +243,7 @@ class Ascent(Build):
         g.fire.clear()
         g.time = 90
         g.landscape = None
-        self.owners = {}
-        self.origins = {}
+        self.explosions = []
         self.fields = []
         self.graves = set()
         self.view = 15
@@ -723,11 +749,13 @@ class Ascent(Build):
                 self.hurt(p)
         for e in self.foes[:]:
             e.immune -= dt
-            hit = next((z for z in g.fire if abs(z - e.pos) < 0.5 + e.radius), None)
-            if e.immune <= 0 and hit is not None and e.hp > 0:
-                b = self.builds[self.owners.get(hit, 0)]
-                if forge.bomb_hit(self, b, e, self.origins.get(hit, hit)):
-                    e.immune = 0.45 + 0.16 * b.ranks["Afterglow"]
+            for blast in self.explosions:
+                if e.hp <= 0 or id(e) in blast.hits:
+                    continue
+                if any(abs(z - e.pos) < 0.5 + e.radius for z in blast.cells):
+                    if forge.bomb_hit(self, blast.build, e, blast.origin):
+                        blast.hits[id(e)] = e
+                        e.immune = max(e.immune, g.time - blast.expires)
             if e.hp <= 0:
                 self.foes.remove(e)
                 if (
@@ -787,7 +815,7 @@ class Ascent(Build):
             if (
                 m in g.fire
                 and (not source or source.kind != "Wisp")
-                and self.builds[self.owners.get(m, 0)].ranks["Shatter"]
+                and any(x.build.ranks["Shatter"] and m in x.cells for x in self.explosions)
             ):
                 continue
             if m not in g.floor or t <= dt:
@@ -848,6 +876,7 @@ class Ascent(Build):
                     g.sound("forge")
                     continue
                 b.holy = True
+                b.apply(picker)
                 self.hint = (
                     f"P{self.builds.index(b)+1} Holy Ascension +{forge.bonus(self,b)}"
                 )
@@ -1151,7 +1180,6 @@ def bars(s, g, xy, colors, scale=1):
         pg.draw.rect(s, "#4e3034", (x - w // 2, y, w, 7))
         pg.draw.rect(s, col, (x - w // 2, y, max(1, round(w * f)), 7))
 
-    hp_font = pg.font.Font(None, 18)
     for e in g.run.foes:
         x, y = xy(e.pos)
         y -= round((81 if e.radius > 0.6 else 48) * scale)
@@ -1169,11 +1197,6 @@ def bars(s, g, xy, colors, scale=1):
             e.stats.color,
             81 if e.radius > 0.6 else 48,
         )
-        label = str(math.ceil(e.hp)) + (f"  x{e.drops}" if e.drops > 1 else "")
-        im = hp_font.render(
-            label, True, "#ffcf62" if e.modifier else "white", "#17141d"
-        )
-        s.blit(im, im.get_rect(center=(x, y + 3)))
     for i, p in enumerate(g.players):
         if p.alive:
             bar(p.pos, p.hp / p.build.maxhp, 49, colors[i], 65 if p.build.holy else 53)

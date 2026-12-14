@@ -364,7 +364,7 @@ class AscentTests(unittest.TestCase):
             e = Enemy(kind, 10 + 15j)
             e.hp = 1
             g.run.foes = [e]
-            g.fire[e.pos] = 0.38
+            g.bombs[e.pos] = (0, g.time, 1)
             with patch("random.random", return_value=0.001):
                 g.tick(0.01, {})
             self.assertIn((e.pos, item), g.run.loot)

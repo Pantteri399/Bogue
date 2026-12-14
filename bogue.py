@@ -194,6 +194,8 @@ class Game:
                 fuse /= 1 + p.build.attack_bonus
                 if p.build.tempo > 0:
                     fuse *= .5
+                if p.build.holy_demolitionist:
+                    fuse *= 2
             self.bombs[cell(p.pos)] = (i, self.time - fuse, p.radius)
             self.sound(320)
 
@@ -356,6 +358,8 @@ class Game:
             return
         self.time -= dt
         self.fire = {z: v - dt for z, v in self.fire.items() if v > dt}
+        if self.run:
+            self.run.explosions = [x for x in self.run.explosions if self.time > x.expires]
         pending = [z for z, (_, due, _) in self.bombs.items() if self.time <= due]
         while pending:
             z = pending.pop()
@@ -363,15 +367,16 @@ class Game:
                 continue
             self.sound(110)
             owner, _, radius = self.bombs.pop(z)
-            for m in (
-                self.run.blast(z, radius, owner) if self.run else self.reach(z, radius)
-            ):
-                if self.run:
-                    self.run.owners[m] = owner
-                    self.run.origins[m] = z
-                self.fire[m] = 0.38 + (
-                    0.15 * self.run.builds[owner].ranks["Afterglow"] if self.run else 0
-                )
+            duration = 0.38
+            if self.run:
+                build = self.run.builds[owner]
+                duration += 0.15 * build.ranks["Afterglow"]
+                cells = self.run.blast(z, radius, owner)
+                self.run.explosions.append(rogue.Explosion(build, z, cells, self.time - duration))
+            else:
+                cells = self.reach(z, radius)
+            for m in cells:
+                self.fire[m] = max(duration, self.fire.get(m, 0))
                 self.items.pop(m, None)
                 if m in self.crates:
                     if self.run:
@@ -655,8 +660,8 @@ def robot(s, x, y, i, k, stride=0, facing=0, dance=False, build=None):
         layers.front()
 
 
-@lru_cache(124)
-def burst(frame, variant):
+@lru_cache(248)
+def burst(frame, variant, red=False):
     surface = pg.Surface((120, 120), pg.SRCALPHA)
     t = frame / 31
     fade = int(255 * (1 - t**2))
@@ -680,6 +685,8 @@ def burst(frame, variant):
         x = 60 + math.cos(angle) * radius
         y = 60 + math.sin(angle) * radius - 9 * t
         pg.draw.circle(surface, (255, 225, 122, fade), (x, y), max(1, int(5 * (1 - t))))
+    if red:
+        surface.fill((255, 42, 60), special_flags=pg.BLEND_RGB_MULT)
     return surface
 
 
@@ -987,17 +994,25 @@ def draw(s, g, pads):
     if g.run:
         g.run.paint(s, xy, font)
     # Join adjacent blast centers with a tapering ribbon of light.
+    red = set()
+    if g.run:
+        for blast in g.run.explosions:
+            if blast.build.holy_demolitionist:
+                red.update(blast.cells)
     for z, remaining in g.fire.items():
         for d in (1, 1j):
             if z + d in g.fire:
                 life = min(1, min(remaining, g.fire[z + d]) / 0.38)
                 width = math.sin(math.pi * life**1.7) ** 0.6
-                for size, color in ((49, "#ff7338"), (36, "#ffc441"), (21, "#fff9b8")):
+                colors = ("#ff7338", "#ffc441", "#fff9b8")
+                if z in red and z + d in red:
+                    colors = ("#b81022", "#f21b32", "#ff5050")
+                for size, color in zip((49, 36, 21), colors):
                     pg.draw.line(s, color, xy(z), xy(z + d), int(size * width))
     for z, remaining in g.fire.items():
         x, y = xy(z)
         frame = max(0, min(30, int((1 - remaining / 0.38) * 31)))
-        s.blit(burst(frame, int(z.real + z.imag * W) % 4), (x - 60, y - 60))
+        s.blit(burst(frame, int(z.real + z.imag * W) % 4, z in red), (x - 60, y - 60))
     for i, p in enumerate(g.players):
         col = COLORS[i]
         if p.alive:
