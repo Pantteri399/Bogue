@@ -134,3 +134,14 @@ class HolyTests(unittest.TestCase):
         self.p.guard = 0
         self.assertEqual(self.use("Scout"), 3)
         self.assertEqual((self.p.sprint, self.p.guard), (4, 1))
+
+    def test_turret_power_radius(self):
+        device = forge.Device(self.p, self.p.pos + 3, False)
+        self.assertTrue(forge.powered(device))
+        device.pos += .01
+        self.assertFalse(forge.powered(device))
+        self.b.ranks["Relay"] = 1
+        device.pos = self.p.pos + 5
+        self.assertTrue(forge.powered(device))
+        device.pos += .01
+        self.assertFalse(forge.powered(device))

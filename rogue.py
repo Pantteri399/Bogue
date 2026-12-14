@@ -115,6 +115,7 @@ class Build:
         self.stage = None
         self.choice = 0
         self.ready = False
+        self.merchant = False
         self.kills = 0
         self.axis = 0
 
@@ -149,6 +150,13 @@ class Build:
             + self.ranks["Heart iron"]
             + 3 * self.blessings.count("Vigor")
         )
+        charges = 1 + self.ranks["Dash charge"]
+        p.dash_charges += charges - p.dash_max
+        p.dash_max = charges
+        cooldown = (3 - self.ranks["Dash cooldown"]) / (1 + self.attack_bonus)
+        p.dash_recovery *= cooldown / p.dash_cooldown
+        p.dash_cooldown = cooldown
+        p.dash_range = 2 * (1, 1.25, 1.4)[self.ranks["Dash distance"]]
         p.capacity = 1 + (self.job == "Engineer") + self.ranks["Capacity"]
         p.radius = (
             1
@@ -238,9 +246,7 @@ class Ascent(Build):
             p.pos = complex([10, 8, 12, 6][i], self.map.height - 3)
             b = p.build = self.builds[i]
             b.apply(p)
-            p.dash_max = p.dash_charges = 1 + b.ranks["Dash charge"]
-            p.dash_cooldown = 3 - b.ranks["Dash cooldown"]
-            p.dash_range = 2 * (1, 1.25, 1.4)[b.ranks["Dash distance"]]
+            p.dash_charges = p.dash_max
             p.dash_time = p.dash_recovery = 0
             if b.ranks["Satchel"]:
                 b.credit_loot("Blood", b.ranks["Satchel"])
@@ -264,6 +270,8 @@ class Ascent(Build):
             p.chill = p.guard = p.sprint = 0
             b.pending_hp = 0
             b.combo = b.combo_time = 0
+            p.return_swing = False
+            p.swing_direction = 1
             p.sword_scale = 1
             p.ward = b.ranks["Bone ward"]
             p.revive = b.ranks["Second wind"]
@@ -693,7 +701,6 @@ class Ascent(Build):
             if not p.alive:
                 continue
             p.immune -= dt
-            p.slash = max(0, p.slash - dt)
             old = p.pos
             d = moves.get(g.seats[i], 0)
             p.guard -= dt

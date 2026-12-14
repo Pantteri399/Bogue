@@ -64,3 +64,22 @@ class KnightTests(unittest.TestCase):
         self.assertFalse(b.buy(0))
         self.assertEqual(b.mastery, 2)
         self.assertTrue(forge.blessing_available(b.builds[1], "Mastery"))
+
+    def test_mastery_swings(self):
+        r, p = self.r, self.p
+        r.ranks.clear()
+        for stacks in range(3):
+            r.blessings = ["Mastery"] * stacks
+            r.foes = [Enemy("Demon", p.pos + d) for d in (1, 1+1j, -1.5)]
+            for e in r.foes:
+                e.hp = 10
+            self.swing()
+            self.assertEqual([e.hp for e in r.foes], [8, 8 if stacks else 10, 10])
+            with patch.object(r, "line", return_value=True):
+                forge.action(r, p, .21, False)
+                self.assertEqual(r.foes[0].hp, 8)
+                forge.action(r, p, .01, False)
+            self.assertEqual(p.swing_direction, -1 if stacks == 2 else 1)
+            self.assertEqual(r.foes[0].hp, 6 if stacks == 2 else 8)
+            self.assertEqual(r.foes[2].hp, 10)
+            forge.action(r, p, 1, False)

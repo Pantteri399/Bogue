@@ -449,6 +449,8 @@ class Chambers:
     def process(self, living):
         r = self.run
         self.vault.tick(living, r.delta)
+        if r.g.mode == "Shop":
+            return
         vault.collect(r, living)
         if self.vault.state == "fight":
             return

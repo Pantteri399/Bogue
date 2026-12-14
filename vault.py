@@ -4,6 +4,7 @@ import math
 import random
 import pygame as pg
 import forge
+from tactics import cell
 import encounters
 
 
@@ -76,9 +77,6 @@ class Vault:
                 else "None"
             )
         )
-        if self.kind == "Merchant":
-            self.stock = random.sample([o for o in forge.LOOT if list(o[3]) == ["Coin"]
-                                        and o[0] not in forge.REQUIRES], 3)
         if self.kind == "None":
             return
         self.state = "hidden"
@@ -116,8 +114,6 @@ class Vault:
         g.sound("forge")
 
     def options(self):
-        if self.kind == "Merchant":
-            return [o[0] if o else "Sold" for o in self.stock]
         return {
             "Treasury": ("10 coins", "3 bones"),
             "Shrine": ("Heal 2", "-1 HP / 12 coins"),
@@ -148,27 +144,24 @@ class Vault:
             return
         if self.state != "open":
             return
+        if self.kind == "Merchant":
+            count = sum(cell(p.pos) in self.inside for p in living)
+            if count and count == len(living):
+                self.state = "empty"
+                r.g.mode = "Shop"
+                r.g.choice = 0
+                for build in r.builds:
+                    forge.begin(build, r.round, merchant=True)
+                r.g.sound("forge")
+            elif count:
+                r.hint = f"Gather at the merchant  {count}/{len(living)}"
+                r.hint_time = 0.5
+            return
         for p in living:
             for i, label in enumerate(self.options()):
                 if abs(p.pos - (self.center + (2 * i - len(self.options()) + 1) * 1j)) > 0.8:
                     continue
                 b = p.build
-                if self.kind == "Merchant":
-                    offer = self.stock[i]
-                    if not offer:
-                        continue
-                    name, desc, cap, base = offer
-                    cost = forge.price(b, name, base)["Coin"]
-                    if b.ranks[name] >= cap or b.bag["Coin"] < cost:
-                        r.hint, r.hint_time = "Max rank" if b.ranks[name] >= cap else f"Need {cost} coins", 1
-                        continue
-                    b.bag["Coin"] -= cost
-                    b.ranks[name] += 1
-                    b.apply(p)
-                    self.stock[i] = None
-                    r.hint, r.hint_time = f"{name}  -{cost} coins", 2
-                    r.g.sound("forge")
-                    return
                 if self.kind == "Trial":
                     # Trial guards stay outside. They never hold a door key.
                     room = r.map.rooms[1]
@@ -323,17 +316,9 @@ class Vault:
                 pg.draw.circle(s, "#ffda79", (x+dx,y-4), 3)
             title = font(26).render("Merchant", True, "#ffe499", "#281c32")
             s.blit(title, title.get_rect(center=(x,y-48)))
-        if self.state == "open" and self.options():
+        elif self.state == "open" and self.options():
             for i, label in enumerate(self.options()):
                 x, y = xy(self.center + (2 * i - len(self.options()) + 1) * 1j)
-                if self.kind == "Merchant" and self.stock[i]:
-                    player = min((p for p in self.r.g.players if p.alive),
-                                 key=lambda p: abs(p.pos-(self.center+(2*i-2)*1j)), default=None)
-                    if player:
-                        cost = forge.price(player.build, label, self.stock[i][3])["Coin"]
-                        forge.icon(s, label, x-100, y, 29)
-                        forge.icon(s, "Coin", x+100, y, 29)
-                        label = f"P{self.r.g.players.index(player)+1} {label}  {cost}"
                 pg.draw.circle(s, "#dbad65", (x, y), 27, 4)
                 im = font(22).render(label, True, "#fff4d9", "#211d26")
                 s.blit(im, im.get_rect(center=(x, y)))

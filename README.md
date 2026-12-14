@@ -197,7 +197,7 @@ Wide timber crates occupy two adjacent tiles. A blast on either half breaks the 
 
 Galleries add lamps and lighter cover, nests have denser crates and cloisters have recessed edges. Webs and vents come from enemy attacks. Leave the warning ring before the attack lands.
 
-A cracked brick with a gold glint on the first room’s left wall marks a secret. Blast it open. The Scout can highlight it. A round rolls a 15% chance of the original vault and a further 25% chance of one of five optional rooms. Walk onto a labeled ring to claim a reward for your player. The first choice spends that room. None requires a key.
+A cracked brick with a gold glint on the first room’s left wall marks a secret. Blast it open. The Scout can highlight it. A round rolls a 15% chance of the original vault and a further 25% chance of one of six optional rooms. Outside the Merchant, walk onto a labeled ring to claim a reward for your player. The first choice spends that room. None requires a key.
 
 | Room | Reward or challenge |
 | --- | --- |
@@ -205,7 +205,7 @@ A cracked brick with a gold glint on the first room’s left wall marks a secret
 | Shrine | Heal two HP or sacrifice one HP for twelve coins. The curse cannot take your last HP. |
 | Cache | Heal two HP and receive two bones and two blood. |
 | Archive | Keep an Amber relic worth +0.5 maximum HP and heal 0.5 HP. Relics stack for this run. |
-| Merchant | Walk onto one of three common offers to buy it. |
+| Merchant | Gather all living players inside to open the shop once. Everyone gets personal offers and spends their own resources. Ready up together to resume the same round. |
 | Trial | Defeat up to three Demons outside within 15 seconds for 15 coins. They count toward the cap and disappear on timeout. The door stays open. |
 
 ### Original vault and Mimic
@@ -237,12 +237,12 @@ After rounds 1–4 each player picks one of three different blessings. These fre
 | Might | +1 base damage per hit |
 | Fleet | +25% movement speed |
 | Vigor | +3 current and maximum HP |
-| Haste | +30% skill recovery, turret fire rate and bomb fuse speed |
+| Haste | +30% dash recharge, skill recovery, turret fire rate and bomb fuse speed |
 | Prosperity | +25% loot including coins and materials. Fractional rewards accumulate. Keys, class unlocks and XP are unchanged. |
 | Resolve | Take 20% less damage. Offered only until chosen. |
 | Mastery | Upgrade your class, including when picked before class selection. |
 
-Each Mastery gives Engineer one more active turret slot and Scout one more dash volley at 0.15-second intervals. Knight gains +1 slash damage, Warden gains 5 percentage points of healing and +25% radius per stack (20% then 25% healing, 3.75 then 4.5 tiles before Sanctuary), Alchemist gains two seconds of frost nova slow and Demolitionist gains one tile of burst radius.
+Each Mastery gives Engineer one more active turret slot and Scout one more dash volley at 0.15-second intervals. The first Knight Mastery replaces the stab with a forward sweep that hits every target in its arc. The second adds a reverse sweep 0.22 seconds later without another lunge. Warden gains 5 percentage points of healing and +25% radius per stack (20% then 25% healing, 3.75 then 4.5 tiles before Sanctuary), Alchemist gains two seconds of frost nova slow and Demolitionist gains one tile of burst radius.
 
 ### Classes and active controls
 
@@ -257,7 +257,7 @@ Hold **E** on WASD, **Right Ctrl** on arrows or **X** on a controller. Holding r
 | Warden | +1 max HP | Heal yourself and allies within three tiles for 15% of each player’s max HP and shield them for 2s | 9s |
 | Scout | +1 tile pickup range and a stone thrown on every dash | Sprint 55% faster for 3s and reveal the secret entrance if present | 8s |
 
-Turrets require their Engineer within two tiles. Turrets and mines last until replaced or the round ends. The default limit is one turret and Minefield allows up to three mines. Devices belong to their builder. A Warden can protect teammates during a retreat, but fallen teammates still return only on the next round.
+Turrets require their Engineer within three tiles. Turrets and mines last until replaced or the round ends. The default limit is one turret and Minefield allows up to three mines. Devices belong to their builder. A Warden can protect teammates during a retreat, but fallen teammates still return only on the next round.
 
 ## Workshop
 
@@ -335,7 +335,7 @@ Each upgrade in the table costs **5 coins**, caps at **one rank** and requires t
 | Engineer | Cold coil | Frostbite also slows turret targets |
 | Knight | Tempered edge | +1 slash damage |
 | Knight | Lunge | +0.6 dash distance |
-| Knight | Cleave | Slash all in front |
+| Knight | Cleave | Slash all in front. With Mastery, each swing covers a full circle. |
 | Knight | Parry | Invulnerable for 0.3s on slash |
 | Knight | Enrage | Each personal kill multiplies sword reach and damage by 1.2 for the next swing and beyond. Kills refresh the 5-second timer. Caps at 5 stacks (2.49×) and resets each round. |
 | Knight | Close guard | Take 30% less damage from enemies within two tiles. |

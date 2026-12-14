@@ -11,7 +11,7 @@ import encounters as enc
 
 CLASSES = {
     "Demolitionist": "+0.5 blast reach / burst nearby foes for 2 (6s)",
-    "Engineer": "+1 bomb / turret active within 2 tiles (7s)",
+    "Engineer": "+1 bomb / turret active within 3 tiles (7s)",
     "Knight": "+10% speed / dash and slash for 2 (1.2s)",
     "Alchemist": "Bombs slow 1s / frost nova for 1, slow 3s (6s)",
     "Warden": "+1 HP / heal 15% max HP and shield party 2s (9s)",
@@ -45,7 +45,7 @@ TRAITS = {
     "Knight": [
         ("Tempered edge", "+1 slash damage"),
         ("Lunge", "+0.6 dash distance"),
-        ("Cleave", "Slash all in front"),
+        ("Cleave", "Sweep all in front, full circle with Mastery"),
         ("Parry", "Invulnerable for 0.3s on slash"),
         ("Enrage", "Kills: x1.2 sword size and damage, 5 stacks, 5s"),
         ("Close guard", "Take 30% less damage from foes within 2 tiles"),
@@ -162,14 +162,14 @@ BLESSINGS = {
     "Prosperity": "+25% loot from all sources",
     "Resolve": "Take 20% less damage (once only)",
     "Vigor": "+3 current and maximum HP",
-    "Haste": "+30% attack and skill speed",
+    "Haste": "+30% attack, skill and dash recharge speed",
     "Mastery": "Upgrade your class when chosen",
 }
 
 MASTERY = {
     "Engineer": "+1 active turret slot",
     "Scout": "+1 follow-up volley per dash, 0.15s apart",
-    "Knight": "+1 slash damage",
+    "Knight": "Wide swing / second swing from the other side",
     "Warden": "Heal 20% / 25% max HP, +25% radius per stack",
     "Alchemist": "+2s frost nova slow",
     "Demolitionist": "+1 burst radius",
@@ -183,12 +183,15 @@ def blessing_text(b, name):
 
 
 
-def begin(b, number):
+def begin(b, number, *, merchant=False):
+    b.merchant = merchant
     b.reward_round = number
     b.ready = False
     b.choice = b.axis = 0
     b.offers = []
     b.stage = "Blessing" if number <= 4 else "Shop" if b.job else "Class"
+    if merchant:
+        b.stage = "Shop"
     roll(b)
 
 
@@ -207,19 +210,19 @@ def roll(b):
     elif b.stage == "Shop":
         core = [o for o in CORE if not b.ranks[o[0]]]
         pool = [
-            o for o in LOOT + EXTRA[b.job] if b.ranks[o[0]] < o[2] and eligible(b, o[0])
+            o for o in LOOT + EXTRA.get(b.job, []) if b.ranks[o[0]] < o[2] and eligible(b, o[0])
         ]
         common = [o for o in pool if o[0] not in RARE]
         rare = [o for o in pool if o[0] in RARE]
         random.shuffle(common)
-        special = next((o for o in common if o in EXTRA[b.job]), None)
+        special = next((o for o in common if o in EXTRA.get(b.job, [])), None)
         if special:
             common.remove(special)
             common.insert(0, special)
         if rare and random.random() < 0.15:
             common.insert(1, random.choice(rare))
         b.offers = core + common[:3]
-        b.message = "Limited stock  /  New offers next round"
+        b.message = "Ready to resume this round" if b.merchant else "Limited stock  /  New offers next round"
     b.choice = min(b.choice, len(b.offers))
 
 
@@ -244,11 +247,18 @@ def buy(b, i):
         return False
     b.g.sound("forge")
     if b.stage == "Shop":
-        if b.offers[i] not in CORE + LOOT + EXTRA[b.job]:
+        if b.offers[i] not in CORE + LOOT + EXTRA.get(b.job, []):
             return False
         b.bag.subtract(cost)
         b.ranks[name] += 1
         b.offers.pop(i)
+        if b.merchant:
+            player = next(p for p in b.g.players if p.build is b)
+            b.apply(player)
+            if name == "Bone ward":
+                player.ward = True
+            if name == "Second wind":
+                player.revive = True
         if name == "Restock":
             b.refresh = True
         b.message = name + " upgraded"
@@ -326,16 +336,59 @@ def bomb_hit(r, b, e, origin):
     return True
 
 
+SWING_TIME = 0.22
+
+
+def nearby_targets(r, p):
+    distance = 8 if p.build.job == "Knight" else 7
+    return sorted(
+        (e for e in r.foes if e.hp > 0 and abs(e.pos - p.pos) < distance
+         and r.line(p.pos, e.pos)),
+        key=lambda e: abs(e.pos - p.pos),
+    )
+
+
+def knight_hit(r, p, near):
+    b = p.build
+    k = b.ranks
+    # Snapshot each swing so all its targets take the same base damage.
+    p.sword_scale = 1.2 ** b.combo
+    reach = (2.6 if b.holy else 2) * p.sword_scale
+    damage = (2 + k["Tempered edge"] + attack_bonus(r, b)) * b.power
+    surrounded = k["Hold fast"] and sum(abs(e.pos - p.pos) <= 2 for e in near) >= 2
+    landed = False
+    for e in near:
+        offset = e.pos - p.pos
+        if abs(offset) >= reach:
+            continue
+        if not (b.mastery and k["Cleave"]) and (offset * p.aim.conjugate()).real < -0.4:
+            continue
+        if player_hit(b, e, damage * p.sword_scale, p.pos):
+            landed = True
+        if not (b.mastery or k["Cleave"]):
+            break
+    if landed and surrounded:
+        p.hp = min(b.maxhp, p.hp + 0.5)
+    r.g.sound("slash")
+
+
 def action(r, p, dt, down):
     b = p.build
     k = b.ranks
+    p.slash -= dt
+    if p.return_swing and p.slash <= 1e-9 and p.alive:
+        p.return_swing = False
+        p.swing_direction = -1
+        p.slash += SWING_TIME
+        knight_hit(r, p, nearby_targets(r, p))
+    p.slash = max(0, p.slash)
     b.combo_time = max(0, b.combo_time - dt)
     if not b.combo_time:
         b.combo = 0
     p.cool = max(
         0, p.cool - dt * (2 if b.tempo > 0 else 1) * (1 + b.attack_bonus + 0.12 * k["Tempo"])
     )
-    if not down or p.cool or not p.alive or not b.job:
+    if not down or p.cool or not p.alive or not b.job or (p.slash and b.job == "Knight" and b.mastery == 2):
         p.charge = 0
         return
     if b.job == "Engineer":
@@ -361,34 +414,16 @@ def action(r, p, dt, down):
         p.cool = 7 / (1 + k["Clockwork"])
         r.g.sound("forge")
         return
-    near = sorted(
-        [e for e in r.foes if e.hp > 0 and abs(e.pos - p.pos) < (8 if b.job == "Knight" else 7) and r.line(p.pos, e.pos)],
-        key=lambda e: abs(e.pos - p.pos),
-    )
+    near = nearby_targets(r, p)
     if b.job == "Knight":
         p.cool = 1.2 - 0.3 * k["Footwork"]
         p.aim = tactics.unit(near[0].pos - p.pos if near else p.facing)
-        p.slash = 0.22
+        p.slash = SWING_TIME
         p.guard = max(p.guard, 0.3 * k["Parry"])
         r.g.walk(p, p.aim * (0.55 + 0.6 * k["Lunge"]))
-        # Snapshot the swing so Cleave kills only empower the next attack.
-        p.sword_scale = 1.2 ** b.combo
-        reach = (2.6 if b.holy else 2) * p.sword_scale
-        damage = (2 + b.mastery + k["Tempered edge"] + attack_bonus(r, b)) * b.power
-        surrounded = k["Hold fast"] and sum(abs(e.pos - p.pos) <= 2 for e in near) >= 2
-        landed = False
-        for e in near:
-            if (
-                abs(e.pos - p.pos) < reach
-                and ((e.pos - p.pos) * p.aim.conjugate()).real >= -0.4
-            ):
-                if player_hit(b, e, damage * p.sword_scale, p.pos):
-                    landed = True
-                if not k["Cleave"]:
-                    break
-        if landed and surrounded:
-            p.hp = min(b.maxhp, p.hp + 0.5)
-        r.g.sound("slash")
+        p.return_swing = b.mastery == 2
+        p.swing_direction = 1
+        knight_hit(r, p, near)
         return
     if b.job == "Warden":
         p.cool = 9
@@ -499,7 +534,7 @@ def on_dash(r, p):
 
 def powered(device):
     owner = device.owner
-    return owner.alive and abs(owner.pos - device.pos) <= (5 if owner.build.ranks["Relay"] else 2)
+    return owner.alive and abs(owner.pos - device.pos) <= (5 if owner.build.ranks["Relay"] else 3)
 
 
 def devices(r, dt):
@@ -626,10 +661,13 @@ def paint(r, s, xy):
             pg.draw.rect(s, "#ffd98c", (x - 17, y - 27, round(34*p.build.combo_time/5), 2))
         if p.slash:
             cleave = bool(p.build.ranks["Cleave"])
-            angle = (0.11 - p.slash) * 12 if cleave else 0
+            sweep = cleave or p.build.mastery
+            arc = math.tau if cleave and p.build.mastery else math.pi
+            angle = (0.5 - p.slash / SWING_TIME) * arc * p.swing_direction if sweep else 0
             d = p.aim * complex(math.cos(angle), math.sin(angle))
-            h = p.pos + d * 0.46
-            reach = (2.6 if p.build.holy else 2) * p.sword_scale
+            extension = 1 if sweep else math.sin(math.pi * p.slash / SWING_TIME)
+            h = p.pos + d * (0.25 + 0.21 * extension)
+            reach = (2.6 if p.build.holy else 2) * p.sword_scale * (0.6 + 0.4 * extension)
             tip = p.pos + d * reach
             if p.build.holy:
                 for i in range(10):
@@ -643,11 +681,11 @@ def paint(r, s, xy):
                 [xy(h + 0.11j * d * p.sword_scale), xy(tip), xy(h - 0.11j * d * p.sword_scale)],
             )
             pg.draw.line(s, "#e8ad51", xy(h + 0.19j * d), xy(h - 0.19j * d), 6)
-            if cleave:
+            if sweep:
                 points = [
                     xy(
                         p.pos
-                        + reach * d * complex(math.cos(i * 0.05), math.sin(i * 0.05))
+                        + reach * d * complex(math.cos(i * 0.05 * p.swing_direction), math.sin(i * 0.05 * p.swing_direction))
                     )
                     for i in range(-15, 1)
                 ]
@@ -691,7 +729,13 @@ def shop_command(g, b, key):
     elif can_ready and (key == "done" or (key == "buy" and b.choice == len(b.offers))):
         b.ready = True
         if all(v.ready for v in g.run.builds):
-            g.run.next_round()
+            if b.merchant:
+                for player in g.players:
+                    player.build.merchant = False
+                g.mode = "Playing"
+                g.dash_requests.clear()
+            else:
+                g.run.next_round()
     elif key == "buy":
         buy(b, b.choice)
 
@@ -857,7 +901,7 @@ def workshop(g, text, box, surface):
             text("READY", x, y + 145, 43, tint)
             text("Waiting for the others. Confirm to return.", x, y + 195, 22)
             continue
-        text(b.message, x, y + 63, 21, tint)
+        text(("Merchant  /  " if b.merchant else "") + b.message, x, y + 63, 21, tint)
         for j, (name, desc, cap, cost) in enumerate(rows(b)):
             active = j == b.choice
             yy = y + 80 + 33 * j
