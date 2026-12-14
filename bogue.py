@@ -13,7 +13,7 @@ from pygame._sdl2 import controller
 from pathlib import Path
 
 AUDIO = Path(__file__).resolve().parent / "audio"
-LEVELS = ("Easy", "Medium", "Hard")
+LEVELS = ("Easy", "Normal", "Hard", "Expert")
 
 
 def cell(z):
@@ -186,15 +186,16 @@ class Game:
         if (
             p.alive
             and cell(p.pos) not in self.bombs
-            and (active < p.capacity or (self.run and p.reserve))
+            and active < p.capacity
         ):
-            if active >= p.capacity:
-                p.reserve = False
             fuse = 2.1
             if self.run:
                 fuse -= 0.25 * p.build.ranks["Quick fuse"]
-                if "Haste" in p.build.blessings:
-                    fuse -= 0.1
+                fuse /= 1 + p.build.attack_bonus
+                if p.build.tempo > 0:
+                    fuse *= .5
+                if p.build.holy_demolitionist:
+                    fuse *= 2
             self.bombs[cell(p.pos)] = (i, self.time - fuse, p.radius)
             self.sound(320)
 
@@ -357,6 +358,8 @@ class Game:
             return
         self.time -= dt
         self.fire = {z: v - dt for z, v in self.fire.items() if v > dt}
+        if self.run:
+            self.run.explosions = [x for x in self.run.explosions if self.time > x.expires]
         pending = [z for z, (_, due, _) in self.bombs.items() if self.time <= due]
         while pending:
             z = pending.pop()
@@ -364,15 +367,16 @@ class Game:
                 continue
             self.sound(110)
             owner, _, radius = self.bombs.pop(z)
-            for m in (
-                self.run.blast(z, radius, owner) if self.run else self.reach(z, radius)
-            ):
-                if self.run:
-                    self.run.owners[m] = owner
-                    self.run.origins[m] = z
-                self.fire[m] = 0.38 + (
-                    0.15 * self.run.builds[owner].ranks["Afterglow"] if self.run else 0
-                )
+            duration = 0.38
+            if self.run:
+                build = self.run.builds[owner]
+                duration += 0.15 * build.ranks["Afterglow"]
+                cells = self.run.blast(z, radius, owner)
+                self.run.explosions.append(rogue.Explosion(build, z, cells, self.time - duration))
+            else:
+                cells = self.reach(z, radius)
+            for m in cells:
+                self.fire[m] = max(duration, self.fire.get(m, 0))
                 self.items.pop(m, None)
                 if m in self.crates:
                     if self.run:
@@ -445,13 +449,36 @@ def guide_vertical(page):
     return below if page == column and below < len(GUIDE) else column
 
 
+def sections(title):
+    if title in forge.CLASSES:
+        result = {"Upgrades": GUIDE[title][:5],
+                  "Ability": [("Skill", forge.CLASSES[title], "Free", "-"), GUIDE[title][5]]}
+        if title == "Scout":
+            result["Dash"] = GUIDE[title][6:9]
+            result["Projectiles"] = GUIDE[title][9:]
+        return result
+    if title == "Loot":
+        return {f"{i+1} - {min(i+6,len(GUIDE[title]))}": GUIDE[title][i:i+6]
+                for i in range(0,len(GUIDE[title]),6)}
+    return {title: GUIDE[title]}
+
+
+def shift_guide(g, direction):
+    count = len(sections(list(GUIDE)[g.page]))
+    if count > 1:
+        g.subpage = (getattr(g, "subpage", 0) + direction) % count
+    else:
+        g.page = guide_vertical(g.page)
+        g.subpage = 0
+
+
 def guide_input(g, e):
     step = 0
     if e.type == pg.KEYDOWN:
         if e.key in (pg.K_ESCAPE, pg.K_BACKSPACE, pg.K_RETURN):
             g.mode = g.guide_return
         elif e.key in (pg.K_UP, pg.K_DOWN):
-            step = guide_vertical(g.page) - g.page
+            shift_guide(g, 1 if e.key == pg.K_DOWN else -1)
         elif e.key in (pg.K_LEFT, pg.K_a):
             step = -1
         elif e.key in (pg.K_RIGHT, pg.K_d, pg.K_TAB, pg.K_SPACE):
@@ -464,14 +491,18 @@ def guide_input(g, e):
         elif e.button == 9:
             step = -1
     elif e.type == pg.MOUSEWHEEL:
-        step = -e.y
+        shift_guide(g, -e.y)
     elif e.type == pg.MOUSEBUTTONDOWN and e.button == 1:
         if BACK.collidepoint(e.pos):
             g.mode = g.guide_return
+        for i in range(len(sections(list(GUIDE)[g.page]))):
+            if pg.Rect(26+i*150, 171, 144, 29).collidepoint(e.pos):
+                g.subpage = i
         for i, area in enumerate(TABS):
             if area.collidepoint(e.pos):
                 step = i - g.page
     if step or g.mode != "Upgrades":
+        g.subpage = 0
         g.page = (g.page + step) % len(GUIDE)
         g.sound(550)
 
@@ -484,16 +515,17 @@ def draw_guide(s, g, text):
         "Auras": "Multiply rarity and aura costs. One aura from round 6, two from 16. Champion rooms may start earlier.",
         "Rarity": "All multipliers apply to the gray base stats and drops.",
         "Bosses": "Thamiel drops a Sacred Crucifix. Holy Ascension adds +1 bomb and skill damage per threat digit. See class tabs.",
-        "Scout dash": "Scout only. Dash to throw a stone for 1 damage. Sacred Crucifix replaces it with a javelin for 2 plus Holy Bonus.",
+        "Scout": "Dash throws a stone. Crucifix grants a javelin with +35% range and +50% damage.",
+        "Loot": "Chests always give coins. Artifact chances are 3% normal and 12% ruby. Every fifth round doubles rewards.",
         "Classic": "Break crates to find pickups for this round.",
     }
     text(
         note.get(
             title,
             (
-                "Earliest possible room rolls on Easy / Medium / Hard. Each room spends its threat differently."
+                "Earliest possible room rolls on Easy / Normal / Hard / Expert. Each room spends its threat differently."
                 if title.startswith("Foes")
-                else "Prices and effects per rank. Class tabs require that class. Max is the rank limit."
+                else "Base prices shown. Each rank costs 1.25x the previous base, rounded up."
             ),
         ),
         560,
@@ -520,16 +552,23 @@ def draw_guide(s, g, text):
     if title == "Bosses":
         headers = ("Boss", "Dodge and phase changes", "Echo cost", "Debut")
     if title.startswith("Foes"):
-        headers = ("Enemy", "Counterplay", "Round E / M / H", "Threat")
-    row(199, headers, GOLD, 24)
-    for i, entry in enumerate(GUIDE[title]):
-        y = 246 + i * 54
+        headers = ("Enemy", "Counterplay", "Round E / N / H / X", "Threat")
+    groups = sections(title)
+    current = getattr(g, "subpage", 0) % len(groups)
+    if len(groups) > 1:
+        for i, label in enumerate(groups):
+            rect = pg.Rect(26+i*150, 171, 144, 29)
+            pg.draw.rect(s, GOLD if current == i else "#514433", rect, border_radius=6)
+            text(label, *rect.center, 20, INK if current == i else "white")
+    row(219, headers, GOLD, 24)
+    for i, entry in enumerate(list(groups.values())[current]):
+        y = 259 + i * 51
         pg.draw.rect(
             s, ("#40362b", "#302921")[i % 2], (26, y - 23, 1067, 46), border_radius=6
         )
         row(y, entry, "#fff1d9", 25)
     text(
-        "Left / Right or stick to browse    •    Up / Down swaps rows    •    Esc / B to return",
+        "Left / Right or stick to browse    •    Up / Down for subtabs    •    Esc / B to return",
         425,
         659,
         23,
@@ -621,8 +660,8 @@ def robot(s, x, y, i, k, stride=0, facing=0, dance=False, build=None):
         layers.front()
 
 
-@lru_cache(124)
-def burst(frame, variant):
+@lru_cache(248)
+def burst(frame, variant, red=False):
     surface = pg.Surface((120, 120), pg.SRCALPHA)
     t = frame / 31
     fade = int(255 * (1 - t**2))
@@ -646,6 +685,8 @@ def burst(frame, variant):
         x = 60 + math.cos(angle) * radius
         y = 60 + math.sin(angle) * radius - 9 * t
         pg.draw.circle(surface, (255, 225, 122, fade), (x, y), max(1, int(5 * (1 - t))))
+    if red:
+        surface.fill((255, 42, 60), special_flags=pg.BLEND_RGB_MULT)
     return surface
 
 
@@ -768,7 +809,7 @@ def draw(s, g, pads):
         character.draw(s, g, robot, COLORS, font)
         return
     if g.mode == "Shop":
-        forge.workshop(g, text, box)
+        forge.workshop(g, text, box, s)
         return
     if g.mode in ("Menu", "Lobby", "Help", "Upgrades"):
         s = s.subsurface((80, 5, 1120, 710))
@@ -953,17 +994,25 @@ def draw(s, g, pads):
     if g.run:
         g.run.paint(s, xy, font)
     # Join adjacent blast centers with a tapering ribbon of light.
+    red = set()
+    if g.run:
+        for blast in g.run.explosions:
+            if blast.build.holy_demolitionist:
+                red.update(blast.cells)
     for z, remaining in g.fire.items():
         for d in (1, 1j):
             if z + d in g.fire:
                 life = min(1, min(remaining, g.fire[z + d]) / 0.38)
                 width = math.sin(math.pi * life**1.7) ** 0.6
-                for size, color in ((49, "#ff7338"), (36, "#ffc441"), (21, "#fff9b8")):
+                colors = ("#ff7338", "#ffc441", "#fff9b8")
+                if z in red and z + d in red:
+                    colors = ("#b81022", "#f21b32", "#ff5050")
+                for size, color in zip((49, 36, 21), colors):
                     pg.draw.line(s, color, xy(z), xy(z + d), int(size * width))
     for z, remaining in g.fire.items():
         x, y = xy(z)
         frame = max(0, min(30, int((1 - remaining / 0.38) * 31)))
-        s.blit(burst(frame, int(z.real + z.imag * W) % 4), (x - 60, y - 60))
+        s.blit(burst(frame, int(z.real + z.imag * W) % 4, z in red), (x - 60, y - 60))
     for i, p in enumerate(g.players):
         col = COLORS[i]
         if p.alive:
@@ -987,8 +1036,7 @@ def draw(s, g, pads):
         g.run.map.paint(s, xy, font)
         shake = g.run.shake * 8
         width = 882
-        pixels = pg.transform.smoothscale(s, (width // 2, 315))
-        arena = pg.transform.scale(pixels, (width, 630))
+        arena = pg.transform.smoothscale(s, (width, 630))
         factor = 630 / s.get_height()
 
         def screen(z):
@@ -1006,8 +1054,33 @@ def draw(s, g, pads):
     else:
         window.blit(pg.transform.smoothscale(s, (882, 630)), (29, 62))
     s = window
+    if g.run:
+        rogue.boss_bars(s, g.run, font)
     for i, p in enumerate(g.players):
         col = COLORS[i]
+        if g.run and i < len(g.seats):
+            b = p.build
+            y = 142 + i * 122
+            box("#40372e", 945, y, 304, 116)
+            text(f"P{i+1}  {g.seats[i]}  {b.job or 'Unbound'}", 1042, y+14, 20, col)
+            if p.alive:
+                pg.draw.rect(s, INK, (1150, y+9, 86, 10))
+                pg.draw.rect(s, col, (1151, y+10, round(84*p.hp/b.maxhp), 8))
+            else:
+                text("OUT", 1194, y+14, 20, GOLD)
+            text(f"Lv {b.level}   Dash {p.dash_charges}/{p.dash_max}   {forge.control(g.seats[i])} {math.ceil(p.cool)}s" +
+                 (f"   Holy +{forge.bonus(g.run,b)}" if b.holy else ""), 1097, y+34, 19)
+            for k, material in enumerate(forge.MATERIALS):
+                xx = 960 + k*59
+                forge.icon(s, material, xx, y+56, 21)
+                text(f"{b.bag[material]:g}", xx+27, y+56, 18)
+            owned = [name for name, rank in b.ranks.items() if rank]
+            columns = max(13, (len(owned)+1)//2)
+            step = 292//columns
+            for k, name in enumerate(owned):
+                forge.icon(s, name, 952+step//2+k%columns*step, y+79+k//columns*21, min(step,21))
+            box(col, 951, y+112, int(292*b.xp/b.threshold), 3, 1)
+            continue
         h = 197 + i * 55
         box("#504536", 966, h - 23, 262, 46)
         text(f"P{i + 1}", 994, h, 26, col)
@@ -1022,8 +1095,8 @@ def draw(s, g, pads):
             text(status, 1090, h + 10, 18, col)
         else:
             text(name if p.alive else "OUT", 1090, h)
-        health = f"{p.hp:g}/{p.build.maxhp:g}" if g.run else str(g.wins[i])
-        text(health, 1198, h, 19 if len(health) > 6 else 26, GOLD)
+        if not g.run:
+            text(str(g.wins[i]), 1198, h, 26, GOLD)
     text(g.result or g.mode, 1097, 65, 34 if g.run else 41, GOLD)
     text(
         (
@@ -1039,18 +1112,10 @@ def draw(s, g, pads):
         108,
         23,
     )
-    text(
-        (
-            "PLAYER           INPUT             HP"
-            if g.run
-            else "PLAYER           INPUT            WINS"
-        ),
-        1097,
-        153,
-        19,
-        "#d3bea0",
-    )
-    box(GOLD, 966, 416, 262, 52, 12)
+    if not g.run:
+        text("PLAYER           INPUT            WINS", 1097, 153, 19, "#d3bea0")
+    pause_y = 638 if g.run else 416
+    box(GOLD, 966, pause_y, 262, 52, 12)
     text(
         {
             "Lobby": "Start battle",
@@ -1059,22 +1124,13 @@ def draw(s, g, pads):
             "Playing": "Pause",
         }[g.mode],
         1097,
-        442,
+        pause_y+26,
         30,
         INK,
     )
-    text("Enter / Start", 1097, 492, 24)
+    if not g.run:
+        text("Enter / Start", 1097, 492, 24)
     if g.run:
-        for i, (name, b) in enumerate(zip(g.seats, g.run.builds)):
-            text(
-                f"P{i + 1}  {b.job or 'Unbound'}  {forge.control(name)} {math.ceil(g.players[i].cool)}s   {b.bag['Point']} pt",
-                1097,
-                533 + 42 * i,
-                19,
-                COLORS[i],
-            )
-            box("#493e30", 972, 547 + i * 42, 250, 6, 3)
-            box(COLORS[i], 972, 547 + i * 42, int(250 * b.xp / b.threshold), 6, 3)
         text("Hold X / E / Right Ctrl for skills", 202, 710, 21)
         routes = [
             d for d in m.doors if m.exposed(d) and (m.pending(d) or not d.targets)
@@ -1229,6 +1285,8 @@ def main():
             pg.event.post(pg.event.Event(pg.QUIT))
         else:
             game.rogue = game.choice == 1
+            if not game.rogue:
+                game.level = min(2, game.level)
             game.guide_return = "Menu"
             game.page = 0
             game.mode = ["Lobby", "Lobby", "Help", "Upgrades"][game.choice]
@@ -1272,7 +1330,7 @@ def main():
             ):
                 game.level = (
                     game.level + (1 if e.key in (pg.K_RIGHT, pg.K_d) else -1)
-                ) % 3
+                ) % (4 if game.rogue else 3)
                 game.sound(550)
                 continue
             if e.type == pg.QUIT:
@@ -1339,7 +1397,7 @@ def main():
                 or (
                     e.type == pg.MOUSEBUTTONDOWN
                     and e.button == 1
-                    and pg.Rect(966, 416, 262, 52).collidepoint(e.pos)
+                    and pg.Rect(966, 638 if game.run else 416, 262, 52).collidepoint(e.pos)
                 )
             ):
                 game.start()
@@ -1393,7 +1451,7 @@ def main():
                 game.mode != "Lobby"
                 and e.type == pg.MOUSEBUTTONDOWN
                 and e.button == 1
-                and pg.Rect(966, 416, 262, 52).collidepoint(e.pos)
+                and pg.Rect(966, 638 if game.run else 416, 262, 52).collidepoint(e.pos)
             ):
                 game.start()
             if e.type == pg.KEYDOWN and e.key not in held:
@@ -1420,9 +1478,10 @@ def main():
 
         side = menu_axis(d.real for d in moves.values())
         if game.mode == "Lobby" and side and side != horizontal:
-            game.level = (game.level + side) % 3
+            game.level = (game.level + side) % (4 if game.rogue else 3)
             game.sound(550)
         if game.mode == "Upgrades" and side and side != horizontal:
+            game.subpage = 0
             game.page = (game.page + side) % len(GUIDE)
             game.sound(550)
         if game.mode == "Character" and side and side != horizontal:
@@ -1432,7 +1491,7 @@ def main():
         if game.mode == "Character" and vertical and vertical != previous and not side:
             character.move(game, step=vertical)
         if game.mode == "Upgrades" and vertical and vertical != previous and not side:
-            game.page = guide_vertical(game.page)
+            shift_guide(game, vertical)
             game.sound(550)
         if game.mode in ("Menu", "Paused") and vertical and vertical != previous:
             navigate(vertical)

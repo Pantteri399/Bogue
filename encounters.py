@@ -7,7 +7,7 @@ import random
 
 
 def threat(round_number, level=0):
-    return base_threat(round_number) + (0, 2, 4)[level]
+    return base_threat(round_number) + (0, 2, 4, 4)[level]
 
 
 def base_threat(round_number):
@@ -53,24 +53,56 @@ BOSSES = {
         5,
         7,
         5,
-        "Sidestep axe lanes. Roar calls guards. Faster at half.",
+        "Dodge the axe and move behind the fireball fan.",
     ),
-    "Slime King": (10, 18, 12, "Leave jump rings. Splits, then jumps twice at half."),
-    "Bone Emperor": (15, 55, 22, "Weave through rotating bones. Reverses at half."),
+    "Slime King": (10, 18, 12, "Leave landing rings and dodge repeated leaps."),
+    "Bone Emperor": (15, 55, 22, "Follow gaps as bone rings reverse."),
     "The Forgotten Knight": (
         20,
         250,
         36,
-        "Sidestep charge, flank after swings. Extra at half.",
+        "Sidestep charges and flank after swings.",
     ),
-    "Dungeon Heart": (25, 1600, 55, "Dodge vents and guards. More vents at half."),
+    "Dungeon Heart": (25, 1600, 55, "Avoid vents and slip between pulses."),
     "The Abyss Lord": (
         30,
         12000,
         85,
-        "Thirds add bones then vents to leaps and charges.",
+        "Bait leaps and charges away from vents.",
     ),
 }
+
+
+VORGRIM = "The Enraged Demon"
+TITLES = {
+    VORGRIM: ("Vorgrim the Enraged Demon", "#ef4056"),
+    "Slime King": ("Gelmor the Slime Sovereign", "#97de50"),
+    "Bone Emperor": ("Mordekhar the Bone Emperor", "#fff1cf"),
+    "The Forgotten Knight": ("Valdrik the Forgotten Knight", "#74ace4"),
+    "Dungeon Heart": ("Nythara the Heart of the Dungeon", "#ed569c"),
+    "The Abyss Lord": ("Abaddon the Lord of the Abyss", "#ac74ed"),
+    "Thamiel": ("Thamiel the Fallen Seraph", "#ffcf54"),
+}
+HARD_PHASES = (0.75, 0.50, 0.25)
+THRESHOLDS = ((), (0.50,), HARD_PHASES, HARD_PHASES + (0.15,))
+LAST_STAND = len(HARD_PHASES) + 2
+
+
+def configure_boss(e, level):
+    if e.kind == "Thamiel":
+        hp = (20, 30, 50, 75)[level]
+    else:
+        tier = BOSSES[e.kind][0] // 5
+        hp = math.ceil((50, 75, 125, 187.5)[level] * tier)
+    e.hp = e.maxhp = hp * e.stats.health
+    e.power = (1, 1.5, 2, 2.5)[level] * e.stats.damage
+    e.intro = 2.0
+
+
+def loot_count(count, level):
+    if level != 3:
+        return count
+    return count + count // 2 + int(count % 2 and random.random() < 0.5)
 
 
 def milestone(number):
@@ -91,10 +123,11 @@ class Rarity:
 
 RARITIES = {
     "Gray": Rarity("#a0a1a1", 1, 1, 1, 1, 1),
-    "Red": Rarity("#ef4841", 5, 1.25, 1.5, 1, 2),
-    "Orange": Rarity("#ff922c", 25, 1.3, 2.25, 1, 4),
-    "Yellow": Rarity("#ffe446", 125, 1.4, 5, 2.5, 8),
-    "Blue": Rarity("#459aff", 1000, 1.5, 16, 5, 16),
+    "Red": Rarity("#ef4841", 5, 1.25, 3, 1.5, 2),
+    "Orange": Rarity("#ff922c", 25, 1.35, 10, 2, 4),
+    "Yellow": Rarity("#ffe446", 125, 1.4, 30, 2.25, 8),
+    "Blue": Rarity("#459aff", 1000, 1.5, 100, 2.5, 16),
+    "Purple": Rarity("#bf65ff", 5000, 1.7, 500, 3.5, 32),
 }
 
 
@@ -108,7 +141,7 @@ class Modifier:
 
 
 MODIFIERS = {
-    "Champion": Modifier(cost=5, health=2),
+    "Champion": Modifier(cost=5, loot=5, effect="+1 rarity / 5x promoted loot"),
     "Enraged": Modifier(
         3, color="#ff652e", effect="Orange flame / 20% faster, burning strike zones"
     ),
@@ -162,7 +195,17 @@ def first_round(kind, level):
     return number
 
 
-def plan(budget, number, style, defeated=()):
+def attack_rate(rarity):
+    return 1 + tuple(RARITIES).index(rarity) / 10
+
+
+def plan(budget, number, style, defeated=(), level=0):
+    tiers = tuple(RARITIES) if level == 3 else tuple(RARITIES)[:-1]
+
+    def palette(mod):
+        # Champion pays its modifier cost on the original tier.
+        return tiers[:-1] if "Champion" in mod else tiers
+
     group = []
     # Roll a small shared palette once per room. Integer pricing applies
     # before inclusion, even when two auras are rolled.
@@ -178,8 +221,8 @@ def plan(budget, number, style, defeated=()):
             Spawn(k, rarity, m)
             for k, (debut, *_) in BOSSES.items()
             if k in defeated and number > debut
-            for rarity in RARITIES
             for m in mods
+            for rarity in palette(m)
             if "+" not in m
         ]
         echoes = [s for s in echoes if s.cost <= budget]
@@ -192,8 +235,8 @@ def plan(budget, number, style, defeated=()):
         Spawn(k, rarity, m)
         for k in BASE
         if number >= unlock_round(k)
-        for rarity in RARITIES
         for m in mods
+        for rarity in palette(m)
     ]
     prices = [(s, s.cost) for s in choices if s.cost <= budget]
     share = {"Swarm": 18, "Waves": 12, "Elites": 1, "Champion": 1}.get(style, 5)

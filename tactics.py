@@ -28,8 +28,10 @@ class Field:
 
 def hit(e, damage, origin):
     """Use the actual attack origin for guards, including remote devices."""
+    if getattr(e, "guard", None) and e.guard.hp > 0:
+        return False
     front = ((origin - e.pos) * e.facing.conjugate()).real > 0
-    if e.kind == "Wisp" and e.cast != "Orb":
+    if e.kind == "Wisp" and e.cast not in ("Orb", "Starburst"):
         return False
     if not front:
         e.exposed = 1.6
@@ -118,6 +120,81 @@ def start(e, name, z, time, radius=1):
     e.facing = unit(z - e.pos)
 
 
+def fan(direction, count, degrees):
+    return [direction * cmath.rect(1, math.radians(degrees) * (i / (count - 1) - 0.5))
+            for i in range(count)]
+
+
+def phase_change(r, e):
+    phase = 1 + sum(e.hp < e.maxhp * threshold
+                    for threshold in enc.THRESHOLDS[r.g.level])
+    if phase <= e.phase:
+        return
+    old, e.phase = e.phase, phase
+    e.combo.clear()
+    e.flash_until = r.elapsed + 0.35
+    r.g.sound("roar")
+    if phase >= 4:
+        r.shake = 0.45
+    if e.kind == enc.VORGRIM and old < 4 <= phase:
+        e.cry = 0.95
+        e.guards_due = 4
+    if e.kind == enc.VORGRIM and phase == enc.LAST_STAND:
+        e.guards_due += 2
+
+
+# Name, trigger distance, warning duration, projectile count, spread, speed.
+EXPERT = {
+    "Skeleton": ("Bone fork", 7, .65, 3, 42, 5.5),
+    "Big Demon": ("Hellfire", 5, .95, 7, 120, 4),
+    "Bat": ("Screech", 5, .55, 2, 24, 6),
+    "Spider": ("Venom spray", 5, .7, 5, 90, 3),
+    "Charger": ("Shock front", 5, .8, 3, 18, 7),
+    "Shield Skeleton": ("Shield burst", 3, .7, 5, 160, 4),
+    "Necromancer": ("Soul wheel", 6, 1, 12, 330, 3),
+    "Wisp": ("Starburst", 6, .75, 6, 300, 5),
+    "Pack Howler": ("Echo", 6, .85, 8, 315, 4),
+}
+# Ground strikes lock their target at the start of the warning.
+STRIKES = {
+    "Demon": ("Axe swing", 1, .42, 1),
+    "Slime": ("Splash", 2.5, .7, 1.1),
+    "Burrower": ("Sinkhole", 5, .85, 1.45),
+    "Bombardier": ("Carpet blast", 7, 1.1, 1),
+    "Mimicling": ("Fang trap", 3, .55, .9),
+}
+
+
+def expert_move(r, e, p, dist):
+    if not getattr(e, "expert", False) or e.cooldown > 0 or e.windup:
+        return False
+    if e.kind not in enc.BASE or not r.line(e.pos, p.pos):
+        return False
+    if getattr(e, "basic_next", False):
+        e.basic_next = False
+        return False
+    if e.kind in EXPERT:
+        name, reach, delay, count, spread, speed = EXPERT[e.kind]
+        if dist > reach:
+            return False
+        start(e, name, p.pos, delay)
+        e.rays = fan(e.facing, count, spread)
+        e.shot_speed = speed
+    elif e.kind in STRIKES:
+        name, reach, delay, radius = STRIKES[e.kind]
+        if dist > reach:
+            return False
+        start(e, name, p.pos, delay, radius)
+        e.targets = [e.pos if e.kind == "Demon" else p.pos]
+        if e.kind == "Bombardier":
+            e.targets.extend(p.pos + e.facing * side for side in (-1.6j, 1.6j))
+    else:
+        return False
+    e.special = True
+    e.basic_next = True
+    return True
+
+
 def release(r, e):
     name = e.cast
     e.cast = ""
@@ -126,6 +203,23 @@ def release(r, e):
         e.cooldown = (0.36 if e.combo else 2.25) + (0.55 if not e.boss else 0)
         if not e.combo:
             e.exposed = 2.15
+    if getattr(e, "special", False):
+        e.special = False
+        if e.kind in EXPERT:
+            for ray in e.rays:
+                shoot(r, e, ray, e.shot_speed)
+        else:
+            e.swing = .33
+            for player in r.alive():
+                if any(abs(player.pos - z) <= e.area for z in e.targets) and r.line(e.pos, player.pos):
+                    r.hurt(player, e.power, e)
+        return
+    if name in ("Pulse", "Crossfire", "Bone fan", "Fireballs"):
+        for ray in e.rays:
+            shoot(r, e, ray, 4.5)
+        if name == "Fireballs":
+            e.cooldown = 1.7 / e.rate
+        return
     if name in ("Rush", "Dive", "Charge"):
         e.rush = abs(e.mark - e.pos)
         return
@@ -199,26 +293,56 @@ def release(r, e):
 def boss_pattern(r, e, p):
     k = e.kind
     if not e.combo:
+        stage = e.phase
+        last_stand = stage == enc.LAST_STAND
         if k == "Slime King":
-            e.combo = ["Leap"] * e.phase
+            e.combo = ["Leap"] * stage
+            if stage >= 3:
+                e.combo += ["Pulse", "Leap"] if last_stand else ["Pulse"]
         elif k == "Bone Emperor":
-            e.combo = ["Bones CCW" if e.phase > 1 else "Bones CW"]
+            e.combo = ["Bones CW"]
+            if stage >= 2:
+                e.combo += ["Bones CCW", "Bone fan"]
+            if stage >= 3:
+                e.combo += ["Pulse"]
         elif k == "The Forgotten Knight":
-            e.combo = ["Charge"] + ["Swing"] * e.phase
+            e.combo = ["Charge"] * (3 if stage >= 3 else 1) + ["Swing", "Swing"]
+            if stage >= 2:
+                e.combo.append("Crossfire")
+            if last_stand:
+                e.combo += ["Charge", "Swing"]
         elif k == "Dungeon Heart":
-            e.combo = ["Vents"]
+            e.combo = ["Vents", "Bone fan"]
+            if stage >= 2:
+                e.combo.append("Pulse")
+            if stage >= 3:
+                e.combo.append("Vents")
+            if last_stand:
+                e.combo.append("Pulse")
         else:
-            e.combo = ["Leap", "Charge"]
-            if e.phase >= 2:
-                e.combo.append("Bones CCW")
-            if e.phase >= 3:
-                e.combo.extend(["Vents", "Swing"])
+            e.combo = ["Leap", "Bone fan"]
+            if stage >= 2:
+                e.combo += ["Charge", "Vents"]
+            if stage >= 3:
+                e.combo += ["Bones CCW", "Swing"]
+            if last_stand:
+                e.combo += ["Leap", "Pulse"]
         if not e.boss:
             e.combo = e.combo[:1]
     move = e.combo.pop(0)
     wind = 1.35 - 0.13 * (e.phase - 1) + (0.35 if not e.boss else 0)
     z = p.pos
-    if move == "Leap":
+    extra = 2 if r.g.level == 3 else 0
+    if move in ("Pulse", "Bone fan", "Crossfire"):
+        if move == "Crossfire":
+            e.rays = [d * cmath.rect(1, a) for d in (1, -1, 1j, -1j)
+                      for a in ((-0.16, 0, 0.16) if extra else (0,))]
+        elif move == "Pulse":
+            e.rays = fan(unit(z - e.pos), 8 + extra, 290)
+        else:
+            e.rays = fan(unit(z - e.pos), 5 + extra, 100)
+        start(e, move, z, wind)
+    elif move == "Leap":
         sites = [
             cell(z) + complex(x + 0.5, y + 0.5)
             for x in range(-3, 3)
@@ -234,7 +358,7 @@ def boss_pattern(r, e, p):
             )
         ]
         z = min(sites, key=lambda m: abs(m - z), default=e.pos)
-        start(e, move, z, wind, 2.15)
+        start(e, move, z, wind, 2.65 if e.phase >= 3 else 2.15)
     elif move == "Vents":
         room = r.map.rooms[e.room]
         sites = [
@@ -248,17 +372,18 @@ def boss_pattern(r, e, p):
         ]
         random.shuffle(sites)
         chosen = []
-        for m in sorted(sites, key=lambda m: abs(m - z)):
+        for m in sorted(sites, reverse=e.phase >= 3, key=lambda m: abs(m - z)):
             if all(abs(m - a) >= 2.8 for a in chosen):
                 chosen.append(m)
-                r.fields.append(Field("Vent", m, 0.94, wind, 1.7, e))
-                if len(chosen) >= 3 + e.phase * 2:
+                r.fields.append(Field("Vent", m, 0.94, wind + (len(chosen)*0.1 if e.phase >= 3 else 0), 1.7, e))
+                if len(chosen) >= 3 + e.phase * 2 + extra:
                     break
         start(e, move, e.pos, wind, 0)
     elif move == "Charge":
         start(e, move, e.pos + unit(z - e.pos) * 7, wind)
     else:
-        start(e, move, e.pos + unit(z - e.pos), wind * 0.8, 2.45)
+        reach = 3.2 if e.phase >= 4 else 2.45
+        start(e, move, e.pos + unit(z - e.pos), wind * 0.8, reach)
 
 
 def think(r, e, p, dt):
@@ -269,23 +394,15 @@ def think(r, e, p, dt):
     e.exposed -= dt
     e.heal -= dt
     aura(r, e, dt)
-    if k in enc.BOSSES:
-        phases = 3 if k == "The Abyss Lord" else 2
-        phase = min(phases, 1 + int((1 - e.hp / e.maxhp) * phases))
-        if phase > e.phase:
-            e.phase = phase
-            r.hint, r.hint_time = f"{k}  /  Phase {phase}", 2
-            r.g.sound("roar")
     if e.volley:
-        e.beat -= dt
+        e.beat -= dt * e.attack_rate
         if e.beat <= 0:
-            for j in range(8):
-                shoot(
-                    r,
-                    e,
-                    cmath.exp(1j * (j * math.pi / 4 + e.spin * (3 - e.volley) * 0.26)),
-                    3.3,
-                )
+            angle = e.spin * (3 - e.volley) * 0.26
+            count = 10 if r.g.level == 3 else 8
+            for d in fan(cmath.rect(1, angle), count, 285):
+                shoot(r, e, d, 3.3)
+                if e.phase == enc.LAST_STAND and k == "Bone Emperor":
+                    shoot(r, e, d.conjugate(), 2.4)
             e.volley -= 1
             e.beat = 0.48
         return True
@@ -293,7 +410,7 @@ def think(r, e, p, dt):
         e.stun -= dt
         return True
     if e.rush > 0:
-        step = min(e.rush, dt * 9)
+        step = min(e.rush, dt * (9 + e.phase - 1))
         z = e.pos + e.facing * step
         if not free(r, e, z, False):
             e.rush = 0
@@ -310,7 +427,7 @@ def think(r, e, p, dt):
                     r.fields.append(Field("Fire", z, 0.85, 0.7, 1.6, e))
         return True
     if e.cast:
-        e.timer -= dt
+        e.timer -= dt * e.attack_rate
         if e.timer <= 0:
             release(r, e)
         return True
@@ -318,6 +435,8 @@ def think(r, e, p, dt):
         if dist < 2.1:
             e.revealed = True
             start(e, "Snap", e.pos, 0.85, 1.55)
+        return True
+    if expert_move(r, e, p, dist):
         return True
     if k in ("The Enraged Demon", "Big Demon"):
         return False

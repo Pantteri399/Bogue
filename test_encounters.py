@@ -75,10 +75,10 @@ class EncounterTests(unittest.TestCase):
         g = start()
         e = Enemy("Demon", 10 + 3j, rarity="Red")
         g.run.foes = [e]
-        g.fire[e.pos] = 1
+        g.bombs[e.pos] = (0, g.time, 1)
         g.tick(0.01, {})
         self.assertEqual(e.hp, 0.5)
-        e.immune = 0
+        g.bombs[e.pos] = (0, g.time, 1)
         g.tick(0.01, {})
         self.assertEqual(g.run.loot.count((e.pos, "Blood")), 2)
 

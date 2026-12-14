@@ -18,16 +18,12 @@ PURPLE = "#b598ff"
 
 BLESSING_COLORS = dict(
     Fleet=ICE,
-    Spark=GOLD,
+    Might=GOLD,
+    Mastery=GREEN,
     Vigor=RED,
     Haste=PURPLE,
-    Fortune="#ff9138",
-    Insight="#588cff",
-    Renewal=GREEN,
     Prosperity=LIGHT,
-    Reserve="#d65794",
     Resolve=IRON,
-    Reach="#43dcb2",
 )
 
 
@@ -174,7 +170,16 @@ class Outfit:
             self.line(LIGHT, 3, (0, -26), (0, -15))
             if job == "Knight":
                 self.shape(RED, (-3, -27), (0, -34), (13, -32), (6, -30), (4, -26))
-                self.shape(m, (20, 9), (27, -8), (31, -12), (31, -6), (24, 10))
+                scale = 1.2 ** b.combo
+                self.shape(m, (20, 9), (22 + 5*scale, 9 - 17*scale),
+                           (22 + 9*scale, 9 - 21*scale), (22 + 9*scale, 9 - 15*scale), (24, 10))
+                if a["Enrage"]:
+                    self.gem(22, 8, RED, 4)
+                if a["Close guard"]:
+                    self.shape(IRON, (-30, -5), (-16, -5), (-16, 9), (-23, 16), (-30, 9))
+                if a["Hold fast"]:
+                    self.line(GREEN, 3, (-23, 0), (-23, 10))
+                    self.line(GREEN, 3, (-28, 5), (-18, 5))
                 self.line(GOLD, 3, (16, 6), (28, 11))
             else:
                 self.shape(
@@ -278,11 +283,11 @@ class Outfit:
             self.gem(-26, 15, "#ff923f", 3 + a["Afterglow"])
         if a["Compass"]:
             self.gem(13, 11, GOLD, 2 + a["Compass"])
-        if a["Lodestone"] or job == "Engineer" or a["Tripwire"]:
+        if a["Loot Magnet"] or job == "Engineer" or a["Tripwire"]:
             self.line(LEATHER, 3, (-15, 16), (15, 16))
-            if a["Lodestone"]:
+            if a["Loot Magnet"]:
                 self.line(RED, 2, (-4, 14), (-4, 18), (4, 18), (4, 14))
-            if a["Lodestone"] == 2:
+            if a["Loot Magnet"] == 2:
                 self.line(ICE, 2, (-4, 14), (4, 14))
             if a["Tripwire"]:
                 self.line(LIGHT, 1, (-15, 14), (15, 18))

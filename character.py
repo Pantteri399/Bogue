@@ -32,12 +32,14 @@ def inventory(run, b):
                 ),
             )
         )
+    if b.bag["Crucifix"]:
+        rows.append(("Relic", "Crucifix", f'x{b.bag["Crucifix"]}', "Spare for shop upgrades"))
     if b.ranks["Amber"]:
         rows.append(
             ("Relic", "Amber", f'x{b.ranks["Amber"]}', "+0.5 maximum HP per relic")
         )
-    for name in sorted(b.blessings):
-        rows.append(("Blessing", name, "", forge.BLESSINGS[name]))
+    for name in sorted(set(b.blessings)):
+        rows.append(("Blessing", name, f"x{b.blessings.count(name)}", forge.blessing_text(b, name)))
     for group, pool in (
         ("Core", forge.CORE),
         ("Class gear", forge.EXTRA.get(b.job, [])),
@@ -123,6 +125,8 @@ def draw(s, g, robot, colors, font):
             label(arrow, x, 148, 40, tint, center=True)
     for radius, c in [(173, "#34313c"), (162, "#211f29")]:
         pg.draw.circle(s, c, (266, 358), radius)
+    player = g.players[i]
+    label(f"{player.hp:g} / {b.maxhp:g} HP", 266, 195, 25, GOLD, center=True)
     robot(s, 266, 394, i, 4, build=b)
     label(b.job or "Unbound", 266, 551, 41, tint, center=True)
     status = (

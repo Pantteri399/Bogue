@@ -24,7 +24,8 @@ class ProgressionTests(unittest.TestCase):
                 forge.begin(player, number)
                 names = {o[0] for o in player.offers}
                 self.assertEqual(len(names), 3)
-                self.assertTrue(names.isdisjoint(player.blessings))
+                if "Resolve" in player.blessings:
+                    self.assertNotIn("Resolve", names)
                 forge.shop_command(g, player, "done")
                 self.assertFalse(player.ready)
                 forge.shop_command(g, player, "reroll")
@@ -48,51 +49,67 @@ class ProgressionTests(unittest.TestCase):
     def test_personal_income(self):
         g = start(2)
         a, b = g.run.builds
-        a.blessings.add("Prosperity")
+        a.blessings.append("Prosperity")
         g.run.foes.clear()
         for p in g.players:
             g.run.loot.extend([(p.pos, "Coin"), (p.pos, "Artifact")])
-        g.tick(0.01, {})
-        self.assertEqual((a.bag["Coin"], b.bag["Coin"]), (7.5, 6))
-        a.ranks["Scavenger"] = 1
-        g.run.loot.append((g.players[0].pos, "Coin"))
-        g.tick(0.01, {})
-        self.assertEqual(a.bag["Coin"], 10)
-        v = g.run.map.vault
-        v.kind = "Vault"
-        v.state, v.mimic, v.center = "open", False, g.players[0].pos
-        v.tick(g.players, 0.01)
-        self.assertEqual((a.bag["Coin"], b.bag["Coin"]), (22.5, 6))
+        for _ in range(55):
+            g.tick(0.01, {})
+        for item in ("Coin", "Artifact"):
+            self.assertEqual((a.bag[item], b.bag[item]), (1.25, 1))
+        a.credit_coins(10)
+        self.assertEqual((a.bag["Coin"], b.bag["Coin"]), (13.75, 1))
 
     def test_personal_effects(self):
         g = start(2)
         a, b = g.run.builds
-        a.blessings.update(forge.BLESSINGS)
-        g.players[0].hp = 2
+        a.blessings.extend(["Fleet", "Prosperity", "Haste"] * 2 + ["Resolve"])
         a.next_round()
         p, q = g.players
-        self.assertEqual((p.hp, a.maxhp, p.radius), (3.5, 5.5, 1.125))
-        self.assertLess(p.speed, q.speed)
+        self.assertAlmostEqual(p.speed, q.speed / 1.5)
         a.hurt(p)
-        self.assertAlmostEqual(p.hp, 2.55)
-        a.gain(Enemy("Demon", 0))
-        self.assertEqual((a.xp, b.xp), (11, 10))
-        a.foes.clear()
-        a.loot.append((p.pos + 1, "Blood"))
-        with patch("random.random", return_value=0.01):
-            g.tick(0.01, {})
-        self.assertEqual(a.bag["Blood"], 2)
+        self.assertAlmostEqual(p.hp, 4.2)
+        a.credit_loot("Blood", 1)
+        self.assertEqual(a.bag["Blood"], 1.5)
         p.cool = 1
         forge.action(a, p, 0.5, False)
-        self.assertAlmostEqual(p.cool, 0.45)
-        for _ in range(3):
-            g.drop(0)
-            p.pos -= 1j
-        self.assertEqual(len(g.bombs), 2)
+        self.assertAlmostEqual(p.cool, 0.2)
+        g.drop(0)
         for _, due, _ in g.bombs.values():
-            self.assertAlmostEqual(g.time - due, 2)
-        self.assertFalse(p.reserve)
-        self.assertFalse(q.reserve)
+            self.assertAlmostEqual(g.time - due, 2.1 / 1.6)
+
+    def test_repeat_vigor(self):
+        g = start(1)
+        b = g.run
+        for n in (1, 2):
+            with patch("forge.random.sample", return_value=["Vigor", "Fleet", "Resolve"]):
+                forge.begin(b, n)
+            self.assertTrue(b.buy(0))
+            b.next_round()
+            self.assertEqual(g.players[0].hp, 5 + 3*n)
+            self.assertEqual(b.maxhp, 5 + 3*n)
+
+    def test_mastery(self):
+        g = start(1)
+        b, p = g.run, g.players[0]
+        b.blessings.extend(["Mastery", "Mastery", "Might"])
+        b.job = "Scout"
+        p.dash_direction = 1
+        forge.on_dash(b, p)
+        self.assertEqual([s.delay for s in b.throws], [0, .15, .30])
+        shot = b.throws[1]
+        self.assertEqual(shot.damage, 2)
+        shot.advance(b, .14)
+        self.assertEqual(shot.pos, p.pos)
+        with patch.object(b, "clear", return_value=True):
+            shot.advance(b, .02)
+        self.assertAlmostEqual(shot.pos, p.pos + .18)
+        b.job = "Engineer"
+        b.ranks["Twin rigs"] = 1
+        for _ in range(5):
+            p.cool = 0
+            forge.action(b, p, .7, True)
+        self.assertEqual(len(b.devices), 4)
 
     def test_shop_persistence_and_independence(self):
         g = start(2)

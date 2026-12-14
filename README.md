@@ -16,7 +16,7 @@ Choose Classic or Rogue. Press A / Cross or Space to join. For the arrow-key pla
 
 In Rogue, press Left Alt (WASD), Right Alt (arrows) or B / Circle (controller) to dash two tiles in your movement direction or last facing direction. Each press spends one charge. Every Rogue player starts with one charge that refills in 3 seconds. Classic has no dash.
 
-Only Scouts can buy dash upgrades in Rogue. Each dash upgrade costs 4 coins per rank. Dash cooldown reduces recharge to 2 then 1 second. Dash charge raises capacity to 2 then 3. Charges refill one at a time and reset each round. Dash distance adds 25% then 40% over base distance. The Knight slash remains independent.
+Only Scouts can buy dash upgrades in Rogue. The three movement upgrades start at 4 coins. Dash cooldown reduces recharge to 2 then 1 second. Dash charge raises capacity to 2 then 3. Charges refill one at a time and reset each round. Dash distance adds 25% then 40% over base distance. The Knight slash remains independent.
 
 Press M to toggle audio. Connect SDL-compatible controllers via USB or Bluetooth and press a button with the game focused. Enter or Start begins, pauses, resumes or replays. Escape also pauses and resumes. F2 or controller Back returns to the main menu and clears scores and players.
 
@@ -48,7 +48,16 @@ Rounds contain one to four rooms. The route can go left, up or right. The direct
 
 Some four-room layouts let you pick either wing first. Use its key at the connecting side door, or return to the fork. Both wings must be opened before you can enter the last room. Gather all survivors at the final door with the last key to finish the round. The first four exits grant blessings. Every fifth exit opens the Forge.
 
-Walk onto a chest to launch an upgrade up to two tiles away. The player who picks it up keeps it. In addition to hallway treasure, each round has a 40% chance of no extra chests, a 50% chance of one and a 10% chance of two.
+### Bogue v0.3 chest rewards
+
+Walk onto a chest to collect its contents. Every fifth round doubles quantities. Duplicate core upgrades become points. Bosses have a 25% chance to leave a normal chest.
+
+| Chest | Coins | Budget | Artifact | Blood | Bone |
+| --- | --- | --- | --- | --- | --- |
+| Normal | 5–10 | 6 | 3% | 10% | 25% for one |
+| Ruby | 20–25 | 24 | 12% | 25% | 60% for one or two |
+
+Coins are guaranteed. Roll from left to right for affordable materials. Artifacts cost 6 budget, blood 4 and bones 3 each. Every remaining 6 buys a random unowned core upgrade or a point. Only chests award artifacts.
 
 ![One wing opened while the second stays dark](branch.png)
 
@@ -58,12 +67,12 @@ Enemies cross planted bombs freely. Demons bite, skeletons throw bones that crac
 
 | Enemy | Shared XP | Loot |
 | --- | ---: | --- |
-| Slime | 6 | Artifact chance of 1% / 3% / 5% on Easy / Medium / Hard |
+| Slime | 6 | None |
 | Demon | 10 | Blood |
 | Skeleton | 16 | Bone |
 | Big Demon | 45 | Blood |
 
-XP is credited on defeat. Each level gives one point. The first level costs 20 XP and each subsequent level costs five more. Walk over drops to collect them before leaving. Crates drop coins. Artifacts grant five coins and one bonus point.
+XP is credited on defeat. Each level gives one point. The first level costs 20 XP and each subsequent level costs five more. Walk over drops to collect them before leaving. Crates give no coins. Blood-bearing enemies roll a 10% drop chance.
 
 ## Rogue threat and reinforcements
 
@@ -111,23 +120,26 @@ Open **Field Guide** from the main menu or while paused. The Foes, Rarity, Auras
 
 The ten new species give 6 XP plus twice their base cost. Shield Skeletons and Necromancers drop bone, the others drop blood. A raised skeleton cannot drop another key, reward or corpse. A Mimicling disguises itself only as a coin. Its disguise and the sealed vault Mimic are separate encounters.
 
-| Rarity | Threat | Speed | HP | Damage | Loot |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Gray | 1× | 1× | 1× | 1× | 1× |
-| Red | 5× | 1.25× | 1.5× | 1× | 2× |
-| Orange | 25× | 1.3× | 2.25× | 1× | 4× |
-| Yellow | 125× | 1.4× | 5× | 2.5× | 8× |
-| Blue | 1,000× | 1.5× | 16× | 5× | 16× |
+| Rarity | Threat | Speed | HP | Damage | Attack rate | Loot |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Gray | 1× | 1× | 1× | 1× | 1× | 1× |
+| Red | 5× | 1.25× | 3× | 1.5× | 1.1× | 2× |
+| Orange | 25× | 1.35× | 10× | 2× | 1.2× | 4× |
+| Yellow | 125× | 1.4× | 30× | 2.25× | 1.3× | 8× |
+| Blue | 1,000× | 1.5× | 100× | 2.5× | 1.4× | 16× |
+| Purple (Expert only) | 5,000× | 1.7× | 500× | 3.5× | 1.5× | 32× |
+
+Purple creatures appear 25% larger and retain their original collision size. On Expert, watch for gold projectile paths and red strike circles. Step out of the Demon’s one-tile swing or dodge along the gaps in the Skeleton’s three-way volley.
 
 ### Auras
 
-Room prices use integer multiplication. Multiply the gray price by rarity and by each named aura before checking affordability. A red Champion Demon costs 1 × 5 × 5 = 25, has 3 HP and drops two Blood. Add Armored and the price becomes 75, with the same HP and loot. Cost never grants stats automatically. The registry in `encounters.py` stores separate cost, health and loot factors.
+Room prices use integer multiplication. Multiply the gray price by rarity and by each named aura before checking affordability. A red Champion Demon costs 1 × 5 × 5 = 25. It enters as Orange and rolls for 5 × 4 = 20 Blood before difficulty bonuses. Champion rolls always leave room for promotion.
 
 Champion rooms can spend five threat on a Champion early. Other auras begin in round 6. At most one aura applies before round 16, then at most two different auras. Each has a dark outline, colored particles and a label. All seven have a loot multiplier of 1×.
 
 | Modifier | Cost | Appearance and response |
 | --- | ---: | --- |
-| Champion | 5× | Gold beads / double HP |
+| Champion | 5× | Gold beads / +1 rarity and 5× promoted loot |
 | Enraged | 3× | Orange flame / 20% faster, burning strike zones |
 | Windbound | 2× | White spiral / leave the pull ring or take cover |
 | Armored | 3× | Bronze / front hits quartered. Flank or bait a miss |
@@ -158,7 +170,7 @@ Run `python -m unittest` from the repository root after installing the requireme
 
 Each hallway has two open side rooms. One holds a chest. In the other, **Thamiel** floats in meditation. Step inside its glowing ring to wake it and bring all surviving players into the room. The gate locks until the demon dies. You can skip the fight and keep exploring.
 
-Thamiel starts with 5 base HP. It calls two guards immediately, then adds a guard every six seconds up to four live guards. Step outside the slam circle or stand between the six fireball paths. Both attacks deal 2 base damage. Thamiel rolls rarity only when awakened. Normal rarity multipliers apply. Every colored slam also summons four bats of the same rarity.
+Thamiel starts with 20, 30, 50 or 75 HP by difficulty before rarity scaling. It calls two guards immediately, then adds a guard every six seconds up to four live guards. Step outside the slam circle or stand between the six fireball paths. Both attacks deal 2 base damage. Thamiel rolls rarity only when awakened. Normal rarity multipliers apply. Every colored slam also summons four bats of the same rarity.
 
 | Current threat | Minimum rarity | Possible upgrade |
 | --- | --- | --- |
@@ -170,7 +182,7 @@ Thamiel starts with 5 base HP. It calls two guards immediately, then adds a guar
 
 The upgrade chance starts at 20% and rises linearly toward 100% as threat approaches the next threshold. At exactly 100 threat, Thamiel has an 80% chance of red and a 20% chance of orange.
 
-**Sacred Crucifix** drops once per Thamiel defeat, regardless of rarity. The closest eligible player in pickup range gains Holy Ascension for the rest of the run. It does not stack. You can pick it up before choosing a class. Each digit of current threat gives +1 damage to your bombs and class skills, including turrets and mines. At 100 threat the bonus is +3. The HUD shows your current bonus.
+**Sacred Crucifix** drops once per Thamiel defeat, regardless of rarity. The closest eligible player in pickup range gains Holy Ascension for the rest of the run. Further pickups become spare Crucifixes visible in My Character and the shop. You can pick it up before choosing a class. Each digit of current threat gives +1 damage to your bombs and class skills, including turrets and mines. At 100 threat the bonus is +3. The HUD shows your current bonus.
 
 | Class | Holy trait |
 | --- | --- |
@@ -179,13 +191,13 @@ The upgrade chance starts at 20% and rises linearly toward 100% as threat approa
 | Knight | Radiant sword reaches 2.6 tiles after the dash, up from 2. |
 | Alchemist | Nova reaches one tile farther and slows for two extra seconds. |
 | Warden | Shields last one extra second and heal an extra 0.5 HP. |
-| Scout | Dash throws a javelin for 2 damage plus Holy Bonus. Sprint lasts four seconds and grants one second of protection. |
+| Scout | Dash throws a javelin with +35% range and +50% damage. Sprint lasts four seconds and grants one second of protection. |
 
 Wide timber crates occupy two adjacent tiles. A blast on either half breaks the whole crate. Skeleton hits on either half count toward the same two-hit limit.
 
 Galleries add lamps and lighter cover, nests have denser crates and cloisters have recessed edges. Webs and vents come from enemy attacks. Leave the warning ring before the attack lands.
 
-A cracked brick with a gold glint on the first room’s left wall marks a secret. Blast it open. The Scout can highlight it. A round rolls a 15% chance of the original vault and a further 25% chance of one of five optional rooms. Walk onto a labeled ring to claim a reward for your player. The first choice spends that room. None requires a key.
+A cracked brick with a gold glint on the first room’s left wall marks a secret. Blast it open. The Scout can highlight it. A round rolls a 15% chance of the original vault and a further 25% chance of one of six optional rooms. Outside the Merchant, walk onto a labeled ring to claim a reward for your player. The first choice spends that room. None requires a key.
 
 | Room | Reward or challenge |
 | --- | --- |
@@ -193,13 +205,14 @@ A cracked brick with a gold glint on the first room’s left wall marks a secret
 | Shrine | Heal two HP or sacrifice one HP for twelve coins. The curse cannot take your last HP. |
 | Cache | Heal two HP and receive two bones and two blood. |
 | Archive | Keep an Amber relic worth +0.5 maximum HP and heal 0.5 HP. Relics stack for this run. |
+| Merchant | Gather all living players inside to open the shop once. Everyone gets personal offers and spends their own resources. Ready up together to resume the same round. |
 | Trial | Defeat up to three Demons outside within 15 seconds for 15 coins. They count toward the cap and disappear on timeout. The door stays open. |
 
 ### Original vault and Mimic
 
-Each round has a 15% chance of hiding a vault. Look for a cracked brick and blast it open. A safe chest gives ten coins and an upgrade. The chance of a Mimic is 20% on Easy, 35% on Medium and 50% on Hard.
+Each round has a 15% chance of hiding a vault. Look for a cracked brick and blast it open. Safe chests use normal loot. The chance of a Mimic is 20% on Easy, 35% on Medium and 50% on Hard.
 
-The Mimic pulls all surviving players into the vault and seals the entrance. Dodge the fan of damaging silver coins. Defeating it reopens the vault and awards 40 XP. Open the ruby chest for 20 coins and a premium upgrade.
+The Mimic pulls all surviving players into the vault and seals the entrance. Dodge the fan of damaging silver coins. Defeating it reopens the vault and awards 40 XP. Open the ruby chest for ruby rewards.
 
 ![Mimic firing a silver volley](mimic.png)
 
@@ -217,21 +230,19 @@ Gear appears automatically and lasts for the run. There are no slots to manage. 
 
 ## Early blessings and classes
 
-After rounds 1–4 each player picks one of three different blessings. These free choices last until the run ends. You cannot reroll blessings or get the same one twice. After the second blessing, choose one of six classes. All six are visible together. The choice lasts for the run, with no specialization step. After round 5 the Forge opens directly.
+After rounds 1–4 each player picks one of three different blessings. These free choices last until the run ends. You cannot reroll. Repeat picks stack additively across rounds, with limits of one Resolve and two Mastery picks per player. After the second blessing, choose one of six classes. All six are visible together. The choice lasts for the run, with no specialization step. After round 5 the Forge opens directly.
 
 | Blessing | Personal effect |
 | --- | --- |
-| Fleet | Move 5% faster |
-| Spark | Add 12.5% of base blast reach |
-| Vigor | Add half a heart to maximum HP |
-| Haste | Recover skill cooldowns 10% faster and shorten bomb fuses by 0.1 seconds |
-| Fortune | Each coin, blood or bone pickup has a 10% chance to give an extra unit |
-| Insight | Gain 10% more XP, rounded to the nearest whole XP per enemy |
-| Renewal | Heal an extra 0.5 HP between rounds when alive |
-| Prosperity | Earn 1.25× coins from pickups, artifacts and vaults, including Scavenger bonuses. Quarter-coins accumulate in your own bag |
-| Reserve | Exceed your bomb capacity by one once per round |
-| Resolve | Take 5% less damage |
-| Reach | Collect dropped loot from half a tile farther away |
+| Might | +1 base damage per hit |
+| Fleet | +25% movement speed |
+| Vigor | +3 current and maximum HP |
+| Haste | +30% dash recharge, skill recovery, turret fire rate and bomb fuse speed |
+| Prosperity | +25% loot including coins and materials. Fractional rewards accumulate. Keys, class unlocks and XP are unchanged. |
+| Resolve | Take 20% less damage. Offered only until chosen. |
+| Mastery | Upgrade your class, including when picked before class selection. |
+
+Each Mastery gives Engineer one more active turret slot and Scout one more dash volley at 0.15-second intervals. The first Knight Mastery replaces the stab with a forward sweep that hits every target in its arc. The second adds a reverse sweep 0.22 seconds later without another lunge. Warden gains 5 percentage points of healing and +25% radius per stack (20% then 25% healing, 3.75 then 4.5 tiles before Sanctuary), Alchemist gains two seconds of frost nova slow and Demolitionist gains one tile of burst radius.
 
 ### Classes and active controls
 
@@ -243,10 +254,10 @@ Hold **E** on WASD, **Right Ctrl** on arrows or **X** on a controller. Holding r
 | Engineer | One extra active bomb | Hold 0.65s to build a turret. It fires for 1 damage every 1.25s within 5.5 tiles | 7s |
 | Knight | +10% movement speed | Dash 0.55 tiles and slash one target ahead for 2 damage within two tiles | 1.2s |
 | Alchemist | Bombs slow for 1s | Frost nova deals 1 damage and slows for 3s within three tiles | 6s |
-| Warden | +1 max HP | Shield yourself and allies within three tiles for 2s | 9s |
+| Warden | +1 max HP | Heal yourself and allies within three tiles for 15% of each player’s max HP and shield them for 2s | 9s |
 | Scout | +1 tile pickup range and a stone thrown on every dash | Sprint 55% faster for 3s and reveal the secret entrance if present | 8s |
 
-Turrets and mines last until replaced or the round ends. The default limit is one turret and Minefield allows up to three mines. Devices belong to their builder. A Warden can protect teammates during a retreat, but fallen teammates still return only on the next round.
+Turrets require their Engineer within three tiles. Turrets and mines last until replaced or the round ends. The default limit is one turret and Minefield allows up to three mines. Devices belong to their builder. A Warden can protect teammates during a retreat, but fallen teammates still return only on the next round.
 
 ## Workshop
 
@@ -256,15 +267,15 @@ The Forge opens after rounds 5, 10, 15 and every fifth round thereafter. Each pl
 
 ### Core shop
 
-Spend one upgrade point per choice. Blast size adds 25% of base reach, Capacity adds one active bomb and Speed adds 10% movement speed. Each purchase removes that row for the rest of your run. Nothing replaces it. You can buy all three in one visit. Only these upgrades cost points, and chests draw from the loot upgrades.
+Spend one upgrade point per choice. Blast size adds 25% of base reach, Capacity adds one active bomb and Speed adds 10% movement speed. Each purchase removes that row for the rest of your run. Nothing replaces it. You can buy all three in one visit. Only these upgrades cost points, and chests can grant these upgrades directly.
 
 ### Loot shop
 
-Each player sees three rotating offers drawn from general upgrades and their class upgrades. Each row lists the items you must pay. For example, Scavenger costs one bone **and** three coins. Buying deducts those items from your own bag and refreshes just that slot. If you cannot afford an offer, you keep your items and the offer stays.
+Each player gets up to three offers plus available core upgrades. Bought slots stay empty until the next shop. Each shop has a 15% chance to include a rare offer if eligible.
 
-Use the reroll control below or click the controls at the bottom of your panel to refresh your loot offers for free. Rerolling leaves your core choices and other players’ shops untouched. The shop favors new offers, excludes maxed upgrades and shows fewer rows if fewer than three remain. See **Upgrades** in the main menu for prices and rank limits.
+Restock grants one refresh. Use the reroll control or click the footer to spend it.
 
-Rows show current rank / cap and the cost per purchase. Prerequisites are personal. An upgrade enters the pool only after you meet its requirements. A fresh roll favors at least one class option and one general option when available. Regular chests skip upgrades with prerequisites.
+Each material costs its base amount multiplied by 1.25 per owned rank of that upgrade, rounded up after multiplication.
 
 **Combos.** Afterglow adds half a second per rank to bomb slows. Frostbite and Glue use the longer slow. Permafrost extends it further. Catalyst rewards a second hit while the target is slowed. Cold coil lets an Engineer apply Frostbite with turret shots. Arc flash sends Shock to a second neighbor.
 
@@ -272,16 +283,20 @@ Rows show current rank / cap and the cost per purchase. Prerequisites are person
 
 | Upgrade | Effect per rank | Cost | Cap | Requires |
 | --- | --- | --- | ---: | --- |
-| Blast guard | Ignore player bomb damage | 8 Coin + 2 Bone | 1 | — |
+| Blast guard | Ignore player bomb damage | 8 Coin + 1 Artifact | 1 | — |
 | Heart iron | +1 maximum health | 2 Blood | 3 | — |
 | Quick fuse | Bombs burst 0.25 seconds earlier | 4 Coin | 3 | — |
-| Lodestone | Draw loot from two more tiles away | 3 Coin | 2 | — |
+| Loot Magnet | Draw loot from two more tiles away | 3 Coin | 2 | — |
 | Second wind | Survive one lethal hit per round with 1 HP | 2 Blood | 1 | — |
-| Scavenger | Double coin pickups | 1 Bone + 3 Coin | 1 | — |
+| Scavenger | +5% chest bone chance | 1 Bone + 3 Coin | 8 | — |
+| Bloodhound | +2% chest blood chance | 4 Coin | 8 | — |
+| Relic sense | +1% artifact chance | 1 Blood | 8 | — |
+| Threat scavenging | +1 budget per threat digit | 1 Bone | 5 | — |
+| Restock | One refresh | 1 Artifact + 2 Blood | 1 | — |
 | Scholar | Earn 25% more XP | 6 Coin | 1 | — |
 | Afterglow | Fire +0.15s and bomb slows +0.5s | 4 Coin | 2 | — |
 | Bone ward | Block the first bone each round | 1 Bone | 1 | — |
-| Siphon | Heal 1 HP every third enemy defeat | 3 Blood | 1 | — |
+| Siphon | Heal 1 HP every third enemy defeat | 3 Blood + 1 Artifact | 1 | — |
 | Grace | Gain 0.5 seconds of extra hit immunity | 4 Coin | 2 | — |
 | Shatter | Destroy bones caught in blasts | 4 Coin | 1 | — |
 | Frostbite | Slow enemy movement by 45% for 2 seconds | 5 Coin | 1 | — |
@@ -300,7 +315,7 @@ Rows show current rank / cap and the cost per purchase. Prerequisites are person
 
 #### Class upgrades
 
-Scout also has three exclusive dash upgrades listed under controls above. Each dash throws one stone in the dash direction for 1 damage. Stones and javelins travel up to six tiles and stop at cover or the first foe.
+Scout Scatter costs 6 coins initially and fires 3, 5 or 7 projectiles across 35°, 48° or 60°. Ricochet costs 2 bones for one bounce. Skewer costs 2 blood for piercing. Long throw costs 9 coins for +100% range. Heavy throw costs 3 blood for +100% damage.
 
 Each upgrade in the table costs **5 coins**, caps at **one rank** and requires the listed class. Cold coil also requires Frostbite.
 
@@ -309,27 +324,33 @@ Each upgrade in the table costs **5 coins**, caps at **one rank** and requires t
 | Demolitionist | Pierce | Blast through one crate |
 | Demolitionist | Starburst | Add diagonal blast arms |
 | Demolitionist | Overcharge | +1 bomb damage |
-| Demolitionist | Excavator | 50% extra coin from blasted crates |
+| Demolitionist | Excavator | 10% bone from blasted crates |
 | Demolitionist | Wide burst | +1 burst radius |
 | Engineer | Clockwork | Halve construction cooldown |
+| Engineer | Relay | Increase power radius to five tiles |
+| Engineer | Double barrel | Hold skill within one tile of your turret to retrofit it for twice the fire rate |
 | Engineer | Twin rigs | Maintain two turrets |
 | Engineer | Minefield | Also build a 3 damage mine |
 | Engineer | Long barrel | +2 turret reach |
 | Engineer | Cold coil | Frostbite also slows turret targets |
 | Knight | Tempered edge | +1 slash damage |
 | Knight | Lunge | +0.6 dash distance |
-| Knight | Cleave | Slash all in front |
+| Knight | Cleave | Slash all in front. With Mastery, each swing covers a full circle. |
 | Knight | Parry | Invulnerable for 0.3s on slash |
+| Knight | Enrage | Each personal kill multiplies sword reach and damage by 1.2 for the next swing and beyond. Kills refresh the 5-second timer. Caps at 5 stacks (2.49×) and resets each round. |
+| Knight | Close guard | Take 30% less damage from enemies within two tiles. |
+| Knight | Hold fast | Land a slash with at least two foes within two tiles to heal 0.5 HP once per swing. |
 | Knight | Footwork | Slash cooldown falls to 0.9s |
 | Alchemist | Transmute | +1 blood each round |
 | Alchemist | Distill | Heal +1 HP each round |
 | Alchemist | Catalyst | +1 bomb damage vs slowed foes |
 | Alchemist | Deep freeze | +2s nova slow |
 | Alchemist | Frost ring | +1 nova radius |
-| Warden | Sanctuary | +2 shield radius |
-| Warden | Mending | Shield heals 0.5 HP |
+| Warden | Sanctuary | +2 healing and shield radius before Mastery |
+| Warden | Mending | Shield heals an extra 0.5 HP |
 | Warden | Bastion | +1s shield duration |
-| Warden | Rebuke | Shield deals 1 to nearby foes |
+| Warden | Battle tempo | Shield recipients get double bomb and turret speed and double skill recovery for 3s |
+| Warden | Fighting Spirit | Rare, costs one Artifact and one spare Crucifix. Nearest living ally (self if alone) deals double damage, moves 35% faster and takes 75% less damage |
 | Warden | Bulwark | +1 more maximum HP |
 | Scout | Trail boots | +10% movement speed |
 | Scout | Prospector | +1 coin per artifact |

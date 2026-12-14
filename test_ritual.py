@@ -4,10 +4,21 @@ import random
 import unittest
 from unittest.mock import patch
 
+import encounters
 import chambers
 import tactics
 from rogue import Enemy
 from test_rogue import start
+
+
+class BossHealth(unittest.TestCase):
+    def test_thamiel_health(self):
+        for level, hp in enumerate((20, 30, 50, 75)):
+            for rarity, stats in encounters.RARITIES.items():
+                boss = Enemy("Thamiel", 0, rarity=rarity)
+                encounters.configure_boss(boss, level)
+                self.assertEqual(boss.hp, hp * stats.health)
+                self.assertEqual(boss.maxhp, boss.hp)
 
 
 class Expedition(unittest.TestCase):
@@ -70,6 +81,7 @@ class Expedition(unittest.TestCase):
         return shrine
 
     def awaken(self, rarity):
+        self.r.round = 5
         h = self.hall()
         self.g.players[0].pos = h.center
         with patch("ritual.roll_rarity", return_value=rarity):
@@ -89,7 +101,8 @@ class Expedition(unittest.TestCase):
     def test_gray_slam_volley_and_unlock(self):
         h = self.awaken("Gray")
         e = h.demon
-        self.assertEqual((e.hp, e.power), (5, 2))
+        self.assertEqual(e.hp, (20, 30, 50, 75)[self.g.level])
+        self.assertEqual(e.power, (1, 1.5, 2, 2.5)[self.g.level])
         p, q = self.g.players[:2]
         p.immune = q.immune = 0
         p.pos = e.pos - 1

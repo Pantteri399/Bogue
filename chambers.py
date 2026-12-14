@@ -146,15 +146,16 @@ def populate(room, enemy, number, boss, defeated=(), level=0):
         room.guards.append(
             enemy(kind, room.bounds.left + 9.5 + 4.5j, room=room.number, boss=True)
         )
+        encounters.configure_boss(room.guards[-1], level)
         room.add = {
             "Slime King": "Slime",
             "Bone Emperor": "Skeleton",
             "Dungeon Heart": "Shield Skeleton",
         }.get(kind, "Demon")
-        count = 0 if number == 20 else 4 if number >= 25 else 2
+        count = 0 if number in (5, 20) else 4 if number >= 25 else 2
         room.reserve = count * encounters.BASE[room.add]
     room.pending = encounters.plan(
-        room.budget - room.reserve, number, room.style, defeated
+        room.budget - room.reserve, number, room.style, defeated, level
     )
     starts = (
         [complex(x, room.bounds.bottom - 3) for x in (6, 8, 10, 12)]
@@ -310,6 +311,7 @@ class Chambers:
         self.vault = vault.Vault(self, enemy)
         if (
             split
+            and encounters.VORGRIM in r.defeated
             and self.vault.state == "absent"
             and (random.random() < 0.30 if start_hall is None else start_hall)
         ):
@@ -447,6 +449,8 @@ class Chambers:
     def process(self, living):
         r = self.run
         self.vault.tick(living, r.delta)
+        if r.g.mode == "Shop":
+            return
         vault.collect(r, living)
         if self.vault.state == "fight":
             return
@@ -563,7 +567,7 @@ class Chambers:
         for e in r.foes:
             if getattr(e, "key", False):
                 key_icon(s, *xy(e.pos - (2.1j if e.big else 1.08j)))
-        for z, item in r.loot:
+        for z, item in r.visible_loot():
             if item == "Key":
                 key_icon(s, *xy(z))
             elif item == ritual.CRUCIFIX:

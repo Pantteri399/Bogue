@@ -130,3 +130,18 @@ class DashTests(unittest.TestCase):
         blocked = forge.ScoutThrow(origin, 1, True, 5)
         self.assertFalse(blocked.advance(r, 0.25))
         self.assertEqual(second.hp, second.maxhp)
+
+    def test_haste_recharges_dash(self):
+        g = start()
+        p = g.players[0]
+        p.build.job = "Scout"
+        p.build.blessings = ["Haste", "Haste"]
+        p.build.ranks["Dash cooldown"] = 1
+        p.build.apply(p)
+        self.assertAlmostEqual(p.dash_cooldown, 1.25)
+        p.dash_charges = 0
+        p.dash_recovery = p.dash_cooldown
+        g.move_player(0, 0, 1.24)
+        self.assertEqual(p.dash_charges, 0)
+        g.move_player(0, 0, .01)
+        self.assertEqual(p.dash_charges, 1)
