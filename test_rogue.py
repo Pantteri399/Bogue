@@ -519,7 +519,8 @@ class AscentTests(unittest.TestCase):
                 r.foes = []
                 m = chambers.Chambers(r, Enemy, n, split, start_hall=False)
                 self.assertEqual(len(m.rooms), n)
-                self.assertEqual(g.floor, m.rooms[1].floor)
+                self.assertTrue(m.rooms[1].floor <= g.floor)
+                self.assertIn(m.gate, g.crates)
                 self.assertTrue(all(2 <= len(d.tiles) <= 4 for d in m.doors))
                 for room in m.rooms.values():
                     self.assertEqual(

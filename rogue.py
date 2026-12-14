@@ -203,7 +203,9 @@ class Build:
             + self.ranks["Bulwark"]
             + self.ranks["Heart iron"]
             + 3 * self.blessings.count("Vigor")
-        ) * self.level_scale
+        )
+        points = self.bag["Point"] + sum(self.ranks[name] for name, *_ in forge.CORE)
+        self.maxhp = math.ceil(self.maxhp * (10 + points)) / 10
         charges = (3 if self.job == "Scout" else 1) + self.ranks["Dash charge"]
         p.dash_charges += charges - p.dash_max
         p.dash_max = charges
@@ -253,10 +255,10 @@ class Ascent(Build):
                 b.xp -= b.threshold
                 previous = b.maxhp
                 b.level += 1
+                b.bag["Point"] += 1
                 b.apply(p)
                 if p.alive:
                     p.hp = min(b.maxhp, p.hp + (b.maxhp - previous))
-                b.bag["Point"] += 1
                 self.hint = f"P{i + 1} level {b.level}   +1 point"
                 self.hint_time = 1.5
                 self.g.sound(1050)
@@ -337,7 +339,7 @@ class Ascent(Build):
             p.ward = b.ranks["Bone ward"]
             p.revive = b.ranks["Second wind"]
             p.alive = True
-        self.hint = f"Round {self.round}  /  Find the key"
+        self.hint = f"Round {self.round}  /  Bomb the north wall"
         self.hint_time = 2
 
     def clear(self, z):
@@ -422,8 +424,6 @@ class Ascent(Build):
                 math.floor(z.imag - half + 0.5), math.floor(z.imag + half + 0.5) + 1
             ):
                 m = complex(x, y)
-                if e.kind != "Mimic" and m in self.map.vault.inside:
-                    return False
                 if m not in self.g.floor or (
                     not e.big and e.kind not in ("Bat", "Wisp") and m in self.g.crates
                 ):
@@ -836,7 +836,7 @@ class Ascent(Build):
                     and self.round == encounters.BOSSES[e.kind][0]
                 ):
                     self.defeated.add(e.kind)
-                if e.kind in ("Shield Skeleton", "Skeleton") and not e.reborn:
+                if e.kind in ("Shield Skeleton", "Skeleton") and not e.reborn and cell(e.pos) not in self.map.vault.inside:
                     self.graves.add(cell(e.pos))
                 if e.reborn:
                     continue
@@ -885,7 +885,8 @@ class Ascent(Build):
                 if loot:
                     self.loot.extend([(e.pos, loot)] * encounters.loot_count(e.drops, g.level))
                 continue
-            self.update_enemy(e, dt)
+            if self.map.gate not in g.crates:
+                self.update_enemy(e, dt)
         shots = []
         for z, v, t, damage, source in self.shots:
             z += v * dt

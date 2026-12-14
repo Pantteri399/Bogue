@@ -130,7 +130,7 @@ class HolyTests(unittest.TestCase):
         self.target.pos = self.p.pos + 1
         self.q.hp = 3
         self.assertEqual(self.use("Warden"), 0)
-        self.assertEqual((self.q.guard, self.q.hp), (3, 4.25))
+        self.assertEqual((self.q.guard, self.q.hp), (3, 4.3))
         self.p.guard = 0
         self.assertEqual(self.use("Scout"), 3)
         self.assertEqual((self.p.sprint, self.p.guard), (4, 1))

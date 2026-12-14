@@ -48,7 +48,9 @@ def toss(run, z, ruby=False):
             if name == "Artifact":
                 b.bag["Coin"] += amount * ranks["Prospector"]
         summary.append(f"+{amount:g} {name}")
+    previous = b.maxhp
     b.apply(player)
+    player.hp = min(b.maxhp, player.hp + b.maxhp - previous)
     run.relics.append((z, z, "  ".join(summary), run.elapsed, ruby))
     run.g.sound("forge")
 
@@ -83,29 +85,32 @@ class Vault:
         if self.kind == "None":
             return
         self.state = "hidden"
-        room = m.rooms[1]
+        self.host = m
+        self.room = m.last if self.r.round == 1 else 1
+        room = m.rooms[self.room]
+        left = room.bounds.left
         y = room.bounds.top + 6
-        self.center = complex(3, y)
-        self.door = complex(7, y)
-        self.box = pg.Rect(0, y - 3, 8, 8)
-        self.inside = {complex(x, h) for x in range(1, 7) for h in range(y - 2, y + 4)}
+        self.center = complex(left + 3, y)
+        self.door = complex(left + 7, y)
+        self.box = pg.Rect(left, y - 3, 8, 8)
+        self.inside = {complex(left + x, h) for x in range(1, 7) for h in range(y - 2, y + 4)}
         for x in range(8):
             for h in range(y - 3, y + 5):
-                room.floor.discard(complex(x, h))
+                room.floor.discard(complex(left + x, h))
         room.lamps = [
             z for z in room.lamps if not self.box.collidepoint(z.real, z.imag)
         ]
         for h in range(y - 3, y + 5):
-            room.floor.add(complex(8, h))
+            room.floor.add(complex(left + 8, h))
         for h in (y - 4, y + 5):
-            room.floor.update(complex(x, h) for x in range(9))
+            room.floor.update(complex(left + x, h) for x in range(9))
         room.boxes.intersection_update(room.floor)
         self.mimic = (
             self.kind == "Vault" and random.random() < (0.2, 0.35, 0.5, 0.5)[self.r.g.level]
         )
 
     def breach(self, z):
-        if self.state != "hidden" or z != self.door:
+        if self.state != "hidden" or z != self.door or not self.host.rooms[self.room].opened:
             return
         self.state = "open"
         g = self.r.g

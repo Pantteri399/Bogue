@@ -354,6 +354,7 @@ class Chambers:
                 room.layer > 0
                 and room.number != self.last
                 and room.bounds.w == 21
+                and not any(other.hall for other in self.rooms.values())
                 and random.random() < 0.45
             ):
                 corridor(room)
@@ -362,6 +363,7 @@ class Chambers:
         self.vault = vault.Vault(self, enemy)
         if (
             split
+            and not any(room.hall for room in self.rooms.values())
             and encounters.VORGRIM in r.defeated
             and self.vault.state == "absent"
             and (random.random() < 0.30 if start_hall is None else start_hall)
@@ -385,6 +387,11 @@ class Chambers:
             z = complex(x, self.height - 3)
             spawn.floor.add(z)
             spawn.boxes.discard(z)
+        self.gate = complex(10, self.height)
+        for offset in range(1, 4):
+            tile = self.gate - offset * 1j
+            spawn.floor.add(tile)
+            spawn.boxes.discard(tile)
         # Pair existing adjacent cells without blocking any extra paths.
         for room in self.rooms.values():
             for z in sorted(room.boxes, key=lambda z: (z.imag, z.real)):
@@ -395,6 +402,13 @@ class Chambers:
                 ):
                     self.pairs[z] = z + 1
                     self.pairs[z + 1] = z
+        # A shrine, a mimic or a returning boss uses the round's mini-boss slot.
+        available = r.defeated
+        if any(room.hall for room in self.rooms.values()):
+            self.vault.mimic = False
+            available = ()
+        elif getattr(self.vault, "mimic", False):
+            available = ()
         self.enemy = enemy
         for room in self.rooms.values():
             if not room.hall:
@@ -403,9 +417,11 @@ class Chambers:
                     enemy,
                     r.round,
                     room.number == self.last and r.round % 5 == 0,
-                    r.defeated,
+                    available,
                     r.g.level,
                 )
+                if any(e.kind in encounters.BOSSES for e in room.guards + room.pending):
+                    available = ()
         sites = [
             (z, room.number)
             for room in self.rooms.values()
@@ -423,9 +439,11 @@ class Chambers:
         r.g.crates = set()
         r.torches = []
         self.open_room(1)
-        if r.round == 1:
-            self.vault.breach(self.vault.door)
-            spawn.floor.update(self.vault.inside | {self.vault.door})
+        # Keep the foyer outside deployment floors, including later waves.
+        r.g.floor.update(complex(x, self.height + y) for x in range(5, 16) for y in range(1, 6))
+        r.g.floor.add(self.gate)
+        r.g.crates.add(self.gate)
+        self.height += 6
 
     def open_room(self, num):
         room = self.rooms[num]
@@ -438,6 +456,8 @@ class Chambers:
         r.g.crates.update(room.boxes)
         r.torches.extend(room.lamps)
         r.foes.extend(room.guards)
+        if r.round == 1 and num == self.last:
+            self.vault.breach(self.vault.door)
         for door in self.doors:
             if door.targets and self.exposed(door) and not self.pending(door):
                 r.g.floor.update(door.tiles)

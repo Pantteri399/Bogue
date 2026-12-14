@@ -57,6 +57,14 @@ class Player:
     dash_time: float = 0
     dash_direction: complex = 0
 
+    @property
+    def hp(self):
+        return self._hp
+
+    @hp.setter
+    def hp(self, value):
+        self._hp = math.ceil(round(value * 10, 9)) / 10
+
     def travel_distance(self, dt):
         return dt * 0.5 / self.speed
 

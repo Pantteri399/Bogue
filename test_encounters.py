@@ -73,7 +73,7 @@ class EncounterTests(unittest.TestCase):
         r.foes.clear()
         for _ in range(8):
             r.tick(0.05, {})
-        self.assertEqual(p.hp, 2.75)
+        self.assertEqual(p.hp, 2.8)
 
     def test_fractional_hp_and_loot(self):
         g = start()

@@ -32,12 +32,61 @@ class Update(unittest.TestCase):
     def test_merchant_and_rematch(self):
         self.assertIn(len(self.r.map.rooms), range(4, 9))
         self.assertEqual(self.r.map.vault.kind, "Merchant")
-        self.assertEqual(self.r.map.vault.state, "open")
-        self.assertEqual(encounters.threat(1, 3), 25)
+        m = self.r.map
+        self.assertEqual(m.vault.state, "hidden")
+        self.assertFalse(m.vault.inside & self.g.floor)
+        m.open_room(m.last)
+        self.assertEqual(m.vault.state, "open")
+        self.assertTrue(m.vault.inside <= self.g.floor)
+        self.assertFalse(m.vault.inside & m.rooms[m.last].floor)
+        self.assertTrue(self.r.fits(Enemy("Slime", 0), m.vault.center))
+        self.assertEqual([encounters.threat(i, 3) for i in range(1, 6)], [10, 35, 85, 125, 150])
         for _ in range(10):
             group = encounters.plan(225, 6, "Rematch", [encounters.VORGRIM])
             self.assertEqual(group[0].kind, encounters.VORGRIM)
             self.assertNotEqual(group[0].rarity, "Gray")
+
+    def test_foyer(self):
+        from unittest.mock import patch
+
+        r, g = self.r, self.g
+        r.next_round()
+        gate = r.map.gate
+        self.assertIn(gate, g.crates)
+        self.assertTrue(r.foes)
+        with patch.object(r, "update_enemy") as update:
+            g.tick(.01, {})
+            update.assert_not_called()
+            g.bombs[gate + 1j] = (0, g.time, 1)
+            g.tick(.01, {})
+            self.assertNotIn(gate, g.crates)
+            update.assert_called()
+
+    def test_point_health(self):
+        b = self.p.build
+        b.xp = b.threshold - 1
+        self.r.gain(Enemy("Slime", 0))
+        self.assertEqual((b.maxhp, self.p.hp), (5.5, 5.5))
+        b.bag["Point"] -= 1
+        b.ranks["Capacity"] += 1
+        b.apply(self.p)
+        self.assertEqual(b.maxhp, 5.5)
+
+    def test_optional_encounters(self):
+        r = self.r
+        r.defeated = set(encounters.BOSSES)
+        for _ in range(40):
+            r.round = 10
+            r.next_round()
+            m = r.map
+            count = int(getattr(m.vault, "mimic", False))
+            for room in m.rooms.values():
+                self.assertFalse(room.floor & m.vault.inside)
+                count += int(room.hall)
+                count += sum(e.kind in encounters.BOSSES and
+                             (not hasattr(e, "family") or e is e.family[0])
+                             for e in room.guards + room.pending)
+            self.assertLessEqual(count, 1)
 
     def test_slimes(self):
         r = self.r

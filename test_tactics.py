@@ -260,9 +260,9 @@ class Arena(unittest.TestCase):
         p.build.ranks.update(Mending=1, Bastion=1)
         q.hp = 3
         forge.action(r, p, 0.02, True)
-        self.assertEqual((q.hp, q.guard), (4.25, 3))
+        self.assertEqual((q.hp, q.guard), (4.3, 3))
         r.hurt(q)
-        self.assertEqual(q.hp, 4.25)
+        self.assertEqual(q.hp, 4.3)
         q.build.job = "Alchemist"
         q.build.ranks.update(Catalyst=1)
         e = self.foe("Charger", q.pos + 1)
