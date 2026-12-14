@@ -123,6 +123,8 @@ def draw(s, g, robot, colors, font):
             label(arrow, x, 148, 40, tint, center=True)
     for radius, c in [(173, "#34313c"), (162, "#211f29")]:
         pg.draw.circle(s, c, (266, 358), radius)
+    player = g.players[i]
+    label(f"{player.hp:g} / {b.maxhp:g} HP", 266, 195, 25, GOLD, center=True)
     robot(s, 266, 394, i, 4, build=b)
     label(b.job or "Unbound", 266, 551, 41, tint, center=True)
     status = (

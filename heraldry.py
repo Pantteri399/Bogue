@@ -50,8 +50,8 @@ def tells(r, s, xy):
         x, y = xy(e.pos)
         m = xy(e.mark)
         fraction = e.timer / e.duration
-        if e.cast == "Six flames":
-            for ray in ritual.RAYS:
+        if e.cast in ("Solar fan", "Crossfire", "Pulse", "Bone fan", "Fireballs"):
+            for ray in e.rays:
                 pg.draw.line(s, GOLD, (x, y), xy(e.pos + ray * 4), 3)
         elif e.cast in ("Dive", "Rush", "Charge", "Orb"):
             for side in (-1, 1):
@@ -233,8 +233,8 @@ def tags(s, x, y, e):
     if e.kind == "Mimicling" and not e.revealed:
         return
     tags = []
-    if e.kind in enc.BOSSES:
-        tags.append(("Echo " if e.echo else "") + e.kind + f"  P{e.phase}")
+    if e.echo:
+        tags.append("Echo " + enc.TITLES[e.kind][0].split()[0])
     if e.mods:
         tags.append(e.modifier)
     if e.cast:
@@ -247,7 +247,7 @@ def tags(s, x, y, e):
         "Armored" in e.mods or e.kind in ("Shield Skeleton", "The Forgotten Knight")
     ):
         tags.append("Open")
-    if e.boss and e.kind == "The Enraged Demon" and 0 < e.roar < 1.4:
+    if e.boss and e.kind == "The Enraged Demon" and e.cry > 0:
         tags.append("Roar!")
     for i, msg in enumerate(reversed(tags)):
         im = pg.font.Font(None, 17).render(msg, True, IVORY if i else GOLD, INK)

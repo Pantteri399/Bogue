@@ -7,6 +7,7 @@ import random
 import pygame as pg
 
 import tactics
+import encounters
 
 KIND = "Thamiel"
 RAYS = tuple(cmath.rect(1, j * math.tau / 6) for j in range(6))
@@ -69,6 +70,7 @@ class Shrine:
         self.demon = r.map.enemy(
             KIND, self.center, room=self.number, rarity=rarity, cooldown=1.1, roar=6
         )
+        encounters.configure_boss(self.demon, r.g.level)
         r.foes.append(self.demon)
         r.g.floor.difference_update(self.gate)
         r.g.landscape = None
@@ -113,6 +115,17 @@ def summon(r, e, kind, rarity, count):
 
 
 def attack(r, e, dt):
+    if e.phase >= 3 and not hasattr(e, "guard"):
+        sites = [z for z in r.map.rooms[e.room].floor
+                 if r.clear(z) and 1.5 < abs(z - e.pos) < 4 and r.line(e.pos, z)
+                 and all(abs(z - p.pos) > 1 for p in r.alive())]
+        if not sites:
+            e.guard = None
+        else:
+            e.guard = r.map.enemy("Demon", random.choice(sites), room=e.room,
+                                  rarity="Red", cooldown=1)
+            r.foes.append(e.guard)
+            r.hint, r.hint_time = "Defeat the red guard!", 2
     e.roar -= dt
     if e.roar <= 0:
         if (
@@ -123,24 +136,38 @@ def attack(r, e, dt):
         e.roar = 6
     if not e.cast:
         if e.cooldown <= 0:
-            tactics.start(
-                e, "Six flames" if e.ranged else "Ritual slam", e.pos, 1, SLAM
-            )
+            if e.ranged:
+                aim = min(r.alive(), key=lambda p: abs(p.pos - e.pos)).pos
+                count = 8 if r.g.level == 3 else 6
+                if e.phase == 4:
+                    e.rays = tactics.fan(cmath.rect(1, r.elapsed), count + 4, 280)
+                else:
+                    e.rays = tactics.fan(tactics.unit(aim - e.pos), count, 150)
+                tactics.start(e, "Solar fan", aim, 0.9)
+            else:
+                tactics.start(e, "Ritual slam", e.pos, 1, SLAM)
         return
     e.timer -= dt
     if e.timer > 0:
         return
     if e.ranged:
-        for d in RAYS:
+        for d in e.rays:
             tactics.shoot(r, e, d, 5)
     else:
         r.shake = 0.3
         r.fields.append(tactics.Field("Slam", e.pos, SLAM, 0, 0.18, e))
-        if e.rarity != "Gray":
+        if e.phase >= 2:
+            for d in (1, -1, 1j, -1j):
+                for i in range(1, 5):
+                    r.fields.append(tactics.Field("Vent", e.pos + d*i, 0.65,
+                                                 0.45 + i*0.12, 0.22, e))
+                    r.fields.append(tactics.Field("Vent", e.pos + d*i, 0.65,
+                                                 2 - i*0.12, 0.22, e))
+        if e.rarity != "Gray" and sum(f.kind == "Bat" for f in r.foes) < 4:
             summon(r, e, "Bat", e.rarity, 4)
     e.ranged = not e.ranged
     e.cast = ""
-    e.cooldown = 1.6
+    e.cooldown = 1.6 / (1 + 0.25 * (e.phase - 1))
 
 
 def sprite(s, x, y, t, e=None):

@@ -13,7 +13,7 @@ from pygame._sdl2 import controller
 from pathlib import Path
 
 AUDIO = Path(__file__).resolve().parent / "audio"
-LEVELS = ("Easy", "Medium", "Hard")
+LEVELS = ("Easy", "Normal", "Hard", "Expert")
 
 
 def cell(z):
@@ -519,7 +519,7 @@ def draw_guide(s, g, text):
         note.get(
             title,
             (
-                "Earliest possible room rolls on Easy / Medium / Hard. Each room spends its threat differently."
+                "Earliest possible room rolls on Easy / Normal / Hard / Expert. Each room spends its threat differently."
                 if title.startswith("Foes")
                 else "Base prices shown. Each rank costs 1.25x the previous base, rounded up."
             ),
@@ -548,7 +548,7 @@ def draw_guide(s, g, text):
     if title == "Bosses":
         headers = ("Boss", "Dodge and phase changes", "Echo cost", "Debut")
     if title.startswith("Foes"):
-        headers = ("Enemy", "Counterplay", "Round E / M / H", "Threat")
+        headers = ("Enemy", "Counterplay", "Round E / N / H / X", "Threat")
     groups = sections(title)
     current = getattr(g, "subpage", 0) % len(groups)
     if len(groups) > 1:
@@ -1040,6 +1040,8 @@ def draw(s, g, pads):
     else:
         window.blit(pg.transform.smoothscale(s, (882, 630)), (29, 62))
     s = window
+    if g.run:
+        rogue.boss_bars(s, g.run, font)
     for i, p in enumerate(g.players):
         col = COLORS[i]
         if g.run and i < len(g.seats):
@@ -1047,7 +1049,11 @@ def draw(s, g, pads):
             y = 142 + i * 122
             box("#40372e", 945, y, 304, 116)
             text(f"P{i+1}  {g.seats[i]}  {b.job or 'Unbound'}", 1042, y+14, 20, col)
-            text(f"{p.hp:g}/{b.maxhp:g} HP" if p.alive else "OUT", 1194, y+14, 20, GOLD)
+            if p.alive:
+                pg.draw.rect(s, INK, (1150, y+9, 86, 10))
+                pg.draw.rect(s, col, (1151, y+10, round(84*p.hp/b.maxhp), 8))
+            else:
+                text("OUT", 1194, y+14, 20, GOLD)
             text(f"Lv {b.level}   Dash {p.dash_charges}/{p.dash_max}   {forge.control(g.seats[i])} {math.ceil(p.cool)}s" +
                  (f"   Holy +{forge.bonus(g.run,b)}" if b.holy else ""), 1097, y+34, 19)
             for k, material in enumerate(forge.MATERIALS):
@@ -1075,8 +1081,8 @@ def draw(s, g, pads):
             text(status, 1090, h + 10, 18, col)
         else:
             text(name if p.alive else "OUT", 1090, h)
-        health = f"{p.hp:g}/{p.build.maxhp:g}" if g.run else str(g.wins[i])
-        text(health, 1198, h, 19 if len(health) > 6 else 26, GOLD)
+        if not g.run:
+            text(str(g.wins[i]), 1198, h, 26, GOLD)
     text(g.result or g.mode, 1097, 65, 34 if g.run else 41, GOLD)
     text(
         (
@@ -1265,6 +1271,8 @@ def main():
             pg.event.post(pg.event.Event(pg.QUIT))
         else:
             game.rogue = game.choice == 1
+            if not game.rogue:
+                game.level = min(2, game.level)
             game.guide_return = "Menu"
             game.page = 0
             game.mode = ["Lobby", "Lobby", "Help", "Upgrades"][game.choice]
@@ -1308,7 +1316,7 @@ def main():
             ):
                 game.level = (
                     game.level + (1 if e.key in (pg.K_RIGHT, pg.K_d) else -1)
-                ) % 3
+                ) % (4 if game.rogue else 3)
                 game.sound(550)
                 continue
             if e.type == pg.QUIT:
@@ -1456,7 +1464,7 @@ def main():
 
         side = menu_axis(d.real for d in moves.values())
         if game.mode == "Lobby" and side and side != horizontal:
-            game.level = (game.level + side) % 3
+            game.level = (game.level + side) % (4 if game.rogue else 3)
             game.sound(550)
         if game.mode == "Upgrades" and side and side != horizontal:
             game.subpage = 0

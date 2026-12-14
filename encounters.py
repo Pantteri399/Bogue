@@ -7,7 +7,7 @@ import random
 
 
 def threat(round_number, level=0):
-    return base_threat(round_number) + (0, 2, 4)[level]
+    return base_threat(round_number) + (0, 2, 4, 4)[level]
 
 
 def base_threat(round_number):
@@ -53,24 +53,51 @@ BOSSES = {
         5,
         7,
         5,
-        "Sidestep axe lanes. Roar calls guards. Faster at half.",
+        "Dodge the axe and move behind the fireball fan.",
     ),
-    "Slime King": (10, 18, 12, "Leave jump rings. Splits, then jumps twice at half."),
-    "Bone Emperor": (15, 55, 22, "Weave through rotating bones. Reverses at half."),
+    "Slime King": (10, 18, 12, "Leave landing rings and dodge repeated leaps."),
+    "Bone Emperor": (15, 55, 22, "Follow gaps as bone rings reverse."),
     "The Forgotten Knight": (
         20,
         250,
         36,
-        "Sidestep charge, flank after swings. Extra at half.",
+        "Sidestep charges and flank after swings.",
     ),
-    "Dungeon Heart": (25, 1600, 55, "Dodge vents and guards. More vents at half."),
+    "Dungeon Heart": (25, 1600, 55, "Avoid vents and slip between pulses."),
     "The Abyss Lord": (
         30,
         12000,
         85,
-        "Thirds add bones then vents to leaps and charges.",
+        "Bait leaps and charges away from vents.",
     ),
 }
+
+
+VORGRIM = "The Enraged Demon"
+TITLES = {
+    VORGRIM: ("Vorgrim the Enraged Demon", "#ef4056"),
+    "Slime King": ("Gelmor the Slime Sovereign", "#97de50"),
+    "Bone Emperor": ("Mordekhar the Bone Emperor", "#fff1cf"),
+    "The Forgotten Knight": ("Valdrik the Forgotten Knight", "#74ace4"),
+    "Dungeon Heart": ("Nythara the Heart of the Dungeon", "#ed569c"),
+    "The Abyss Lord": ("Abaddon the Lord of the Abyss", "#ac74ed"),
+    "Thamiel": ("Thamiel the Fallen Seraph", "#ffcf54"),
+}
+THRESHOLDS = ((), (0.50,), (0.75, 0.50, 0.25), (0.75, 0.50, 0.15))
+
+
+def configure_boss(e, level):
+    tier = 2 if e.kind == "Thamiel" else BOSSES[e.kind][0] // 5
+    base = (50, 75, 125, 187.5)[level] * tier
+    e.hp = e.maxhp = math.ceil(base) * e.stats.health
+    e.power = (1, 1.5, 2, 2.5)[level] * e.stats.damage
+    e.intro = 2.0
+
+
+def loot_count(count, level):
+    if level != 3:
+        return count
+    return count + count // 2 + int(count % 2 and random.random() < 0.5)
 
 
 def milestone(number):

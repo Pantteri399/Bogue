@@ -146,12 +146,13 @@ def populate(room, enemy, number, boss, defeated=(), level=0):
         room.guards.append(
             enemy(kind, room.bounds.left + 9.5 + 4.5j, room=room.number, boss=True)
         )
+        encounters.configure_boss(room.guards[-1], level)
         room.add = {
             "Slime King": "Slime",
             "Bone Emperor": "Skeleton",
             "Dungeon Heart": "Shield Skeleton",
         }.get(kind, "Demon")
-        count = 0 if number == 20 else 4 if number >= 25 else 2
+        count = 0 if number in (5, 20) else 4 if number >= 25 else 2
         room.reserve = count * encounters.BASE[room.add]
     room.pending = encounters.plan(
         room.budget - room.reserve, number, room.style, defeated
@@ -310,6 +311,7 @@ class Chambers:
         self.vault = vault.Vault(self, enemy)
         if (
             split
+            and encounters.VORGRIM in r.defeated
             and self.vault.state == "absent"
             and (random.random() < 0.30 if start_hall is None else start_hall)
         ):

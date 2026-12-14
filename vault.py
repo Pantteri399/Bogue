@@ -4,6 +4,7 @@ import math
 import random
 import pygame as pg
 import forge
+import encounters
 
 
 def toss(run, z, ruby=False):
@@ -32,14 +33,14 @@ def toss(run, z, ruby=False):
         rewards[name] = rewards.get(name, 0) + 1
     summary = []
     for name, count in rewards.items():
-        amount = count * multiplier
+        amount = encounters.loot_count(count * multiplier, run.g.level)
         if name == "Coin":
             b.credit_coins(amount)
         elif any(o[0] == name for o in forge.CORE):
             ranks[name] += 1
             b.bag["Point"] += amount - 1
             if amount > 1:
-                summary.append("+1 Point")
+                summary.append(f"+{amount - 1} Point")
             amount = 1
         else:
             b.bag[name] += amount
@@ -99,7 +100,7 @@ class Vault:
             room.floor.update(complex(x, h) for x in range(9))
         room.boxes.intersection_update(room.floor)
         self.mimic = (
-            self.kind == "Vault" and random.random() < (0.2, 0.35, 0.5)[self.r.g.level]
+            self.kind == "Vault" and random.random() < (0.2, 0.35, 0.5, 0.5)[self.r.g.level]
         )
 
     def breach(self, z):

@@ -822,17 +822,17 @@ def guide_pages():
         (
             kind,
             notes[kind],
-            " / ".join(str(enc.first_round(kind, level)) for level in range(3)),
+            " / ".join(str(enc.first_round(kind, level)) for level in range(4)),
             str(cost),
         )
         for kind, cost in sorted(enc.BASE.items(), key=lambda item: item[1])
     ]
     pages["Foes 1"], pages["Foes 2"] = enemies[:7], enemies[7:]
-    pages["Bosses"] = [(k, v[3], str(v[1]), str(v[0])) for k, v in enc.BOSSES.items()]
+    pages["Bosses"] = [(enc.TITLES[k][0], v[3], str(v[1]), str(v[0])) for k, v in enc.BOSSES.items()]
     pages["Bosses"].append(
         (
-            "Thamiel",
-            "Enter ring to wake. Colored demons call 4 bats per slam.",
+            enc.TITLES["Thamiel"][0],
+            "Defeat Vorgrim first. Dodge returning flames and break the guard.",
             "Optional",
             "Hall",
         )

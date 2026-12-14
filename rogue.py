@@ -17,7 +17,7 @@ import pygame as pg
 
 DIR = (1, -1, 1j, -1j)
 LOOT = {"Coin": "#f6c859", "Blood": "#d34d48", "Bone": "#f7ecdb", "Artifact": "#b997ff"}
-HP = {"Mimic": 6, "Demon": 1, "Slime": 1, "Skeleton": 2, "Big Demon": 5}
+HP = {"Mimic": 6, "Demon": 1, "Slime": 1, "Skeleton": 2, "Big Demon": 15}
 
 
 XP = {"Mimic": 40, "Slime": 6, "Demon": 10, "Skeleton": 16, "Big Demon": 45}
@@ -69,6 +69,12 @@ class Enemy:
             2 if self.boss or self.kind == ritual.KIND else 1
         )
         self.phase = 1
+        self.guards_due = 0
+        self.rate = 1
+        self.intro = 0
+        self.awake = False
+        self.last_health = self.trail_health = 1.0
+        self.flash_until = self.trail_until = 0
         self.combo = []
         self.cast = ""
         self.mark = self.pos
@@ -413,6 +419,30 @@ class Ascent(Build):
         self.shake = 0.7
         return True
 
+    def demon_guards(self, boss):
+        room = self.map.rooms[boss.room]
+        rarity = ("Red", "Orange", "Yellow", "Blue")[sum(
+            self.threat >= n for n in (1000, 10000, 100000))]
+        sites = [z + 0.5 + 0.5j for z in room.floor]
+        random.shuffle(sites)
+        for pos in sites:
+            tiles = {pos + dx + dy for dx in (-0.5, 0.5) for dy in (-0.5j, 0.5j)}
+            if not tiles <= room.floor or any(
+                not self.clear(z) or z in self.g.fire or z in self.g.bombs
+                or z in room.thresholds for z in tiles
+            ):
+                continue
+            if any(abs(p.pos - pos) < 3 for p in self.alive()):
+                continue
+            if any(abs(f.pos - pos) < f.radius + 1 for f in self.foes):
+                continue
+            self.foes.append(Enemy("Big Demon", pos, room=boss.room,
+                                   rarity=rarity, cooldown=1, rally=boss))
+            boss.guards_due -= 1
+            if not boss.guards_due:
+                break
+        boss.guard_retry = self.elapsed + 0.5
+
     def slam(self, e):
         def inside(z):
             v = z - e.pos
@@ -420,7 +450,7 @@ class Ascent(Build):
 
         for p in self.alive():
             if inside(p.pos):
-                self.hurt(p, 2 * e.stats.damage, e)
+                self.hurt(p, e.power if e.boss else 2 * e.stats.damage, e)
         for z in list(self.g.crates):
             if inside(z):
                 self.break_box(z)
@@ -439,8 +469,17 @@ class Ascent(Build):
             e.rally = None
         if self.map.vault.state == "fight" and e.kind != "Mimic":
             return
-        if not (e.rally or e.cast or e.rush or e.volley or e.windup) and distance > 11:
+        if not (e.awake or e.rally or e.cast or e.rush or e.volley or e.windup) and distance > 11:
             return
+        if e.boss or e.kind == ritual.KIND:
+            e.awake = True
+            if e.phase == 4 and self.g.level == 3 and pg.mixer.get_init() and pg.mixer.music.get_busy():
+                if int(self.elapsed * 3) != int((self.elapsed - dt) * 3):
+                    self.g.sound(98 if int(self.elapsed * 3) % 2 else 73)
+            if e.intro > 0:
+                e.intro = max(0, e.intro - dt)
+                return
+            tactics.phase_change(self, e)
         e.slow -= dt
         e.swing -= dt
         e.wait -= dt
@@ -459,37 +498,23 @@ class Ascent(Build):
             if e.cry > 0:
                 e.cry -= dt
                 return
-            if e.boss and self.map.rooms[e.room].reserve:
-                e.roar -= dt
-            else:
-                e.roar = 0
-            if (
-                e.boss
-                and self.map.rooms[e.room].reserve
-                and e.roar <= 0
-                and not e.windup
-            ):
-                e.roar = 16 if self.summon(e) else 1
-                if e.cry > 0:
-                    return
+            if e.guards_due and self.elapsed >= getattr(e, "guard_retry", 0):
+                self.demon_guards(e)
+            e.rate = (1, 1.5, 1.8, 1.8)[e.phase - 1]
+            if e.combo:
+                tactics.start(e, e.combo.pop(0), target.pos, 0.48)
+                return
             if e.windup:
                 e.windup = max(0, e.windup - dt)
                 if not e.windup:
                     e.swing = 0.33
-                    if e.ranged:
-                        self.waves.append(
-                            (e.pos, e.facing, 0.42, 2 * e.stats.damage, e)
-                        )
-                        self.g.sound("quake")
-                        self.shake = 0.3
-                    else:
-                        self.slam(e)
+                    self.slam(e)
                     if "Enraged" in e.mods:
                         self.fields.append(
                             tactics.Field("Fire", e.pos + e.facing, 0.9, 0.7, 1.5, e)
                         )
                     e.exposed = 1.3
-                    e.cooldown = 1.7 if e.phase == 1 else 1.3
+                    e.cooldown = 1.7 / e.rate
                 return
         e.replan -= dt
         if e.kind != "Slime" and e.replan <= 0 and e.pos.imag >= 1:
@@ -497,11 +522,19 @@ class Ascent(Build):
             e.replan = 0.15
         if e.goal is None:
             e.facing = unit(diff)
-            if axe and distance <= 6 and e.cooldown <= 0:
-                e.ranged = distance > 2
-                e.windup = (1.1 if e.ranged else 0.78) + (0.3 if e.echo else 0)
-                self.hint = "Dodge sideways!" if e.ranged else "Axe slam!"
+            if axe and e.cooldown <= 0 and distance <= 2:
+                e.windup = 0.78 / e.rate
+                self.hint = "Axe slam!"
                 self.hint_time = e.windup
+                return
+            if e.kind == encounters.VORGRIM and e.cooldown <= 0 and distance <= 9:
+                extra = 2 if self.g.level == 3 else 0
+                if e.phase >= 3:
+                    e.rays = tactics.fan(random.choice(DIR), 8 + extra, 270)
+                    e.combo = ["Fireballs"] * (2 if extra and e.phase == 4 else 1)
+                else:
+                    e.rays = tactics.fan(unit(diff), 3 + extra, 60 * e.phase)
+                tactics.start(e, "Fireballs", target.pos, 1.1 / e.rate)
                 return
             if e.kind == "Skeleton" and distance < 7 and e.cooldown <= 0:
                 if all(cell(e.pos + diff * j / 24) in self.g.floor for j in range(25)):
@@ -561,7 +594,8 @@ class Ascent(Build):
             * (1.2 if "Enraged" in e.mods else 1)
             * dt
             * (0.55 if e.slow > 0 else 1)
-            * (0.85, 1, 1.15)[self.g.level]
+            * (0.85, 1, 1.15, 1.15)[self.g.level]
+            * (1.3 if e.kind == encounters.VORGRIM and e.phase >= 2 else 1)
         )
         dist = min(step, abs(e.goal - e.pos))
         move = unit(e.goal - e.pos) * dist
@@ -695,7 +729,7 @@ class Ascent(Build):
                 if loot == "Blood" and random.random() >= .1:
                     loot = None
                 if loot:
-                    self.loot.extend([(e.pos, loot)] * e.drops)
+                    self.loot.extend([(e.pos, loot)] * encounters.loot_count(e.drops, g.level))
                 continue
             self.update_enemy(e, dt)
         shots = []
@@ -719,7 +753,8 @@ class Ascent(Build):
                     self.bone_hit(m)
                 continue
             for p in self.alive():
-                if abs(z - p.pos) < 0.5:
+                large = source and source.kind == encounters.VORGRIM and source.phase >= 3
+                if abs(z - p.pos) < (0.65 if large else 0.5):
                     if p.ward and (not source or source.kind != "Wisp"):
                         p.ward = False
                     else:
@@ -842,7 +877,9 @@ class Ascent(Build):
                     s, col, [(x, y - 14), (x + 10, y + 3), (x, y + 12), (x - 10, y + 3)]
                 )
         for z, v, _, _, source in self.shots:
-            if source and source.kind == ritual.KIND:
+            if source and source.kind in (ritual.KIND, encounters.VORGRIM):
+                if source.kind == encounters.VORGRIM and source.phase >= 3:
+                    pg.draw.circle(s, "#ea4026", xy(z), 19)
                 for offset, radius, col in (
                     (0.07, 8, "#cc462b"),
                     (0.03, 12, "#ff852c"),
@@ -876,6 +913,8 @@ class Ascent(Build):
                 arc(e.pos, e.facing, "#ff754c", 4)
             x, y = xy(e.pos)
             if -100 < y < s.get_height() + 100:
+                if e.phase == 4 and self.g.level == 3:
+                    pg.draw.circle(s, "#ff5145", (x, y), 35 + round(7*math.sin(10*self.elapsed)), 3)
                 heraldry.aura(s, x, y, e, self.elapsed)
                 if e.cast == "Leap":
                     x, y = xy(e.mark + (e.pos - e.mark) * e.timer / e.duration)
@@ -1039,6 +1078,8 @@ def bars(s, g, xy, colors, scale=1):
         if e.kind == "Mimicling" and not e.revealed:
             continue
         heraldry.tags(s, x, y, e)
+        if e.boss or e.kind == ritual.KIND:
+            continue
         bar(
             e.pos,
             e.hp / e.maxhp,
@@ -1054,3 +1095,54 @@ def bars(s, g, xy, colors, scale=1):
     for i, p in enumerate(g.players):
         if p.alive:
             bar(p.pos, p.hp / p.build.maxhp, 49, colors[i], 65 if p.build.holy else 53)
+
+
+def boss_bars(s, run, font):
+    active = [e for e in run.foes if e.awake and e.hp > 0]
+    for index, e in enumerate(active):
+        title, color = encounters.TITLES[e.kind]
+        y = 5 + index * 46
+        now = run.elapsed
+        last = e.phase == 4 and run.g.level == 3
+        pulse = last and math.sin(10 * now) > 0
+        edge = "white" if now < e.flash_until else "#ff5049" if pulse else color
+        pg.draw.rect(s, "#17141d", (208, y, 524, 44))
+        name = font(24).render(title, True, "#ff665c" if pulse else "white")
+        s.blit(name, name.get_rect(center=(470, y + 13)))
+        pg.draw.rect(s, edge, (219, y + 25, 502, 15), 2)
+        fraction = min(1, e.hp / e.maxhp)
+        if fraction < e.last_health:
+            e.trail_health = e.last_health
+            e.trail_until = now + 0.4
+        e.last_health = fraction
+        fade = max(0, (e.trail_until - now) / 0.4)
+        width = round(496 * fraction)
+        trail = round(496 * (fraction + fade * (e.trail_health - fraction)))
+        pg.draw.rect(s, "white", (222, y + 28, trail, 9))
+        pg.draw.rect(s, color, (222, y + 28, width, 9))
+        for x in (216, 724):
+            pg.draw.polygon(s, edge, [(x-6,y+32), (x,y+23), (x+6,y+32), (x,y+41)])
+            side = -1 if x < 470 else 1
+            if e.kind == encounters.VORGRIM:
+                pg.draw.polygon(s, edge, [(x, y+34), (x+side*10, y+28), (x+side*14, y+13), (x+side*4, y+25)])
+            elif e.kind == "Slime King":
+                pg.draw.circle(s, edge, (x, y+40), 4)
+            elif e.kind == "Bone Emperor":
+                pg.draw.circle(s, edge, (x, y+30), 8)
+                for dx in (-3, 3):
+                    pg.draw.circle(s, "#17141d", (x+dx, y+30), 2)
+            elif e.kind == "The Forgotten Knight":
+                pg.draw.lines(s, edge, False, [(x+i*4, y+18+7*(i%2)) for i in range(-2,3)], 3)
+            elif e.kind == "Dungeon Heart":
+                pg.draw.circle(s, edge, (x, y+32), 9 + round(2*math.sin(7*now)), 2)
+            elif e.kind == "The Abyss Lord":
+                pg.draw.ellipse(s, edge, (x-10, y+26, 20, 12))
+                pg.draw.ellipse(s, "#17141d", (x-2, y+27, 4, 10))
+            else:
+                for dy in (0, 5, 10):
+                    pg.draw.line(s, edge, (x,y+30+dy), (x+side*(18-dy),y+18+dy), 3)
+        if e.intro:
+            if e.kind == ritual.KIND:
+                color = pg.Color("#ffd95c").lerp(pg.Color("#a677cb"), 1 - e.intro/2)
+            banner = font(40).render(title, True, color, "#17141d")
+            s.blit(banner, banner.get_rect(center=(470, 320 + index*42)))
