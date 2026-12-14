@@ -1,3 +1,4 @@
+import os
 import attire, character
 import forge, dungeon
 import rogue, advanced, echo
@@ -1270,7 +1271,16 @@ def direction(pad):
     return stick / magnitude * min(1, (magnitude - inner) / (outer - inner))
 
 
+def configure_controllers():
+    # SDL decides whether to combine Joy-Cons during joystick initialization.
+    os.environ.setdefault("SDL_JOYSTICK_HIDAPI_JOY_CONS", "1")
+    os.environ.setdefault("SDL_JOYSTICK_HIDAPI_COMBINE_JOY_CONS", "0")
+    os.environ.setdefault("SDL_JOYSTICK_HIDAPI_VERTICAL_JOY_CONS", "0")
+    os.environ.setdefault("SDL_GAMECONTROLLER_USE_BUTTON_LABELS", "0")
+
+
 def main():
+    configure_controllers()
     font.cache_clear()
     tone.cache_clear()
     pg.mixer.pre_init(44100, -16, 1)

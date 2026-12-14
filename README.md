@@ -30,11 +30,13 @@ Open **Field Guide** from the main menu or while paused to browse effects, rank 
 
 ## Original Switch Joy-Cons on Windows
 
-Pair each Joy-Con with the PC over Bluetooth before launching. For one player using both halves together, use Play.bat with SDL’s default pairing. For separate players, double-click **Play Joy-Cons.bat**. Hold each controller sideways with SL and SR on top. Check that the lobby shows two controllers and join separately.
+Connect the PS4 controller by USB or Bluetooth and pair each Joy-Con separately with Windows over Bluetooth. Open **Play.bat** as usual. Bogue treats each Joy-Con as a separate sideways controller by default. Hold each with SL and SR on top.
 
-With the sideways launcher, use the face buttons by position as you hold the controller. Bottom joins, confirms and drops bombs. Right dashes or goes back. Hold left for your class skill. Top rerolls in the shop. Use Minus on the left Joy-Con or Plus on the right to start, pause or finish shopping.
+Choose Classic or Rogue. The lobby should show three controllers. Press Cross on the PS4 controller and the bottom face button on each sideways Joy-Con to join. Once three players have joined, press Options, Minus or Plus to start.
 
-If both halves still control one player, close any controller software that combines them into a virtual gamepad and restart with the sideways launcher. These settings apply to the Python game only.
+On a sideways Joy-Con, the bottom face button confirms and drops bombs. Right dashes or goes back. Hold left for your class skill. Top rerolls in the shop. Minus or Plus also pauses and finishes shopping.
+
+If Windows exposes only one virtual controller for both halves, close the software combining them and restart Bogue. To deliberately use both halves as one controller, open **Play Paired Joy-Cons.bat** instead. These defaults apply to the Python game only.
 
 ## Movement, bots and audio
 

@@ -21,3 +21,27 @@ class JoyConTests(unittest.TestCase):
 
     def test_other_controllers_keep_original_curve(self):
         self.assertAlmostEqual(direction(pad("Xbox", 8192, 0)).real, .0625)
+
+    def test_default_split_and_optional_pairing(self):
+        import os
+        from unittest.mock import patch
+        from bogue import configure_controllers
+
+        combine = "SDL_JOYSTICK_HIDAPI_COMBINE_JOY_CONS"
+        with patch.dict(os.environ, clear=True):
+            configure_controllers()
+            self.assertEqual(os.environ[combine], "0")
+            self.assertEqual(os.environ["SDL_JOYSTICK_HIDAPI_VERTICAL_JOY_CONS"], "0")
+            self.assertEqual(os.environ["SDL_GAMECONTROLLER_USE_BUTTON_LABELS"], "0")
+            os.environ[combine] = "1"
+            configure_controllers()
+            self.assertEqual(os.environ[combine], "1")
+
+    def test_three_independent_sticks(self):
+        pads = [
+            pad("PS4 Controller", 16384, 0),
+            pad("Joy-Con (L)", 0, -30000),
+            pad("Joy-Con (R)", -30000, 0),
+        ]
+        self.assertAlmostEqual(direction(pads[0]), 0.375)
+        self.assertEqual([direction(p) for p in pads[1:]], [-1j, -1])
