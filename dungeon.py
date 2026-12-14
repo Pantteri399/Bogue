@@ -152,12 +152,15 @@ def boss_cues(r, s, xy):
                 pg.draw.line(
                     s, "#ff8557", xy(e.pos + v), xy(e.pos + v + 6 * e.facing), 5
                 )
-            pg.draw.circle(s, "#ffc174", end, 34, 4)
+            for j in range(1,7):
+                tip = e.pos + e.facing*j
+                pg.draw.lines(s, "#ffc174", False,
+                              [xy(tip+e.facing*a) for a in (-.3+.38j,0,-.3-.38j)], 4)
     for z, d, t, _, _ in r.waves:
         for i in range(5):
             p = z + d * (0.42 - t) * 14 - i * 0.22 * d
-            pg.draw.circle(s, "#ff762e", xy(p), 34 - i * 4, 5)
-            pg.draw.circle(s, "#ffda80", xy(p), 17 - i * 3)
+            pg.draw.lines(s, "#ff762e" if i else "#ffda80", False,
+                          [xy(p+d*a) for a in (-.4+.82j,-.1+.5j,-.2+.22j,0,-.2-.22j,-.1-.5j,-.4-.82j)], 9-i)
 
 
 @lru_cache(32)

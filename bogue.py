@@ -333,6 +333,8 @@ class Game:
             p.dash_time = 0
             if direction:
                 p.facing = direction / abs(direction)
+                if not p.stunned and p.charge >= forge.deployment(p.build):
+                    self.walk(p, direction / max(1, abs(direction)) * p.travel_distance(dt) * speed * .2)
             return
         if self.run and seat in self.dash_requests:
             self.dash_requests.remove(seat)
@@ -911,7 +913,7 @@ def draw(s, g, pads):
         text("Esc / B back", 158, 674, 23, muted)
         text(
             (
-                f"<   {LEVELS[g.level]}   /   Starting threat {encounters.threat(1, g.level)}   >"
+                f"<   {LEVELS[g.level]}   /   Starting threat {encounters.threat(1, g.level, len(g.seats))}   >"
                 if g.rogue
                 else f"<   Bots   {LEVELS[g.level]}   >"
             ),

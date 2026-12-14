@@ -166,10 +166,10 @@ def ground(r, s, xy):
     if r.dimension:
         s.fill("#05030d")
         center = xy(r.dimension.center)
-        for radius in range(330, 0, -6):
+        for radius in range(450, 0, -6):
             shade = radius // 14
             pg.draw.circle(s, (shade, shade // 2, shade * 2 + 8), center, radius)
-        for radius in (327, 331):
+        for radius in (447, 449):
             pg.draw.circle(s, "#675499", center, radius, 2)
     for z in r.flood:
         x, y = xy(z)

@@ -134,7 +134,7 @@ def deploy(room, enemy, active, blocked, players, others=()):
             room=room.number,
         )
         if e.echo:
-            encounters.scale_boss(e, room.round_number, room.level)
+            encounters.scale_boss(e, room.round_number, room.level, room.budget)
         batch.append(e)
         room.pending.pop(0)
         slots -= 1
@@ -142,9 +142,9 @@ def deploy(room, enemy, active, blocked, players, others=()):
     return batch
 
 
-def populate(room, enemy, number, boss, defeated=(), level=0):
+def populate(room, enemy, number, boss, defeated=(), level=0, players=1):
     room.round_number, room.level = number, level
-    room.budget = encounters.threat(number, level)
+    room.budget = encounters.threat(number, level, players)
     room.cap = min(12, max(5, room.bounds.w * room.bounds.h // 40))
     room.style = random.choice(encounters.STYLES)
     if (
@@ -171,7 +171,7 @@ def populate(room, enemy, number, boss, defeated=(), level=0):
         )
         room.guards.append(boss_unit)
         encounters.configure_boss(boss_unit, level)
-        encounters.scale_boss(boss_unit, number, level)
+        encounters.scale_boss(boss_unit, number, level, room.budget)
         if kind == "Slime King":
             advanced.twins(room, boss_unit)
         room.add = {
@@ -196,7 +196,7 @@ def populate(room, enemy, number, boss, defeated=(), level=0):
         )
         room.guards.append(rematch)
         encounters.configure_boss(rematch, level)
-        encounters.scale_boss(rematch, number, level)
+        encounters.scale_boss(rematch, number, level, room.budget)
         if spec.kind == advanced.KING:
             advanced.twins(room, rematch)
         for e in room.guards:
@@ -418,7 +418,7 @@ class Chambers:
                     r.round,
                     room.number == self.last and r.round % 5 == 0,
                     available,
-                    r.g.level,
+                    r.g.level, len(r.g.seats),
                 )
                 if any(e.kind in encounters.BOSSES for e in room.guards + room.pending):
                     available = ()

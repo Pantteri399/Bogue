@@ -16,11 +16,11 @@ CLASSES = {
     "Alchemist": "Bombs slow 1s / frost nova for 1, slow 3s (6s)",
     "Warden": "+1 HP / heal 15% max HP and shield party 2s (9s)",
     "Scout": "3 dashes / throw stones and sprint to reveal secrets (8s)",
-    "Machinegunner": "Hold still to deploy (1.5s). Aim with movement.",
+    "Machinegunner": "Deploy standing still, then move at 20% while firing.",
 }
 
 HOLY_TRAITS = {
-    "Machinegunner": "Double damage, piercing rounds and half deployment time",
+    "Machinegunner": "+20% volley damage. Defeat Orrin for full power.",
     "Demolitionist": "2x bombs and fuse, +75% damage, red blasts, +40% burst (5s)",
     "Engineer": "Fire turret shoots every 0.8s for 2 base damage",
     "Knight": "Radiant sword reaches 30% farther",
@@ -550,7 +550,7 @@ class ScoutThrow:
 
 def deployment(b):
     return (1.5 - 0.5 * b.ranks["Quick mount"] - 0.25 * b.ranks["Warm start"]) / (
-        1 + b.holy
+        1 + b.void
     )
 
 
@@ -569,7 +569,8 @@ def machinegun(r, p, dt, down):
         p.fire_delay -= dt
     elif k["Blast shield"]:
         p.guard = max(p.guard, 1)
-    rate = 7 * (
+    awakened = b.void or getattr(r, "orrin_defeated", False)
+    rate = (7 if awakened else 5) * (
         1
         + b.attack_bonus
         + 0.3 * b.mastery
@@ -581,7 +582,9 @@ def machinegun(r, p, dt, down):
         p.fire_delay += 1 / rate
         p.volleys += 1
         damage = (
-            (1 + attack_bonus(r, b) + k["Heavy rounds"]) * b.damage_scale * (1 + b.holy)
+            (1 + b.blessings.count("Might") + k["Heavy rounds"]
+             + (bonus(r, b) if awakened else 0))
+            * b.damage_scale * (2 if awakened else 1.2 if b.holy else 1)
         )
         if k["Tracers"] and not p.volleys % 5:
             damage *= 3
@@ -597,7 +600,7 @@ def machinegun(r, p, dt, down):
                     damage,
                     8 + 4 * k["Long sight"],
                     bool(k["Bank shot"]),
-                    bool(b.holy or k["Through shot"]),
+                    bool(awakened or k["Through shot"]),
                     bullet=True,
                     chill=bool(k["Chill rounds"]),
                     execute=bool(k["Execution"]),
@@ -1130,7 +1133,7 @@ def guide_pages():
     pages["Bosses"].append(
         (
             enc.TITLES["Orrin"][0],
-            "Bomb on Orange+ Thamiel portal. Dodge sentries and alternating lanes.",
+            "Blue+ Thamiel portal. Move inward when Orrin reaches half HP.",
             "Optional",
             "Void",
         )

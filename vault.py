@@ -266,7 +266,7 @@ class Vault:
                 continue
             for p in living:
                 if abs(z - p.pos) < 0.43:
-                    r.hurt(p)
+                    r.hurt(p, 1, self.boss)
                     break
             else:
                 shots.append((z, v))
@@ -337,6 +337,7 @@ class Vault:
                 pg.draw.line(s, "#b85c4a", (x + dx, y - 30), (x + dx, y + 30), 5)
         for z, v in self.shots:
             x, y = xy(z)
+            pg.draw.line(s, "#c98c43", xy(z - .08*v), (x,y), 6)
             pg.draw.circle(s, "#434852", (x, y), 11)
             pg.draw.circle(s, "#eef5ff", (x, y), 9)
             pg.draw.circle(s, "#8d9daf", (x, y), 6, 2)

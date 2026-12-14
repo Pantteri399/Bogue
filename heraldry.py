@@ -16,73 +16,145 @@ def ring(s, point, radius, color):
     pg.draw.circle(s, color, point, radius, 4)
 
 
+def rays(n, angle=0):
+    for i in range(n):
+        a = angle + math.tau*i/n
+        yield complex(math.cos(a), math.sin(a))
+
+
+def point(z):
+    return round(z.real), round(z.imag)
+
+
+def silk(s, center, radius, growth):
+    c = complex(*center)
+    tips = [d*radius for d in rays(11, .13)]
+    for tip in tips:
+        pg.draw.aaline(s, "#ded6fa", center, point(c+tip*growth))
+    for j in range(1, 6):
+        scale = growth*j/5
+        for a,b in zip(tips, tips[1:]+tips[:1]):
+            strand = [point(c+scale*(a+(b-a)*t)*(1-.13*math.sin(math.pi*t)))
+                      for t in (0,.25,.5,.75,1)]
+            pg.draw.aalines(s, "#c8bddf", False, strand)
+        pg.draw.circle(s, IVORY, point(c+scale*tips[j*2]), 2)
+
+
+def impact(s, center, radius, progress, color, kind):
+    c = complex(*center)
+    teeth = kind in ("Snap", "Fang trap")
+    for j,d in enumerate(rays(16)):
+        tip = radius * (.74 if teeth else .91)
+        root = c + d*radius
+        pg.draw.polygon(s, IVORY if teeth else color,
+                        [point(root+d*5j), point(c+d*tip), point(root-d*5j)])
+        if j%2 == 0:
+            z = c+d*radius*(1-progress)
+            pg.draw.line(s, GOLD, point(z), point(z+d*8), 3)
+    if kind in ("Dig","Erupt","Sinkhole","Leap","Ritual slam","Merge","Slam"):
+        for d in rays(7):
+            pg.draw.lines(s, "#ffa36b", False, [point(c+d*radius*progress*t)
+                          for t in (.1,.38+.1j,.6-.04j,.89)], 3)
+
+
+def lob(s, origin, target, progress):
+    z = origin + (target-origin)*progress
+    x,y = point(z)
+    pg.draw.ellipse(s, "#231622", (x-15,y-6,30,12))
+    y -= round(105*4*progress*(1-progress))
+    pg.draw.lines(s, "#ce975b", False, [(x,y-13),(x+3,y-25),(x+13,y-28)], 4)
+    for d in rays(6, progress*15):
+        pg.draw.line(s, GOLD, (x+13,y-28), point(complex(x+13,y-28)+d*9), 2)
+    pg.draw.circle(s, INK, (x,y), 19)
+    pg.draw.circle(s, "#4e4656", (x,y), 16)
+    pg.draw.circle(s, "#bfbaca", (x-6,y-6), 5)
+    pg.draw.arc(s, RED, (x-14,y-14,28,28), 3.6,6,4)
+
+
+def missile(s, center, velocity, kind, clock):
+    c = complex(*center)
+    d = velocity / (abs(velocity) or 1)
+    color = {"Spider":"#a2ed59", "Necromancer":"#70ffbc", "Charger":"#ffa649",
+             "Big Demon":"#ff562b", "Wisp":"#87ecff", "Bat":"#e6a1ff",
+             "Shield Skeleton":"#ffd28c", "Pack Howler":"#ffdebc"}.get(kind, "#e29bfc")
+    for j in range(5,0,-1):
+        pg.draw.circle(s,color,point(c-d*j*6+d*3j*math.sin(clock*20+j)),7-j)
+    if kind in ("Bat","Pack Howler"):
+        for j in range(3):
+            pg.draw.lines(s,color,False,[point(c+d*(a-6*j)) for a in (-13j,8,13j)],3)
+    elif kind in ("Spider","Big Demon"):
+        pg.draw.circle(s,color,center,12)
+        pg.draw.circle(s,IVORY,point(c-4j),4)
+    else:
+        pg.draw.polygon(s,color,[point(c+d*a) for a in (17,10j,-11,-10j)])
+        pg.draw.line(s,IVORY,point(c-d*7),point(c+d*11),4)
+
+
 def tells(r, s, xy):
     for f in r.fields:
-        color = {
-            "Ice": "#76eaff",
-            "Web": "#c3c0d0",
-            "Skill": (
-                GOLD
-                if f.kind == "Skill" and f.source and f.source.build.holy
-                else "#7affd9"
-            ),
-            "Bolt": "#b499ff",
-            "Pull": IVORY,
-        }.get(f.kind, RED)
-        x, y = xy(f.pos)
-        rad = round(f.radius * 60)
-        ring(s, (x, y), rad, color if f.delay <= 0 else GOLD)
+        center = xy(f.pos)
+        rad = round(f.radius*60)
+        if f.kind == "Web":
+            silk(s, center, rad, 1)
+            continue
+        if f.kind == "Skill":
+            ring(s, center, rad, GOLD if f.source and f.source.build.holy else "#7affd9")
+            continue
+        color = {"Ice":"#80eeff","Bolt":"#d7abff","Pull":IVORY}.get(f.kind,RED)
+        impact(s, center, rad, max(0,1-f.delay/1.6), color, f.kind)
         if f.delay > 0:
-            pg.draw.circle(
-                s, color, (x, y), max(2, int(rad * min(1, f.delay / 1.6))), 3
-            )
-        elif f.kind != "Skill":
-            for j in range(8):
-                a = j * math.pi / 4 + r.elapsed * (f.kind != "Web")
-                pg.draw.line(
-                    s, color, (x, y), (x + rad * math.cos(a), y + rad * math.sin(a)), 2
-                )
-            if f.kind == "Web":
-                pg.draw.circle(s, color, (x, y), rad // 2, 2)
+            continue
+        for j,d in enumerate(rays(12, r.elapsed if f.kind=="Pull" else 0)):
+            z = complex(*center)+d*rad*(.45+.32*math.sin(j*8+r.elapsed*4))
+            if f.kind == "Pull":
+                pg.draw.lines(s, IVORY, False, [point(z+d*t) for t in (9+6j,0,9-6j)],3)
+            elif f.kind in ("Ice","Bolt"):
+                pg.draw.lines(s, color, False, [point(z+d*t) for t in (-12,4j,6-4j,15)],3)
+            elif f.kind != "Slam":
+                pg.draw.polygon(s, RED, [point(z-8),point(z-1j*(20+j%4*5)),point(z+8)])
+                pg.draw.circle(s,GOLD,point(z),5)
     for e in r.foes:
         if not e.cast:
             continue
-        x, y = xy(e.pos)
-        m = xy(e.mark)
-        fraction = e.timer / e.duration
-        if getattr(e, "special", False):
-            if hasattr(e, "targets"):
-                for z in e.targets:
-                    ring(s, xy(z), int(e.area * 60), RED)
-            else:
-                for ray in e.rays:
-                    pg.draw.line(s, GOLD, (x, y), xy(e.pos + ray * 5), 3)
-        elif e.cast in ("Solar fan", "Crossfire", "Pulse", "Bone fan", "Fireballs"):
-            for ray in e.rays:
-                pg.draw.line(s, GOLD, (x, y), xy(e.pos + ray * 4), 3)
-        elif e.cast in ("Dive", "Rush", "Charge", "Orb"):
-            for side in (-1, 1):
-                off = e.facing * 1j * side * (e.radius + 0.35)
-                pg.draw.line(s, RED, xy(e.pos + off), xy(e.mark + off), 4)
-        elif e.cast in ("Swing", "Bash", "Erupt", "Snap", "Howl"):
-            ring(s, (x, y), int(e.area * 60), RED)
-        elif e.cast.startswith("Bones"):
-            sign = -1 if e.cast.endswith("CCW") else 1
-            for i in range(8):
-                a = i * math.pi / 4 + 0.25 * sign * (1 - fraction)
-                pg.draw.line(
-                    s, GOLD, (x, y), (x + 110 * math.cos(a), y + 110 * math.sin(a)), 3
-                )
+        start = complex(*xy(e.pos))
+        progress = min(1,max(0,1-e.timer/e.duration))
+        rad = round(e.area*60)
+        if e.cast == "Web":
+            silk(s,xy(e.mark),rad,progress)
+            pg.draw.aaline(s,IVORY,point(start),xy(e.pos+(e.mark-e.pos)*progress))
+        elif e.cast in ("Swing","Bash"):
+            color = "#ff69c7" if e.kind == "Void Sentry" else RED
+            arc = [e.facing*complex(math.cos(i*math.pi/48),math.sin(i*math.pi/48))
+                   for i in range(-24,25)]
+            pg.draw.lines(s,color,True,[point(start+d*rad) for d in arc],4)
+            pg.draw.lines(s,GOLD,False,[point(start+d*rad*progress) for d in arc],3)
+        elif e.cast in ("Dive","Rush","Charge","Orb","Flame shot"):
+            for j in range(6):
+                z = start+e.facing*abs(e.mark-e.pos)*60*((j+progress)/6)
+                pg.draw.lines(s,RED,False,[point(z+e.facing*t) for t in (-10+13j,0,-10-13j)],4)
+        elif e.cast.startswith("Bones") or e.cast in ("Solar fan","Crossfire","Pulse","Bone fan","Fireballs") or (
+                getattr(e,"special",False) and not hasattr(e,"targets")):
+            directions = rays(8,progress*(.25 if e.cast.endswith("CW") and not e.cast.endswith("CCW") else -.25)) if e.cast.startswith("Bones") else e.rays
+            for d in directions:
+                pg.draw.aaline(s, RED, point(start), point(start+d*240))
+                z = start+d*(28+190*progress)
+                pg.draw.polygon(s,GOLD,[point(z+d*t) for t in (10,-6+5j,-6-5j)])
+        elif e.cast == "Howl":
+            for j in range(3):
+                radius = int(rad*((progress+j/3)%1))+1
+                ring(s,point(start),radius,IVORY)
         elif e.cast != "Vents":
-            ring(s, m, int(e.area * 60), RED)
-            pg.draw.circle(s, GOLD, m, max(2, int(e.area * 60 * fraction)), 3)
-            if e.cast in ("Revive", "Dig", "Lob"):
-                z = e.mark + (e.pos - e.mark) * fraction
-                if e.cast == "Lob":
-                    z -= 1.5j * math.sin(fraction * math.pi)
-                pg.draw.circle(s, GOLD, xy(z), 10)
-                if e.cast == "Revive":
-                    pg.draw.line(s, "#8cffba", (x, y), m, 4)
+            targets = e.targets if getattr(e,"special",False) else [e.mark]
+            for target in targets:
+                dest = complex(*xy(target))
+                impact(s,point(dest),rad,progress,RED,e.cast)
+                if e.cast in ("Lob","Carpet blast"):
+                    lob(s,start,dest,progress)
+                elif e.cast in ("Revive","Dig"):
+                    for i in range(12):
+                        z = start+(dest-start)*((progress+i/12)%1)
+                        pg.draw.circle(s,"#87ffc0" if e.cast=="Revive" else "#b67e51",
+                                       point(z+8j*math.sin(i*2)),5)
 
 
 def aura(s, x, y, e, t):

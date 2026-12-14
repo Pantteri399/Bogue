@@ -82,13 +82,13 @@ Enemies cross planted bombs freely. Demons bite, skeletons throw bones that crac
 | Skeleton | 16 | Bone |
 | Big Demon | 45 | Blood |
 
-XP is credited on defeat. Each level gives one point. The first level costs 20 XP and each subsequent level costs five more. Walk over drops to collect them before leaving. Crates give no coins. Blood-bearing enemies roll a 10% drop chance.
+XP is credited on defeat. Each level gives one point, +4% base health and +0.75% base damage, added linearly. The first level costs 20 XP and each subsequent level costs five more. Walk over drops to collect them before leaving. Crates give no coins. Blood-bearing enemies roll a 10% drop chance.
 
 ## Rogue threat and reinforcements
 
 The HUD shows the full threat budget for each combat room in the round. Hallways and secret vaults have separate rules. Each room buys its own group. A 5-threat room might buy one gray Skeleton, one red Demon or five gray Slimes.
 
-Easy, Normal, Hard and Expert start at 1, 3, 5 and 25 threat. All four converge at 150 on round 5. After round 11, threat grows exponentially to 150,000 at round 30 and continues at that rate.
+Solo starting threat is 1, 3, 5 or 10 on Easy through Expert. Each extra seat adds that starting value to every room budget. Expert multiplies the solo curve by 1.05 per round after the first, compounded before the party bonus. Starting in round 3, Expert enemies get 1.5× health and deal 1.5× damage. The table shows solo Easy.
 
 | Round | Threat | Round | Threat | Round | Threat |
 | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -196,7 +196,7 @@ Thamiel starts with 20, 30, 50 or 75 HP by difficulty before rarity scaling. It 
 
 The upgrade chance starts at 20% and rises linearly toward 100% as threat approaches the next threshold. At exactly 100 threat, Thamiel has an 80% chance of red and a 20% chance of orange.
 
-**Orrin, the Last Echo** awaits behind the portal left by Orange or higher Thamiel. Press Bomb on the portal to take the party to the dark, eleven-tile-wide arena. Orrin and the three-tile Void Sentries inherit Thamiel’s rarity. Two sentries join at 75% and two at 50%. Dodge their 1.5-second swings. At 25%, watch for alternating cardinal and diagonal volleys. Pick up the Void Shard to return. Its bearer gains a violet aura and double the Crucifix damage bonus.
+**Orrin, the Last Echo** awaits behind the portal left by Blue or higher Thamiel. Press Bomb on the portal to take the party to the dark, 15-tile-wide arena. Orrin and the three-tile Void Sentries inherit Thamiel’s rarity. Two sentries join at 75% and two at 50%. Dodge their three-tile forward swings within one second. At half health Orrin summons a rotating perimeter that leaves 11 tiles across the center after a 1.5-second warning. At 25%, watch for alternating cardinal and diagonal volleys. Pick up the Void Shard to return. Its bearer gains a violet aura and double the Crucifix damage bonus.
 
 **Sacred Crucifix** drops once per Thamiel defeat, regardless of rarity. The closest eligible player in pickup range gains Holy Ascension for the rest of the run. Further pickups become spare Crucifixes visible in My Character and the shop. You can pick it up before choosing a class. Each digit of current threat gives +1 damage to your bombs and class skills, including turrets and mines. At 100 threat the bonus is +3. The HUD shows your current bonus.
 
@@ -207,7 +207,7 @@ The upgrade chance starts at 20% and rises linearly toward 100% as threat approa
 | Knight | Radiant sword reaches 2.6 tiles after the dash, up from 2. |
 | Alchemist | Nova reaches one tile farther and slows for two extra seconds. |
 | Warden | Shields last one extra second and heal an extra 0.5 HP. |
-| Machinegunner | Double bullet damage, piercing fire and half deployment time. |
+| Machinegunner | +20% bullet damage. Defeating Orrin unlocks double damage, full Holy scaling, piercing and seven base volleys per second for all Gunners. The shard bearer deploys twice as fast. |
 | Scout | Dash throws a javelin with +35% range and +50% damage. Sprint lasts four seconds and grants one second of protection. |
 
 Wide timber crates occupy two adjacent tiles. A blast on either half breaks the whole crate. Skeleton hits on either half count toward the same two-hit limit.
@@ -272,7 +272,7 @@ Hold **E** on WASD, **Right Ctrl** on arrows or **X** on a controller. Holding r
 | Knight | +10% movement speed | Dash 0.55 tiles and slash one target ahead for 2 damage within two tiles | 1.2s |
 | Alchemist | Bombs slow for 1s | Frost nova deals 1 damage and slows for 3s within three tiles | 6s |
 | Warden | +1 max HP | Heal yourself and allies within three tiles for 15% of each player’s max HP and shield them for 2s | 9s |
-| Machinegunner | Mastery adds one bullet and 30% fire rate per rank | Hold skill to deploy, then aim using movement controls. Release to move. See the Field Guide for all 15 upgrades. | 1.5s deploy |
+| Machinegunner | Mastery adds one bullet and 30% fire rate per rank | Hold skill to deploy, then aim using movement controls. Move at 20% speed while firing five base volleys per second. Release for full speed. See the Field Guide for all 15 upgrades. | 1.5s deploy |
 | Scout | +1 tile pickup range and a stone thrown on every dash | Sprint 55% faster for 3s and reveal the secret entrance if present | 8s |
 
 Turrets require their Engineer within three tiles. Turrets and mines last until replaced or the round ends. The default limit is one turret and Minefield allows up to three mines. Devices belong to their builder. A Warden can protect teammates during a retreat, but fallen teammates still return only on the next round.

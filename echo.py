@@ -33,16 +33,16 @@ class Dimension:
         r.left = r.top = 0
         r.g.floor = {
             self.center + complex(x, y)
-            for x in range(-5, 6)
-            for y in range(-5, 6)
-            if math.hypot(x, y) <= 5.5
+            for x in range(-7, 8)
+            for y in range(-7, 8)
+            if math.hypot(x, y) <= 7.5
         }
         for i, p in enumerate(r.alive()):
             p.pos = self.center + complex(i - 1.5, 4)
             p.immune = 2
         e = r.map.enemy(BOSS, self.center, rarity=rarity, boss=True)
         e.hp = e.maxhp = 2 * (20, 30, 50, 75)[r.g.level] * e.stats.health
-        encounters.scale_boss(e, r.round, r.g.level)
+        encounters.scale_boss(e, r.round, r.g.level, r.threat)
         e.power = 1.25 * (1, 1.5, 2, 2.5)[r.g.level] * e.stats.damage
         e.intro = 1.5
         e.squads = e.lane = 0
@@ -72,7 +72,25 @@ def enter(r, p):
     return False
 
 
+def orbit(e):
+    elapsed = e.enrage
+    radius = 7.5 - min(1, elapsed / 1.5)
+    for i in range(32):
+        yield e.pos + cmath.rect(radius, i * math.tau / 32 + elapsed * .72)
+
+
 def attack(r, e, dt):
+    if e.hp <= e.maxhp / 2:
+        if not hasattr(e, "enrage"):
+            e.enrage = 0
+            r.hint, r.hint_time = "Orrin enrages! Move inward", 2
+            r.g.sound("roar")
+        e.enrage += dt
+        if e.enrage >= 1.5:
+            for p in r.alive():
+                if any(abs(p.pos - z) <= 1 for z in orbit(e)):
+                    r.hurt(p, e.power, e)
+
     while e.squads < min(2, e.phase - 1):
         for sign in (-1, 1):
             z = e.pos + 3 * sign * (1j if e.squads else 1)
@@ -108,6 +126,8 @@ def attack(r, e, dt):
 
 def sentry(r, e, target, dt):
     delta = target.pos - e.pos
+    if e.swing > 0:
+        return
     if e.cast:
         e.timer -= dt
         if e.timer <= 0:
@@ -118,13 +138,13 @@ def sentry(r, e, target, dt):
             e.cast = ""
             e.swing = 0.32
             e.cooldown = 2
-    elif abs(delta) <= 2.9:
+    elif abs(delta) <= 3:
         if e.cooldown <= 0:
-            tactics.start(e, "Swing", target.pos, 1.5, 3)
+            tactics.start(e, "Swing", target.pos, 1.0, 3)
     else:
         e.facing = tactics.unit(delta)
         z = e.pos + e.facing * dt * e.stats.speed
-        if abs(z - r.dimension.center) <= 4:
+        if abs(z - r.dimension.center) <= 5.9:
             e.pos = z
 
 
@@ -140,20 +160,36 @@ def sprite(s, x, y, e, t):
         for sign in (-1, 1):
             pg.draw.ellipse(s, "#dccfff", (x + sign * 16 - 4, y - 8, 8, 17))
         return
-    pg.draw.circle(s, e.stats.color, (x, y), 87, 5)
-    pg.draw.polygon(
-        s,
-        "#241639",
-        [
-            (x - 72, y - 52),
-            (x, y - 82),
-            (x + 72, y - 52),
-            (x + 54, y + 65),
-            (x - 54, y + 65),
-        ],
-    )
-    pg.draw.rect(s, "#080613", (x - 38, y - 53, 76, 65), border_radius=18)
-    pg.draw.line(s, "#da92ff", (x - 24, y - 25), (x + 24, y - 25), 6)
-    d = e.facing * cmath.rect(1, e.swing * 9 - 1.4 if e.swing else 0)
-    for color, w in (("#582e88", 18), ("#dfbaff", 7)):
-        pg.draw.line(s, color, (x, y), (x + d.real * 140, y + d.imag * 140), w)
+    # Layered indigo mantle with a recessed mask and ruby clasps.
+    bob = round(4 * math.sin(t * 3))
+    y += bob
+    for side in (-1, 1):
+        for j in range(3):
+            u = x + side * (44 + j * 9)
+            v = y - 22 + j * 29
+            pg.draw.ellipse(s, "#120650", (u-29, v-33, 58, 76))
+            pg.draw.arc(s, "#4328cb", (u-28, v-32, 56, 68), .3, 3, 6)
+        pg.draw.circle(s, "#ce0873", (x+side*64, y+5), 7)
+    pg.draw.ellipse(s, "#25109b", (x-59,y-81,118,148))
+    pg.draw.ellipse(s, "#100544", (x-51,y-64,102,131))
+    pg.draw.ellipse(s, "#030115", (x-36,y-52,72,97))
+    for j in (-1, 1):
+        pg.draw.line(s, "#ff399d", (x+j*8,y-18), (x+j*23,y-24), 6)
+    for v in (-57,47):
+        pg.draw.polygon(s, "#ed087e", [(x,y+v-14),(x+11,y+v),(x,y+v+14),(x-11,y+v)])
+        pg.draw.circle(s, "#ffa1da", (x-2,y+v-4), 3)
+
+
+def blade(s, xy, e):
+    angle = -math.pi/2 if e.cast else .72
+    if e.swing > 0:
+        angle = math.pi * (.5 - e.swing / .32)
+    d = e.facing * cmath.rect(1, angle)
+    hand = e.pos + d * 1.1
+    def at(a, b=0):
+        return xy(hand + d * complex(a,b))
+    pg.draw.polygon(s, "#9161ff", [at(.1,-.16),at(1.55,-.09),at(1.9),at(1.55,.09),at(.1,.16)])
+    pg.draw.line(s, "#fff0ff", at(.12), at(1.88), 5)
+    pg.draw.line(s, "#ff2789", at(.14,-.33), at(.14,.33), 9)
+    pg.draw.circle(s, "#371ca0", at(-.1), 15)
+    pg.draw.circle(s, "#df4eaa", at(-.1), 7)

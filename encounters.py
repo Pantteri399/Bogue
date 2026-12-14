@@ -6,7 +6,14 @@ import math
 import random
 
 
-def threat(round_number, level=0):
+def threat(round_number, level=0, players=1):
+    base = solo_budget(round_number, level)
+    if level == 3:
+        base = round(base * 1.05 ** (round_number - 1))
+    return base + max(0, players - 1) * (1, 3, 5, 10)[level]
+
+
+def solo_budget(round_number, level):
     if level == 3 and round_number < 5:
         return (10, 35, 85, 125)[round_number - 1]
     if round_number < 5:
@@ -20,9 +27,9 @@ def base_threat(round_number):
     return threat(round_number)
 
 
-def scale_boss(e, number, level):
+def scale_boss(e, number, level, budget=None):
     if number > 5:
-        e.hp = e.maxhp = e.maxhp * (1 + len(str(threat(number, level))))
+        e.hp = e.maxhp = e.maxhp * (1 + len(str(budget if budget is not None else threat(number, level))))
 
 
 BASE = {"Slime": 1, "Demon": 1, "Skeleton": 5, "Big Demon": 20}

@@ -74,7 +74,7 @@ class Shrine:
             KIND, self.center, room=self.number, rarity=rarity, cooldown=1.1, roar=6
         )
         encounters.configure_boss(self.demon, r.g.level)
-        encounters.scale_boss(self.demon, r.round, r.g.level)
+        encounters.scale_boss(self.demon, r.round, r.g.level, r.threat)
         r.foes.append(self.demon)
         r.g.floor.difference_update(self.gate)
         r.g.landscape = None

@@ -163,7 +163,7 @@ class Build:
 
     @property
     def level_scale(self):
-        return 1.0103 ** (self.level - 1)
+        return 1 + .0075 * (self.level - 1)
 
     @property
     def holy_demolitionist(self):
@@ -209,7 +209,7 @@ class Build:
             + 3 * self.blessings.count("Vigor")
         )
         points = self.level - 1  # Earned points, including those already spent.
-        self.maxhp = math.ceil(self.maxhp * (10 + points)) / 10
+        self.maxhp = math.ceil(self.maxhp * (10 + .4 * points)) / 10
         charges = (3 if self.job == "Scout" else 1) + self.ranks["Dash charge"]
         p.dash_charges += charges - p.dash_max
         p.dash_max = charges
@@ -234,17 +234,32 @@ class Build:
         )
 
 
+class ExpertFoes(list):
+    """Apply health once on entry, after boss and rarity calculations."""
+    def append(self, enemy):
+        if not getattr(enemy, "expert_scaled", False):
+            enemy.hp *= 1.5
+            enemy.maxhp *= 1.5
+            enemy.expert_scaled = True
+        super().append(enemy)
+
+    def extend(self, enemies):
+        for enemy in enemies:
+            self.append(enemy)
+
+
 class Ascent(Build):
     def __init__(self, g):
         super().__init__(g)
         self.defeated = set()
+        self.orrin_defeated = False
         self.builds = [self] + [Build(g) for _ in g.seats[1:]]
         self.buttons = set()
         self.next_round()
 
     @property
     def threat(self):
-        return encounters.threat(self.round, self.g.level)
+        return encounters.threat(self.round, self.g.level, len(self.g.seats))
 
     def gain(self, e):
         reward = XP[e.kind] * e.stats.loot
@@ -298,7 +313,7 @@ class Ascent(Build):
         self.dimension = self.locked = None
         self.flood = set()
         self.portals = {}
-        self.foes = []
+        self.foes = ExpertFoes() if g.level == 3 and self.round > 2 else []
         self.map = chambers.Chambers(self, Enemy)
         self.left = 0
         self.top = self.map.height - 15
@@ -398,6 +413,8 @@ class Ascent(Build):
 
     def hurt(self, p, amount=1, source=None):
         if p.alive and p.immune <= 0 and p.guard <= 0:
+            if source and self.g.level == 3 and self.round > 2:
+                amount *= 1.5
             if source and "Vampiric" in source.mods and source.hp > 0:
                 source.hp = min(source.maxhp, source.hp + min(1, source.maxhp * 0.15))
                 source.heal = 0.55
@@ -837,6 +854,7 @@ class Ascent(Build):
                 if hasattr(e, "family") and e is not e.family[0]:
                     continue
                 if e.kind == echo.BOSS:
+                    self.orrin_defeated = True
                     self.loot.append((e.pos, echo.SHARD))
                     self.hint, self.hint_time = "Collect the Void Shard to return", 6
                     self.shots.clear()
@@ -880,7 +898,7 @@ class Ascent(Build):
                     )
                 if e.kind == ritual.KIND:
                     self.loot.append((e.pos, ritual.CRUCIFIX))
-                    if e.stats.cost >= encounters.RARITIES["Orange"].cost:
+                    if e.stats.cost >= encounters.RARITIES["Blue"].cost:
                         self.portals[e.pos] = e.rarity
                         self.hint, self.hint_time = (
                             "Void portal / press Bomb to enter",
@@ -1097,8 +1115,8 @@ class Ascent(Build):
                     (0, 8, "#fff398"),
                 ):
                     pg.draw.circle(s, col, xy(z - offset * v), radius)
-            elif source and source.kind == "Wisp":
-                heraldry.ring(s, xy(z), 10, "#8af9ff")
+            elif source and source.kind not in ("Skeleton", "Bone Emperor"):
+                heraldry.missile(s, xy(z), v, source.kind, self.elapsed)
             else:
                 bone(s, *xy(z), self.elapsed * 10)
 
@@ -1122,6 +1140,10 @@ class Ascent(Build):
         for e in self.foes:
             if e.windup and not e.ranged:
                 arc(e.pos, e.facing, "#ff754c", 4)
+                for j in range(-4, 5):
+                    direction = e.facing * complex(math.cos(j*.35), math.sin(j*.35))
+                    pg.draw.line(s, "#ffbf56", xy(e.pos+direction*1.95),
+                                 xy(e.pos+direction*max(.5, 2-e.windup)), 5)
             x, y = xy(e.pos)
             if -100 < y < s.get_height() + 100:
                 if e.phase == encounters.LAST_STAND:
@@ -1156,6 +1178,14 @@ class Ascent(Build):
                         sprite = pg.transform.scale(canvas, (side, side))
                         s.blit(sprite, sprite.get_rect(center=center))
 
+        for guard in self.foes:
+            if guard.kind == echo.GUARD:
+                echo.blade(s, xy, guard)
+            elif guard.kind == echo.BOSS and hasattr(guard, "enrage"):
+                for z in echo.orbit(guard):
+                    pg.draw.circle(s, "#923ade", xy(z), 60, 3)
+                    pg.draw.circle(s, "#4a1393", xy(z), 33)
+                    pg.draw.circle(s, "#ff86ed" if guard.enrage >= 1.5 else "#ffe897", xy(z), 17)
         for z, n, t in self.popups:
             label(z - (1.4 - t) * 1j, f"+{n} XP", "#fff3ba")
         for p in self.alive():
