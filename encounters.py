@@ -89,9 +89,12 @@ LAST_STAND = len(HARD_PHASES) + 2
 
 
 def configure_boss(e, level):
-    tier = 2 if e.kind == "Thamiel" else BOSSES[e.kind][0] // 5
-    base = (50, 75, 125, 187.5)[level] * tier
-    e.hp = e.maxhp = math.ceil(base) * e.stats.health
+    if e.kind == "Thamiel":
+        hp = (20, 30, 50, 75)[level]
+    else:
+        tier = BOSSES[e.kind][0] // 5
+        hp = math.ceil((50, 75, 125, 187.5)[level] * tier)
+    e.hp = e.maxhp = hp * e.stats.health
     e.power = (1, 1.5, 2, 2.5)[level] * e.stats.damage
     e.intro = 2.0
 

@@ -170,7 +170,7 @@ Run `python -m unittest` from the repository root after installing the requireme
 
 Each hallway has two open side rooms. One holds a chest. In the other, **Thamiel** floats in meditation. Step inside its glowing ring to wake it and bring all surviving players into the room. The gate locks until the demon dies. You can skip the fight and keep exploring.
 
-Thamiel starts with 5 base HP. It calls two guards immediately, then adds a guard every six seconds up to four live guards. Step outside the slam circle or stand between the six fireball paths. Both attacks deal 2 base damage. Thamiel rolls rarity only when awakened. Normal rarity multipliers apply. Every colored slam also summons four bats of the same rarity.
+Thamiel starts with 20, 30, 50 or 75 HP by difficulty before rarity scaling. It calls two guards immediately, then adds a guard every six seconds up to four live guards. Step outside the slam circle or stand between the six fireball paths. Both attacks deal 2 base damage. Thamiel rolls rarity only when awakened. Normal rarity multipliers apply. Every colored slam also summons four bats of the same rarity.
 
 | Current threat | Minimum rarity | Possible upgrade |
 | --- | --- | --- |
