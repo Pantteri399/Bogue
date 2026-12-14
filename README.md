@@ -230,21 +230,19 @@ Gear appears automatically and lasts for the run. There are no slots to manage. 
 
 ## Early blessings and classes
 
-After rounds 1–4 each player picks one of three different blessings. These free choices last until the run ends. You cannot reroll blessings or get the same one twice. After the second blessing, choose one of six classes. All six are visible together. The choice lasts for the run, with no specialization step. After round 5 the Forge opens directly.
+After rounds 1–4 each player picks one of three different blessings. These free choices last until the run ends. You cannot reroll. Repeat picks stack additively across rounds, except Resolve. After the second blessing, choose one of six classes. All six are visible together. The choice lasts for the run, with no specialization step. After round 5 the Forge opens directly.
 
 | Blessing | Personal effect |
 | --- | --- |
-| Fleet | Move 5% faster |
-| Spark | Add 12.5% of base blast reach |
-| Vigor | Add half a heart to maximum HP |
-| Haste | Recover skill cooldowns 10% faster and shorten bomb fuses by 0.1 seconds |
-| Fortune | Each coin, blood or bone pickup has a 10% chance to give an extra unit |
-| Insight | Gain 10% more XP, rounded to the nearest whole XP per enemy |
-| Renewal | Heal an extra 0.5 HP between rounds when alive |
-| Prosperity | Earn 1.25× coins from all sources. Quarter-coins accumulate in your own bag |
-| Reserve | Exceed your bomb capacity by one once per round |
-| Resolve | Take 5% less damage |
-| Reach | Collect dropped loot from half a tile farther away |
+| Might | +1 base damage per hit |
+| Fleet | +25% movement speed |
+| Vigor | +3 current and maximum HP |
+| Haste | +30% skill recovery, turret fire rate and bomb fuse speed |
+| Prosperity | +25% loot including coins and materials. Fractional rewards accumulate. Keys, class unlocks and XP are unchanged. |
+| Resolve | Take 20% less damage. Offered only until chosen. |
+| Mastery | Upgrade your class, including when picked before class selection. |
+
+Each Mastery gives Engineer one more active turret slot and Scout one more dash volley at 0.15-second intervals. Knight gains +1 slash damage, Warden gains one second of shielding, Alchemist gains two seconds of frost nova slow and Demolitionist gains one tile of burst radius.
 
 ### Classes and active controls
 

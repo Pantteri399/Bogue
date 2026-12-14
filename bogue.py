@@ -186,15 +186,12 @@ class Game:
         if (
             p.alive
             and cell(p.pos) not in self.bombs
-            and (active < p.capacity or (self.run and p.reserve))
+            and active < p.capacity
         ):
-            if active >= p.capacity:
-                p.reserve = False
             fuse = 2.1
             if self.run:
                 fuse -= 0.25 * p.build.ranks["Quick fuse"]
-                if "Haste" in p.build.blessings:
-                    fuse -= 0.1
+                fuse /= 1 + p.build.attack_bonus
                 if p.build.tempo > 0:
                     fuse *= .5
             self.bombs[cell(p.pos)] = (i, self.time - fuse, p.radius)

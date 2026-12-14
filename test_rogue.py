@@ -428,14 +428,14 @@ class AscentTests(unittest.TestCase):
         r.next_round()
         p = g.players[0]
         self.assertEqual(
-            (p.radius, p.capacity), (1.75 + 0.125 * ("Spark" in r.blessings), 2)
+            (p.radius, p.capacity), (1.75, 2)
         )
         hp = p.hp
         g.fire[p.pos] = 0.38
         g.tick(0.01, {})
         self.assertEqual(p.hp, hp)
         r.hurt(p)
-        self.assertAlmostEqual(p.hp, hp - (0.95 if "Resolve" in r.blessings else 1))
+        self.assertAlmostEqual(p.hp, hp - (0.8 if "Resolve" in r.blessings else 1))
 
     def test_classes(self):
         self.assertEqual(len(forge.CLASSES), 6)

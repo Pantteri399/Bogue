@@ -18,16 +18,12 @@ PURPLE = "#b598ff"
 
 BLESSING_COLORS = dict(
     Fleet=ICE,
-    Spark=GOLD,
+    Might=GOLD,
+    Mastery=GREEN,
     Vigor=RED,
     Haste=PURPLE,
-    Fortune="#ff9138",
-    Insight="#588cff",
-    Renewal=GREEN,
     Prosperity=LIGHT,
-    Reserve="#d65794",
     Resolve=IRON,
-    Reach="#43dcb2",
 )
 
 

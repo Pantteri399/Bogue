@@ -35,7 +35,7 @@ def toss(run, z, ruby=False):
     for name, count in rewards.items():
         amount = encounters.loot_count(count * multiplier, run.g.level)
         if name == "Coin":
-            b.credit_coins(amount)
+            amount = b.credit_coins(amount)
         elif any(o[0] == name for o in forge.CORE):
             ranks[name] += 1
             b.bag["Point"] += amount - 1
@@ -43,10 +43,10 @@ def toss(run, z, ruby=False):
                 summary.append(f"+{amount - 1} Point")
             amount = 1
         else:
-            b.bag[name] += amount
-        if name == "Artifact":
-            b.credit_coins(amount * ranks["Prospector"])
-        summary.append(f"+{amount} {name}")
+            amount = b.credit_loot(name, amount)
+            if name == "Artifact":
+                b.bag["Coin"] += amount * ranks["Prospector"]
+        summary.append(f"+{amount:g} {name}")
     b.apply(player)
     run.relics.append((z, z, "  ".join(summary), run.elapsed, ruby))
     run.g.sound("forge")
@@ -206,7 +206,7 @@ class Vault:
                     b.credit_coins(12)
                 elif self.kind == "Treasury":
                     if i:
-                        b.bag["Bone"] += 3
+                        b.credit_loot("Bone", 3)
                     else:
                         b.credit_coins(10)
                 elif self.kind == "Archive":
@@ -216,7 +216,8 @@ class Vault:
                 else:
                     p.hp = min(b.maxhp, p.hp + 2)
                     if self.kind == "Cache":
-                        b.bag.update(Bone=2, Blood=2)
+                        b.credit_loot("Bone", 2)
+                        b.credit_loot("Blood", 2)
                 self.state = "empty"
                 r.hint, r.hint_time = label, 2
                 r.g.sound("forge")

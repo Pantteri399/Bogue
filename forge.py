@@ -152,18 +152,30 @@ LOOT += [
 RARE = {"Fighting Spirit", "Blast guard", "Siphon", "Restock"}
 BASE = CORE + LOOT
 BLESSINGS = {
-    "Fleet": "+5% movement speed",
-    "Spark": "+12.5% base blast reach",
-    "Vigor": "+0.5 maximum HP",
-    "Haste": "Skills recover 10% faster, fuses shorten by 0.1s",
-    "Fortune": "10% chance of extra coin, blood or bone on pickup",
-    "Insight": "+10% XP",
-    "Renewal": "Heal an extra 0.5 HP between rounds",
-    "Prosperity": "Earn 1.25x coins from all sources",
-    "Reserve": "One extra bomb beyond capacity once per round",
-    "Resolve": "Take 5% less damage",
-    "Reach": "Collect loot from 0.5 tiles farther away",
+    "Might": "+1 damage",
+    "Fleet": "+25% movement speed",
+    "Prosperity": "+25% loot from all sources",
+    "Resolve": "Take 20% less damage (once only)",
+    "Vigor": "+3 current and maximum HP",
+    "Haste": "+30% attack and skill speed",
+    "Mastery": "Upgrade your class when chosen",
 }
+
+MASTERY = {
+    "Engineer": "+1 active turret slot",
+    "Scout": "+1 follow-up volley per dash, 0.15s apart",
+    "Knight": "+1 slash damage",
+    "Warden": "+1s shield duration",
+    "Alchemist": "+2s frost nova slow",
+    "Demolitionist": "+1 burst radius",
+}
+
+
+def blessing_text(b, name):
+    if name == "Mastery" and b.job:
+        return MASTERY[b.job]
+    return BLESSINGS[name]
+
 
 
 def begin(b, number):
@@ -177,9 +189,9 @@ def begin(b, number):
 
 def roll(b):
     if b.stage == "Blessing":
-        pool = [k for k in BLESSINGS if k not in b.blessings]
-        b.offers = [(k, BLESSINGS[k], 1, {}) for k in random.sample(pool, 3)]
-        b.message = "Choose one blessing for this run"
+        pool = [k for k in BLESSINGS if k != "Resolve" or k not in b.blessings]
+        b.offers = [(k, blessing_text(b, k), 1, {}) for k in random.sample(pool, 3)]
+        b.message = "Blessings stack except Resolve"
     elif b.stage == "Class":
         b.offers = [(k, d, 1, {}) for k, d in CLASSES.items()]
         b.message = "Choose your class / passive and active skill"
@@ -234,7 +246,9 @@ def buy(b, i):
     b.choice = 0
     b.offers = []
     if b.stage == "Blessing":
-        b.blessings.add(name)
+        if name == "Vigor":
+            b.pending_hp += 3
+        b.blessings.append(name)
         b.stage = "Class" if b.reward_round == 2 else "Confirm"
     elif b.stage == "Class":
         b.job = name
@@ -242,6 +256,10 @@ def buy(b, i):
     b.message = name + " unlocked"
     roll(b)
     return True
+
+
+def attack_bonus(r, b):
+    return bonus(r, b) + b.blessings.count("Might")
 
 
 def bonus(r, b):
@@ -264,7 +282,7 @@ def bomb_hit(r, b, e, origin):
     k = b.ranks
     damage = (
         1
-        + bonus(r, b)
+        + attack_bonus(r, b)
         + k["Overcharge"]
         + k["Catalyst"] * (e.slow > 0)
         + k["Echo"] * 0.5
@@ -281,7 +299,7 @@ def bomb_hit(r, b, e, origin):
             if f is not e and abs(f.pos - e.pos) < 3 and r.line(e.pos, f.pos)
         ]
         for f in sorted(near, key=lambda f: abs(f.pos - e.pos))[: 1 + k["Arc flash"]]:
-            tactics.hit(f, (1 + bonus(r, b)) * b.power, e.pos)
+            tactics.hit(f, (1 + attack_bonus(r, b)) * b.power, e.pos)
             r.beams.append((e.pos, f.pos, 0.22))
     if k["Pulse"] and not e.big and e.kind != "Mimic":
         e.stun = max(e.stun, 0.35)
@@ -292,7 +310,7 @@ def action(r, p, dt, down):
     b = p.build
     k = b.ranks
     p.cool = max(
-        0, p.cool - dt * (2 if b.tempo > 0 else 1) * (1 + 0.1 * ("Haste" in b.blessings) + 0.12 * k["Tempo"])
+        0, p.cool - dt * (2 if b.tempo > 0 else 1) * (1 + b.attack_bonus + 0.12 * k["Tempo"])
     )
     if not down or p.cool or not p.alive or not b.job:
         p.charge = 0
@@ -314,7 +332,7 @@ def action(r, p, dt, down):
                 return
         for mine in range(1 + k["Minefield"]):
             own = [d for d in r.devices if d.owner is p and d.mine == mine]
-            if len(own) >= (3 if mine else 1 + k["Twin rigs"]):
+            if len(own) >= (3 if mine else 1 + k["Twin rigs"] + b.mastery):
                 r.devices.remove(own[0])
             r.devices.append(Device(p, p.pos, bool(mine)))
         p.cool = 7 / (1 + k["Clockwork"])
@@ -335,7 +353,7 @@ def action(r, p, dt, down):
                 abs(e.pos - p.pos) < (2.6 if b.holy else 2)
                 and ((e.pos - p.pos) * p.aim.conjugate()).real >= -0.4
             ):
-                tactics.hit(e, (2 + k["Tempered edge"] + bonus(r, b)) * b.power, p.pos)
+                tactics.hit(e, (2 + b.mastery + k["Tempered edge"] + attack_bonus(r, b)) * b.power, p.pos)
                 if not k["Cleave"]:
                     break
         r.g.sound("slash")
@@ -345,7 +363,7 @@ def action(r, p, dt, down):
         radius = 3 + k["Sanctuary"] * 2
         for q in r.alive():
             if abs(q.pos - p.pos) <= radius:
-                q.guard = max(q.guard, 2 + k["Bastion"] + b.holy)
+                q.guard = max(q.guard, 2 + b.mastery + k["Bastion"] + b.holy)
                 q.hp = min(q.build.maxhp, q.hp + 0.5 * (k["Mending"] + b.holy))
                 if k["Battle tempo"]:
                     q.build.tempo = 3
@@ -365,15 +383,15 @@ def action(r, p, dt, down):
         radius, damage = 3 + k["Frost ring"] + b.holy, 1
     else:
         p.cool = 5 if b.holy else 6
-        radius, damage = (2.5 + k["Wide burst"]) * (1.4 if b.holy else 1), 2
+        radius, damage = (2.5 + b.mastery + k["Wide burst"]) * (1.4 if b.holy else 1), 2
     if b.job != "Warden":
-        damage += bonus(r, b)
+        damage += attack_bonus(r, b)
     for e in near:
         if abs(e.pos - p.pos) <= radius:
             if damage:
                 tactics.hit(e, damage * b.power, p.pos)
             if b.job == "Alchemist":
-                e.slow = max(e.slow, 3 + 2 * (k["Deep freeze"] + b.holy))
+                e.slow = max(e.slow, 3 + 2 * (k["Deep freeze"] + b.holy + b.mastery))
             if k["Tripwire"]:
                 e.slow = max(e.slow, 2)
     r.fields.append(tactics.Field("Skill", p.pos, radius, 0, 0.32, p))
@@ -389,9 +407,16 @@ class ScoutThrow:
     remaining: float = 6
     bounce: bool = False
     pierce: bool = False
+    delay: float = 0
     struck: set = field(default_factory=set)
 
     def advance(self, r, dt):
+        if self.delay:
+            elapsed = min(dt, self.delay)
+            self.delay -= elapsed
+            dt -= elapsed
+            if dt <= 0:
+                return True
         # Sample the path so fast throws cannot skip cover or small foes.
         distance = min(self.remaining, 18 * dt)
         steps = max(1, math.ceil(distance / 0.1))
@@ -425,13 +450,17 @@ def on_dash(r, p):
     if b.job == "Scout":
         rank = b.ranks["Scatter"]
         spread = math.radians((0, 35, 48, 60)[rank])
-        damage = (1 + bonus(r, b)) * (1 + b.ranks["Heavy throw"] + .5 * b.holy)
+        damage = (1 + attack_bonus(r, b)) * (1 + b.ranks["Heavy throw"] + .5 * b.holy)
         reach = 6 * (1 + b.ranks["Long throw"] + .35 * b.holy)
         for i in range(-rank, rank + 1):
             angle = spread * i / max(1, 2 * rank)
             direction = p.dash_direction * complex(math.cos(angle), math.sin(angle))
-            r.throws.append(ScoutThrow(p.pos, direction, b.holy, damage * b.power, reach,
-                                       bool(b.ranks["Ricochet"]), bool(b.ranks["Skewer"])))
+            for volley in range(1 + b.mastery):
+                r.throws.append(ScoutThrow(
+                    p.pos, direction, b.holy, damage * b.power, reach,
+                    bool(b.ranks["Ricochet"]), bool(b.ranks["Skewer"]),
+                    delay=0.15 * volley,
+                ))
 
 
 def powered(device):
@@ -458,7 +487,7 @@ def devices(r, dt):
         if not device.mine and not powered(device):
             device.flash = 0
             continue
-        device.cooldown -= dt * (2 if b.tempo > 0 else 1)
+        device.cooldown -= dt * (1 + b.attack_bonus) * (2 if b.tempo > 0 else 1)
         device.flash = max(0, device.flash - dt)
         reach = 1.1 if device.mine else 5.5 + 2 * b.ranks["Long barrel"]
         target = min(
@@ -479,7 +508,7 @@ def devices(r, dt):
         if device.mine:
             for e in r.foes:
                 if abs(e.pos - z) < 2.3:
-                    tactics.hit(e, (3 + bonus(r, b)) * b.power, z)
+                    tactics.hit(e, (3 + attack_bonus(r, b)) * b.power, z)
             r.devices.remove(device)
             r.g.sound(110)
             for d in (1, -1):
@@ -501,12 +530,14 @@ def devices(r, dt):
 
 def turret_hit(r, device, target, base):
     b = device.owner.build
-    if tactics.hit(target, (base + bonus(r, b)) * b.power, device.pos) and b.ranks["Cold coil"]:
+    if tactics.hit(target, (base + attack_bonus(r, b)) * b.power, device.pos) and b.ranks["Cold coil"]:
         target.slow = max(target.slow, 2)
 
 
 def paint(r, s, xy):
     for shot in r.throws:
+        if shot.delay:
+            continue
         z, d = shot.pos, shot.direction
         if shot.javelin:
             pg.draw.line(s, "#ffdb55", xy(z - 0.55 * d), xy(z), 4)

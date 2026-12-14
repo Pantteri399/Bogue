@@ -109,7 +109,8 @@ class Build:
         self.power = 1
         self.tempo = 0
         self.offers = []
-        self.blessings = set()
+        self.blessings = []
+        self.pending_hp = 0
         self.stage = None
         self.choice = 0
         self.ready = False
@@ -122,8 +123,21 @@ class Build:
 
     buy = forge.buy
 
+    @property
+    def mastery(self):
+        return self.blessings.count("Mastery")
+
+    @property
+    def attack_bonus(self):
+        return .3 * self.blessings.count("Haste")
+
+    def credit_loot(self, item, amount):
+        gained = amount * (1 + .25 * self.blessings.count("Prosperity"))
+        self.bag[item] += gained
+        return gained
+
     def credit_coins(self, amount):
-        self.bag["Coin"] += amount * (1.25 if "Prosperity" in self.blessings else 1)
+        return self.credit_loot("Coin", amount)
 
     def apply(self, p):
         self.maxhp = (
@@ -132,21 +146,20 @@ class Build:
             + (self.job == "Warden")
             + self.ranks["Bulwark"]
             + self.ranks["Heart iron"]
-            + 0.5 * ("Vigor" in self.blessings)
+            + 3 * self.blessings.count("Vigor")
         )
         p.capacity = 1 + (self.job == "Engineer") + self.ranks["Capacity"]
         p.radius = (
             1
             + 0.5 * (self.job == "Demolitionist")
             + 0.25 * self.ranks["Blast size"]
-            + 0.125 * ("Spark" in self.blessings)
         )
         p.speed = 0.16 / (
             1
             + 0.1 * (self.job in ("Knight", "Scout"))
             + 0.1 * self.ranks["Trail boots"]
             + 0.1 * self.ranks["Speed"]
-            + 0.05 * ("Fleet" in self.blessings)
+            + 0.25 * self.blessings.count("Fleet")
         )
 
 
@@ -171,7 +184,7 @@ class Ascent(Build):
                 p.hp = min(b.maxhp, p.hp + 1)
             b.xp += round(
                 XP[e.kind]
-                * (1 + 0.25 * b.ranks["Scholar"] + 0.1 * ("Insight" in b.blessings))
+                * (1 + 0.25 * b.ranks["Scholar"])
             )
             while b.xp >= b.threshold:
                 b.xp -= b.threshold
@@ -229,9 +242,9 @@ class Ascent(Build):
             p.dash_range = 2 * (1, 1.25, 1.4)[b.ranks["Dash distance"]]
             p.dash_time = p.dash_recovery = 0
             if b.ranks["Satchel"]:
-                b.bag["Blood"] += b.ranks["Satchel"]
+                b.credit_loot("Blood", b.ranks["Satchel"])
             if b.ranks["Transmute"]:
-                b.bag["Blood"] += 1
+                b.credit_loot("Blood", 1)
             p.hp = (
                 min(
                     b.maxhp,
@@ -239,16 +252,16 @@ class Ascent(Build):
                     + 1
                     + b.ranks["Distill"]
                     + b.ranks["Rations"]
-                    + 0.5 * ("Renewal" in b.blessings),
+                    + b.pending_hp,
                 )
                 if p.alive
-                else 3
+                else 3 + b.pending_hp
             )
             p.cool = p.charge = p.slash = p.stride = p.immune = 0
             p.build.tempo = 0
             p.build.power = 1
             p.chill = p.guard = p.sprint = 0
-            p.reserve = "Reserve" in b.blessings
+            b.pending_hp = 0
             p.ward = b.ranks["Bone ward"]
             p.revive = b.ranks["Second wind"]
             p.alive = True
@@ -312,7 +325,7 @@ class Ascent(Build):
             if p.build.power == 2:
                 amount *= .25
             if "Resolve" in p.build.blessings:
-                amount *= 0.95
+                amount *= 0.8
             p.hp = max(0, round(p.hp - amount, 3))
             if not p.hp and p.revive:
                 p.hp = 1
@@ -798,7 +811,6 @@ class Ascent(Build):
                     + p.build.ranks["Far sight"]
                     + 0.5 * p.build.ranks["Compass"]
                     + 2 * p.build.ranks["Loot Magnet"]
-                    + 0.5 * ("Reach" in p.build.blessings)
                 ),
                 key=lambda p: abs(p.pos - z),
                 default=None,
@@ -819,7 +831,7 @@ class Ascent(Build):
             b = picker.build
             if item == ritual.CRUCIFIX:
                 if b.holy:
-                    b.bag["Crucifix"] += 1
+                    b.credit_loot("Crucifix", 1)
                     g.sound("forge")
                     continue
                 b.holy = True
@@ -835,17 +847,7 @@ class Ascent(Build):
                 self.hint_time = 1.5
                 g.sound("forge")
                 continue
-            amount = 1
-            if (
-                item in ("Coin", "Blood", "Bone")
-                and "Fortune" in b.blessings
-                and random.random() < 0.1
-            ):
-                amount += 1
-            if item == "Coin":
-                b.credit_coins(amount)
-            else:
-                b.bag[item] += amount
+            b.credit_loot(item, 1)
             g.sound(1050)
         if not living:
             g.mode = "Finished"

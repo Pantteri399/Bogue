@@ -27,7 +27,7 @@ class CharacterTests(unittest.TestCase):
                 for full in (False, True):
                     b.ranks.clear()
                     b.holy = full
-                    b.blessings = set(list(forge.BLESSINGS)[:4]) if full else set()
+                    b.blessings = list(forge.BLESSINGS)[:4] if full else []
                     if full:
                         for name, _, cap, _ in pool:
                             b.ranks[name] = cap
@@ -50,7 +50,7 @@ class CharacterTests(unittest.TestCase):
         b = g.run.builds[3]
         b.job = "Scout"
         b.holy = True
-        b.blessings.add("Fleet")
+        b.blessings.append("Fleet")
         b.ranks.update({"Dash charge": 2, "Amber": 3})
         before = list(b.offers)
         seat = forge.sheet_seat(g, (950, 380))

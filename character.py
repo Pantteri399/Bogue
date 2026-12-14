@@ -38,8 +38,8 @@ def inventory(run, b):
         rows.append(
             ("Relic", "Amber", f'x{b.ranks["Amber"]}', "+0.5 maximum HP per relic")
         )
-    for name in sorted(b.blessings):
-        rows.append(("Blessing", name, "", forge.BLESSINGS[name]))
+    for name in sorted(set(b.blessings)):
+        rows.append(("Blessing", name, f"x{b.blessings.count(name)}", forge.blessing_text(b, name)))
     for group, pool in (
         ("Core", forge.CORE),
         ("Class gear", forge.EXTRA.get(b.job, [])),
