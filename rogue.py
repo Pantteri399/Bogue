@@ -188,7 +188,11 @@ class Build:
         return .3 * self.blessings.count("Haste")
 
     def credit_loot(self, item, amount):
+        if item == "Point":
+            return 0  # Only level-ups grant points.
         gained = amount * (1 + .25 * self.blessings.count("Prosperity"))
+        if item == "Coin":
+            gained = math.ceil(gained)
         self.bag[item] += gained
         return gained
 
@@ -204,7 +208,7 @@ class Build:
             + self.ranks["Heart iron"]
             + 3 * self.blessings.count("Vigor")
         )
-        points = self.bag["Point"] + sum(self.ranks[name] for name, *_ in forge.CORE)
+        points = self.level - 1  # Earned points, including those already spent.
         self.maxhp = math.ceil(self.maxhp * (10 + points)) / 10
         charges = (3 if self.job == "Scout" else 1) + self.ranks["Dash charge"]
         p.dash_charges += charges - p.dash_max

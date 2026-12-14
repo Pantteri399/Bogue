@@ -78,6 +78,25 @@ class Update(unittest.TestCase):
             self.assertNotIn(gate, g.crates)
             update.assert_called()
 
+    def test_coins_and_level_points(self):
+        import vault
+        from unittest.mock import patch
+
+        b = self.p.build
+        b.blessings.append("Prosperity")
+        self.assertEqual(b.credit_coins(5), 7)
+        self.assertEqual(b.credit_loot("Coin", 1), 2)
+        self.assertEqual(b.bag["Coin"], 9)
+        self.r.round = 5
+        self.g.level = 3
+        with patch("vault.random.randrange", return_value=99):
+            vault.toss(self.r, self.p.pos, ruby=True)
+            vault.toss(self.r, self.p.pos, ruby=True)
+        self.assertEqual((b.bag["Point"], b.maxhp), (0, 5))
+        b.xp = 45
+        self.r.gain(Enemy("Slime", 0))
+        self.assertEqual((b.level, b.bag["Point"], b.maxhp), (3, 2, 6))
+
     def test_point_health(self):
         b = self.p.build
         b.xp = b.threshold - 1
