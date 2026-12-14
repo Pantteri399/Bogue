@@ -53,8 +53,8 @@ class AscentTests(unittest.TestCase):
     def test_guide_rounds_and_pause(self):
         rows = bogue.GUIDE["Foes 1"] + bogue.GUIDE["Foes 2"]
         rounds = {row[0]: row[2] for row in rows}
-        self.assertEqual(rounds["Skeleton"], "5 / 3 / 1")
-        self.assertEqual(rounds["Spider"], "4 / 2 / 1")
+        self.assertEqual(rounds["Skeleton"], "2 / 2 / 1 / 1")
+        self.assertEqual(rounds["Spider"], "2 / 2 / 1 / 1")
         g = start()
         g.mode = "Upgrades"
         g.guide_return = "Paused"
@@ -80,7 +80,7 @@ class AscentTests(unittest.TestCase):
             + list(forge.CLASSES)
             + list(bogue.encounters.BASE)
             + list(bogue.encounters.MODIFIERS)
-            + list(bogue.encounters.BOSSES)
+            + [bogue.encounters.TITLES[k][0] for k in bogue.encounters.BOSSES]
         ):
             self.assertIn(name, names)
         for i, tab in enumerate(bogue.TABS):
@@ -108,7 +108,7 @@ class AscentTests(unittest.TestCase):
             p.pos = m.exit.center + 1j
         m.process(g.players)
         self.assertEqual(g.mode, "Shop")
-        self.assertTrue(all(len(b.offers) == 6 for b in r.builds))
+        self.assertTrue(all(len(b.offers) == len(forge.CLASSES) for b in r.builds))
         pg = bogue.pg
         forge.shop_event(g, pg.event.Event(pg.KEYDOWN, key=pg.K_RSHIFT), {})
         self.assertTrue(r.builds[1].job)
@@ -438,7 +438,7 @@ class AscentTests(unittest.TestCase):
         self.assertAlmostEqual(p.hp, hp - (0.8 if "Resolve" in r.blessings else 1))
 
     def test_classes(self):
-        self.assertEqual(len(forge.CLASSES), 6)
+        self.assertEqual(len(forge.CLASSES), 7)
         for i, job in enumerate(forge.CLASSES):
             g = start()
             r = g.run
@@ -450,6 +450,11 @@ class AscentTests(unittest.TestCase):
             p = g.players[0]
             r.foes = [Enemy("Demon", p.pos + 1)]
             forge.action(r, p, 0.7, True)
+            if job == "Machinegunner":
+                self.assertAlmostEqual(p.charge, 0.7)
+                forge.action(r, p, 0.8, True)
+                self.assertTrue(r.throws)
+                continue
             self.assertGreater(p.cool, 0)
             if job == "Engineer":
                 self.assertEqual(len(r.devices), 1)

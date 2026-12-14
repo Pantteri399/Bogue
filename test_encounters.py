@@ -1,5 +1,6 @@
 import random
 import unittest
+from unittest.mock import patch
 
 import encounters as enc
 from rogue import Enemy
@@ -14,7 +15,7 @@ class EncounterTests(unittest.TestCase):
 
     def test_curve(self):
         budgets = [enc.threat(i) for i in range(1, 31)]
-        self.assertEqual(budgets[:10], [1, 2, 3, 4, 5, 7, 9, 11, 15, 20])
+        self.assertEqual(budgets[:10], [1, 26, 61, 101, 150, 225, 340, 500, 750, 1000])
         self.assertTrue(all(a < b for a, b in zip(budgets, budgets[1:])))
         self.assertEqual(enc.threat(30), 150_000)
 
@@ -38,10 +39,13 @@ class EncounterTests(unittest.TestCase):
     def test_cost_and_stats(self):
         for name, cost, speed, hp, damage, loot in [
             ("Gray", 1, 1, 1, 1, 1),
-            ("Red", 5, 1.25, 1.5, 1, 2),
-            ("Orange", 25, 1.3, 2.25, 1, 4),
-            ("Yellow", 125, 1.4, 5, 2.5, 8),
-            ("Blue", 1000, 1.5, 16, 5, 16),
+            ("Red", 5, 1.25, 3, 1.5, 2),
+            ("Orange", 25, 1.35, 10, 2, 4),
+            ("Yellow", 125, 1.4, 30, 2.25, 8),
+            ("Blue", 1000, 1.5, 100, 2.5, 16),
+            ("Purple", 5000, 1.7, 500, 3.5, 32),
+            ("Striped Blue", 25000, 1.8, 1000, 4, 64),
+            ("Striped Purple", 125000, 1.9, 2000, 5, 128),
         ]:
             for kind, base in zip(
                 ("Slime", "Demon", "Skeleton", "Big Demon"), (1, 1, 5, 20)
@@ -54,7 +58,7 @@ class EncounterTests(unittest.TestCase):
             )
         self.assertEqual(enc.Spawn("Demon", "Red", "Champion").cost, 25)
         e = Enemy("Demon", 0, rarity="Red", modifier="Champion")
-        self.assertEqual((e.hp, e.drops), (3, 2))
+        self.assertEqual((e.hp, e.drops), (10, 20))
 
     def test_damage_survives_shooter_death(self):
         g = start()
@@ -69,17 +73,20 @@ class EncounterTests(unittest.TestCase):
         r.foes.clear()
         for _ in range(8):
             r.tick(0.05, {})
-        self.assertEqual(p.hp, 2.5)
+        self.assertEqual(p.hp, 2.75)
 
     def test_fractional_hp_and_loot(self):
         g = start()
+        g.run.ranks["Echo"] = 1
         e = Enemy("Demon", 10 + 3j, rarity="Red")
+        e.hp = 2
         g.run.foes = [e]
         g.bombs[e.pos] = (0, g.time, 1)
         g.tick(0.01, {})
         self.assertEqual(e.hp, 0.5)
         g.bombs[e.pos] = (0, g.time, 1)
-        g.tick(0.01, {})
+        with patch("rogue.random.random", return_value=0):
+            g.tick(0.01, {})
         self.assertEqual(g.run.loot.count((e.pos, "Blood")), 2)
 
     def test_reinforcements_and_keys(self):
@@ -94,15 +101,18 @@ class EncounterTests(unittest.TestCase):
                     continue
                 total = room.reserve + sum(s.cost for s in room.pending)
                 total += sum(
-                    enc.Spawn(e.kind, e.rarity, e.modifier).cost
+                    enc.Spawn(e.kind, e.spawn_rarity, e.modifier).cost
                     for e in room.guards
-                    if not e.boss
+                    if not e.boss or (room.style == "Rematch" and e is room.guards[0])
                 )
                 self.assertEqual(total, enc.threat(number, g.level))
                 self.assertLessEqual(len(room.guards), room.cap)
-            boss = next(e for e in r.foes if e.boss)
+            boss = next(e for e in r.foes if e.boss and e.room == r.map.last)
             self.assertEqual(boss.kind, enc.milestone(number))
-            self.assertEqual(boss.hp, enc.BOSSES[boss.kind][2])
+            multiplier = 1 if number == 5 else 1 + len(str(r.threat))
+            self.assertEqual(
+                boss.hp, 75 * (number // 5) * multiplier * (2 if number == 10 else 1)
+            )
             g.players[0].pos = complex(10, r.map.height - 3)
             for _ in range(100):
                 for e in r.foes:

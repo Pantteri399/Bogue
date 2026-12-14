@@ -77,6 +77,9 @@ class Vault:
                 else "None"
             )
         )
+        if self.r.round == 1:
+            self.kind = "Merchant"
+            self.revealed = True
         if self.kind == "None":
             return
         self.state = "hidden"

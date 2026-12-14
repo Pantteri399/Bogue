@@ -1,6 +1,6 @@
 import attire, character
 import forge, dungeon
-import rogue
+import rogue, advanced, echo
 import encounters
 import math
 import random
@@ -182,6 +182,8 @@ class Game:
 
     def drop(self, i):
         p = self.players[i]
+        if self.run and (p.stunned or echo.enter(self.run, p)):
+            return
         active = sum(b[0] == i for b in self.bombs.values())
         if (
             p.alive
@@ -283,6 +285,12 @@ class Game:
                 dest = p.pos + step
                 if self.run and not self.run.fits_camera(p, dest):
                     continue
+                if self.run and any(
+                    abs(dest - e.pos) < min(abs(p.pos - e.pos), e.radius + 0.32)
+                    for e in self.run.foes
+                    if e.hp > 0 and e.cast not in ("Dig", "Leap", "Merge")
+                ):
+                    continue
                 center = cell(dest)
                 blocked = False
                 for off in (0, 1, -1, 1j, -1j, 1 + 1j, 1 - 1j, -1 + 1j, -1 - 1j):
@@ -309,6 +317,14 @@ class Game:
                     p.dash_recovery = 0
 
         seat = self.seats[i]
+        if self.run and (
+            p.stunned or (p.build.job == "Machinegunner" and seat in self.run.buttons)
+        ):
+            self.dash_requests.discard(seat)
+            p.dash_time = 0
+            if direction:
+                p.facing = direction / abs(direction)
+            return
         if self.run and seat in self.dash_requests:
             self.dash_requests.remove(seat)
             if p.dash_charges and not p.dash_time:
@@ -453,6 +469,10 @@ def sections(title):
     if title in forge.CLASSES:
         result = {"Upgrades": GUIDE[title][:5],
                   "Ability": [("Skill", forge.CLASSES[title], "Free", "-"), GUIDE[title][5]]}
+        if title == "Machinegunner":
+            result["Upgrades II"] = GUIDE[title][5:10]
+            result["Upgrades III"] = GUIDE[title][10:15]
+            result["Ability"][-1] = GUIDE[title][-1]
         if title == "Scout":
             result["Dash"] = GUIDE[title][6:9]
             result["Projectiles"] = GUIDE[title][9:]
@@ -548,7 +568,12 @@ def draw_guide(s, g, text):
 
     headers = ("Name", "Effect", "Cost", "Max")
     if title in ("Rarity", "Auras"):
-        headers = ("Name", "Effect", "Threat", "Loot")
+        headers = (
+            "Name",
+            "Effect",
+            "Threat",
+            "Loot/XP" if title == "Rarity" else "Loot",
+        )
     if title == "Bosses":
         headers = ("Boss", "Dodge and phase changes", "Echo cost", "Debut")
     if title.startswith("Foes"):
@@ -567,6 +592,12 @@ def draw_guide(s, g, text):
             s, ("#40362b", "#302921")[i % 2], (26, y - 23, 1067, 46), border_radius=6
         )
         row(y, entry, "#fff1d9", 25)
+        if title == "Rarity" and entry[0] in encounters.STRIPES:
+            pg.draw.rect(s, encounters.RARITIES[entry[0]].color, (198, y - 12, 32, 24))
+            for x in range(198, 222, 8):
+                pg.draw.line(
+                    s, encounters.STRIPES[entry[0]], (x, y + 11), (x + 8, y - 11), 4
+                )
     text(
         "Left / Right or stick to browse    •    Up / Down for subtabs    •    Esc / B to return",
         425,
@@ -949,15 +980,18 @@ def draw(s, g, pads):
     offset = pan = 0
     if g.run:
         m = g.run.map
-        if g.landscape is None:
+        if g.run.dimension:
+            s = pg.Surface((1260, 900))
+        elif g.landscape is None:
             g.landscape = dungeon.background(
                 g.floor, m.height + 1, m.left - 1, m.right + 1
             )
         offset = round(g.run.top * 60)
         pan = round(g.run.left * 60)
-        s = g.landscape.subsurface(
-            (pan - (m.left - 1) * 60, offset, W * 60, g.run.view * 60)
-        ).copy()
+        if not g.run.dimension:
+            s = g.landscape.subsurface(
+                (pan - (m.left - 1) * 60, offset, W * 60, g.run.view * 60)
+            ).copy()
     else:
         if g.landscape is None:
             g.landscape = landscape(g.floor)
@@ -966,6 +1000,8 @@ def draw(s, g, pads):
     def xy(z):
         return round(30 + 60 * z.real) - pan, round(30 + 60 * z.imag) - offset
 
+    if g.run:
+        advanced.ground(g.run, s, xy)
     for z in g.crates:
         x, y = xy(z)
         variant = int(z.real + z.imag * W) % 17
@@ -1033,7 +1069,8 @@ def draw(s, g, pads):
     if g.run:
         # Keep the HUD sharp while quantizing the arena to a two-pixel art grid.
         dungeon.lights(g.run, s, xy)
-        g.run.map.paint(s, xy, font)
+        if not g.run.dimension:
+            g.run.map.paint(s, xy, font)
         shake = g.run.shake * 8
         width = 882
         arena = pg.transform.smoothscale(s, (width, 630))
@@ -1068,8 +1105,17 @@ def draw(s, g, pads):
                 pg.draw.rect(s, col, (1151, y+10, round(84*p.hp/b.maxhp), 8))
             else:
                 text("OUT", 1194, y+14, 20, GOLD)
-            text(f"Lv {b.level}   Dash {p.dash_charges}/{p.dash_max}   {forge.control(g.seats[i])} {math.ceil(p.cool)}s" +
-                 (f"   Holy +{forge.bonus(g.run,b)}" if b.holy else ""), 1097, y+34, 19)
+            text(
+                f"Lv {b.level}   Dash {p.dash_charges}/{p.dash_max}   {forge.control(g.seats[i])} {math.ceil(p.cool)}s"
+                + (
+                    f"   {'Void' if b.void else 'Holy'} +{forge.bonus(g.run, b)}"
+                    if b.holy
+                    else ""
+                ),
+                1097,
+                y + 34,
+                19,
+            )
             for k, material in enumerate(forge.MATERIALS):
                 xx = 960 + k*59
                 forge.icon(s, material, xx, y+56, 21)
@@ -1087,7 +1133,7 @@ def draw(s, g, pads):
         name = g.seats[i] if i < len(g.seats) else "CPU"
         if g.run and p.alive and i < len(g.seats):
             if p.build.holy:
-                name += f"  Holy +{forge.bonus(g.run,p.build)}"
+                name += f"  {'Void' if p.build.void else 'Holy'} +{forge.bonus(g.run, p.build)}"
             text(name, 1090, h - 9, 18)
             status = f"Dash {p.dash_charges}/{p.dash_max}"
             if p.dash_recovery:
@@ -1135,7 +1181,7 @@ def draw(s, g, pads):
         routes = [
             d for d in m.doors if m.exposed(d) and (m.pending(d) or not d.targets)
         ]
-        if routes:
+        if routes and not (g.run.dimension or g.run.locked):
             door = min(
                 routes,
                 key=lambda d: abs(d.center - complex(g.run.left + 10, g.run.top + 7)),
@@ -1222,7 +1268,7 @@ def main():
         controller.init()
     except pg.error as exc:
         print("Controller support unavailable:", exc)
-    pg.display.set_caption("Bogue")
+    pg.display.set_caption("Bogue v0.4")
     desktop = pg.display.get_desktop_sizes()[0]
     screen = pg.Surface((1280, 720))
 

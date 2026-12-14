@@ -8,6 +8,7 @@ import pygame as pg
 import forge
 import vault
 import ritual
+import advanced
 import encounters
 
 GOLD = "#ffcf62"
@@ -26,6 +27,8 @@ class Room:
     budget: int = 0
     cap: int = 0
     style: str = ""
+    round_number: int = 1
+    level: int = 0
     pending: list = field(default_factory=list)
     delay: float = 0
     reserve: int = 0
@@ -130,6 +133,8 @@ def deploy(room, enemy, active, blocked, players, others=()):
             modifier=spec.modifier,
             room=room.number,
         )
+        if e.echo:
+            encounters.scale_boss(e, room.round_number, room.level)
         batch.append(e)
         room.pending.pop(0)
         slots -= 1
@@ -138,15 +143,37 @@ def deploy(room, enemy, active, blocked, players, others=()):
 
 
 def populate(room, enemy, number, boss, defeated=(), level=0):
+    room.round_number, room.level = number, level
     room.budget = encounters.threat(number, level)
     room.cap = min(12, max(5, room.bounds.w * room.bounds.h // 40))
     room.style = random.choice(encounters.STYLES)
+    if (
+        defeated
+        and not boss
+        and room.layer > 0
+        and room.bounds.w == 21
+        and random.random() < 0.25
+    ):
+        room.style = "Rematch"
     if boss:
         kind = encounters.milestone(number)
-        room.guards.append(
-            enemy(kind, room.bounds.left + 9.5 + 4.5j, room=room.number, boss=True)
+        rarity = "Gray"
+        if number > encounters.BOSSES[kind][0]:
+            for rarity in reversed(encounters.RARITIES):
+                if encounters.Spawn(kind, rarity).cost <= room.budget:
+                    break
+        boss_unit = enemy(
+            kind,
+            room.bounds.left + 9.5 + 4.5j,
+            room=room.number,
+            boss=True,
+            rarity=rarity,
         )
-        encounters.configure_boss(room.guards[-1], level)
+        room.guards.append(boss_unit)
+        encounters.configure_boss(boss_unit, level)
+        encounters.scale_boss(boss_unit, number, level)
+        if kind == "Slime King":
+            advanced.twins(room, boss_unit)
         room.add = {
             "Slime King": "Slime",
             "Bone Emperor": "Skeleton",
@@ -157,6 +184,23 @@ def populate(room, enemy, number, boss, defeated=(), level=0):
     room.pending = encounters.plan(
         room.budget - room.reserve, number, room.style, defeated, level
     )
+    if room.style == "Rematch" and room.pending[0].kind in encounters.BOSSES:
+        spec = room.pending.pop(0)
+        rematch = enemy(
+            spec.kind,
+            complex(*room.bounds.center) - 4j,
+            room=room.number,
+            boss=True,
+            rarity=spec.rarity,
+            modifier=spec.modifier,
+        )
+        room.guards.append(rematch)
+        encounters.configure_boss(rematch, level)
+        encounters.scale_boss(rematch, number, level)
+        if spec.kind == advanced.KING:
+            advanced.twins(room, rematch)
+        for e in room.guards:
+            room.boxes.difference_update({z for z in room.boxes if abs(z - e.pos) < 2})
     starts = (
         [complex(x, room.bounds.bottom - 3) for x in (6, 8, 10, 12)]
         if room.number == 1
@@ -170,7 +214,14 @@ def populate(room, enemy, number, boss, defeated=(), level=0):
 def shape(room):
     l, t, w, h = room.bounds
     mid = l + w // 2
-    layout = random.choice(("Cloister", "Gallery", "Nest"))
+    layout = random.choice(("Cloister", "Gallery", "Nest", "Spokes", "Orchard"))
+    if layout in ("Spokes", "Orchard"):
+        for z in room.floor:
+            x, y = abs(z.real - mid), abs(z.imag - room.bounds.centery)
+            if x > 1 and 2 < z.imag - t < h - 4:
+                if x == y if layout == "Spokes" else x % 3 == y % 3 == 0:
+                    room.boxes.add(z)
+        return
     if layout == "Gallery":
         room.lamps.extend(complex(mid + side * 2, t + 2) for side in (-1, 1))
     # Recessed walls retain one clear cross aisle at each threshold.
@@ -240,7 +291,7 @@ class Chambers:
         self.doors = []
         self.chests = {}
         self.pairs = {}
-        n = count or random.choices((1, 2, 3, 4), (1, 3, 4, 5))[0]
+        n = count or random.randint(4, 8)
         split = n == 4 and (random.random() < 0.65 if branch is None else branch)
         rest = list(range(2, n + 1))
         random.shuffle(rest)
@@ -372,6 +423,9 @@ class Chambers:
         r.g.crates = set()
         r.torches = []
         self.open_room(1)
+        if r.round == 1:
+            self.vault.breach(self.vault.door)
+            spawn.floor.update(self.vault.inside | {self.vault.door})
 
     def open_room(self, num):
         room = self.rooms[num]
@@ -404,7 +458,7 @@ class Chambers:
         r = self.run
         for num in self.order:
             room = self.rooms[num]
-            if not room.pending:
+            if (r.locked and r.locked != num) or not room.pending:
                 continue
             active = [e for e in r.foes if e.room == num]
             if len(active) >= room.cap - min(
@@ -459,6 +513,8 @@ class Chambers:
             if shrine and shrine.tick(r, living):
                 return
         self.reinforce(living)
+        if r.locked:
+            return
         for z, num in list(self.chests.items()):
             if self.rooms[num].opened and any(abs(p.pos - z) < 0.85 for p in living):
                 del self.chests[z]

@@ -38,7 +38,7 @@ class DashTests(unittest.TestCase):
         b = g.run.builds[0]
         b.job = "Scout"
         b.stage = "Shop"
-        b.bag["Coin"] = 24
+        b.bag["Coin"] = 27
         for rank, distance in enumerate((2.5, 2.8), 1):
             for offer in forge.EXTRA["Scout"]:
                 if offer[0].startswith("Dash "):
@@ -46,7 +46,7 @@ class DashTests(unittest.TestCase):
                     self.assertTrue(b.buy(0))
             g.run.next_round()
             p = g.players[0]
-            self.assertEqual(p.dash_charges, rank + 1)
+            self.assertEqual(p.dash_charges, rank + 3)
             self.assertEqual(p.dash_cooldown, 3 - rank)
             self.assertEqual(p.dash_range, distance)
             p.dash_charges = 0

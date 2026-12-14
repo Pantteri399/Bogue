@@ -23,9 +23,9 @@ def inventory(run, b):
     if b.holy:
         rows.append(
             (
-                "Holy",
-                "Sacred Crucifix",
-                f"+{forge.bonus(run,b)}",
+                "Void" if b.void else "Holy",
+                "Void Shard" if b.void else "Sacred Crucifix",
+                f"+{forge.bonus(run, b)}",
                 "Holy Ascension   /   "
                 + forge.HOLY_TRAITS.get(
                     b.job, "Your class trait unlocks with your class."
@@ -130,12 +130,12 @@ def draw(s, g, robot, colors, font):
     robot(s, 266, 394, i, 4, build=b)
     label(b.job or "Unbound", 266, 551, 41, tint, center=True)
     status = (
-        f"Holy Bonus   +{forge.bonus(g.run,b)} damage"
+        f"{'Void' if b.void else 'Holy'} Bonus   +{forge.bonus(g.run, b)} damage"
         if b.holy
         else " / ".join(
             [
                 f"{len(b.blessings)} blessings",
-                f"{sum(v>0 for v in b.ranks.values())} upgrades",
+                f"{sum(v > 0 for v in b.ranks.values())} upgrades",
             ]
         )
     )

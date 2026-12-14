@@ -7,22 +7,20 @@ import random
 
 
 def threat(round_number, level=0):
-    return base_threat(round_number) + (0, 2, 4, 4)[level]
+    if round_number < 5:
+        return (1, 3, 5, 25)[level] + (0, 25, 60, 100)[round_number - 1]
+    if round_number <= 11:
+        return (150, 225, 340, 500, 750, 1000, 1500)[round_number - 5]
+    return round(1500 * 100 ** ((round_number - 11) / 19))
 
 
 def base_threat(round_number):
-    value = 1
-    for _ in range(1, min(round_number, 5)):
-        value = math.ceil(value * 1.25)
-    x = round_number - 5
-    if x <= 0:
-        return value
-    if x == 25:
-        return 150_000
-    # Accelerate log growth gradually, then continue at the terminal rate.
-    curvature = (math.log(150_000 / value) - 25 * 0.24) / 625
-    growth = x**2 if x < 25 else 50 * x - 625
-    return math.ceil(value * math.exp(0.24 * x + curvature * growth))
+    return threat(round_number)
+
+
+def scale_boss(e, number, level):
+    if number > 5:
+        e.hp = e.maxhp = e.maxhp * (1 + len(str(threat(number, level))))
 
 
 BASE = {"Slime": 1, "Demon": 1, "Skeleton": 5, "Big Demon": 20}
@@ -30,6 +28,7 @@ BASE = {"Slime": 1, "Demon": 1, "Skeleton": 5, "Big Demon": 20}
 
 # Cost, base HP, speed and field guide.
 CREATURES = {
+    "Caterpillar": (3, 4, 1.3, "Blocks your path. Keep a lane open."),
     "Bat": (3, 1, 2.1, "Flies over crates. Step out of the dive line."),
     "Spider": (4, 2, 1.4, "Leaves slowing webs. Cross after the threads fade."),
     "Charger": (7, 3, 1.6, "Sidestep its rush. Wall impacts stun it."),
@@ -75,6 +74,7 @@ BOSSES = {
 
 VORGRIM = "The Enraged Demon"
 TITLES = {
+    "Orrin": ("Orrin, the Last Echo", "#ae8aff"),
     VORGRIM: ("Vorgrim the Enraged Demon", "#ef4056"),
     "Slime King": ("Gelmor the Slime Sovereign", "#97de50"),
     "Bone Emperor": ("Mordekhar the Bone Emperor", "#fff1cf"),
@@ -128,6 +128,13 @@ RARITIES = {
     "Yellow": Rarity("#ffe446", 125, 1.4, 30, 2.25, 8),
     "Blue": Rarity("#459aff", 1000, 1.5, 100, 2.5, 16),
     "Purple": Rarity("#bf65ff", 5000, 1.7, 500, 3.5, 32),
+    "Striped Blue": Rarity("#348dff", 25000, 1.8, 1000, 4, 64),
+    "Striped Purple": Rarity("#531581", 125000, 1.9, 2000, 5, 128),
+}
+
+STRIPES = {
+    "Striped Blue": "#08090f",
+    "Striped Purple": "#ff203b",
 }
 
 
@@ -216,14 +223,14 @@ def plan(budget, number, style, defeated=(), level=0):
         mods.append("Champion")
     if number >= 16:
         mods += ["+".join(pair) for pair in combinations(mods[1:], 2)]
-    if defeated and random.random() < 0.12:
+    if defeated and (style == "Rematch" or random.random() < 0.12):
         echoes = [
             Spawn(k, rarity, m)
             for k, (debut, *_) in BOSSES.items()
             if k in defeated and number > debut
             for m in mods
             for rarity in palette(m)
-            if "+" not in m
+            if "+" not in m and (rarity != "Gray" or budget < Spawn(k, "Red").cost)
         ]
         echoes = [s for s in echoes if s.cost <= budget]
         if echoes:

@@ -15,10 +15,12 @@ CLASSES = {
     "Knight": "+10% speed / dash and slash for 2 (1.2s)",
     "Alchemist": "Bombs slow 1s / frost nova for 1, slow 3s (6s)",
     "Warden": "+1 HP / heal 15% max HP and shield party 2s (9s)",
-    "Scout": "Throw a stone on dash / sprint and reveal secrets (8s)",
+    "Scout": "3 dashes / throw stones and sprint to reveal secrets (8s)",
+    "Machinegunner": "Hold still to deploy (1.5s). Aim with movement.",
 }
 
 HOLY_TRAITS = {
+    "Machinegunner": "Double damage, piercing rounds and half deployment time",
     "Demolitionist": "2x bombs and fuse, +75% damage, red blasts, +40% burst (5s)",
     "Engineer": "Fire turret shoots every 0.8s for 2 base damage",
     "Knight": "Radiant sword reaches 30% farther",
@@ -28,6 +30,23 @@ HOLY_TRAITS = {
 }
 
 TRAITS = {
+    "Machinegunner": [
+        ("Quick mount", "Deploy 0.5s faster"),
+        ("Overdrive", "+40% fire rate"),
+        ("Double feed", "Fire an extra bullet per volley"),
+        ("Heavy rounds", "+1 damage per bullet"),
+        ("Long sight", "+4 tiles of range"),
+        ("Bank shot", "Bounce once off cover"),
+        ("Through shot", "Pierce enemies"),
+        ("Chill rounds", "Slow targets for 1 second"),
+        ("Fortress", "Take 25% less damage while deployed"),
+        ("Warm start", "Deploy 0.25s faster"),
+        ("Focus", "Halve spread"),
+        ("Momentum", "+50% fire rate after 3s of holding"),
+        ("Execution", "Double damage below 25% target HP"),
+        ("Tracers", "Every fifth volley deals triple damage"),
+        ("Blast shield", "Gain 1s protection on deployment"),
+    ],
     "Demolitionist": [
         ("Pierce", "Blast through one crate"),
         ("Starburst", "Add diagonal blast arms"),
@@ -93,7 +112,7 @@ SCOUT_DASH = [
     ("Long throw", "+100% projectile range", 1, {"Coin": 9}),
     ("Heavy throw", "+100% projectile damage", 1, {"Blood": 3}),
     ("Dash cooldown", "Recharge in 2s, then 1s (base 3s)", 2, {"Coin": 4}),
-    ("Dash charge", "Store 2 charges, then 3", 2, {"Coin": 4}),
+    ("Dash charge", "Store 4 charges, then 5", 2, {"Coin": 4}),
     ("Dash distance", "Dash 25% farther, then 40% total", 2, {"Coin": 4}),
 ]
 EXTRA["Scout"].extend(SCOUT_DASH)
@@ -167,6 +186,7 @@ BLESSINGS = {
 }
 
 MASTERY = {
+    "Machinegunner": "+1 bullet per volley and +30% fire rate per rank",
     "Engineer": "+1 active turret slot",
     "Scout": "+1 follow-up volley per dash, 0.15s apart",
     "Knight": "Wide swing / second swing from the other side",
@@ -286,7 +306,7 @@ def attack_bonus(r, b):
 
 
 def bonus(r, b):
-    return len(str(r.threat)) if b.holy else 0
+    return len(str(r.threat)) * (1 + b.void) if b.holy else 0
 
 
 @dataclass(eq=False)
@@ -390,6 +410,9 @@ def action(r, p, dt, down):
     p.cool = max(
         0, p.cool - dt * (2 if b.tempo > 0 else 1) * (1 + b.attack_bonus + 0.12 * k["Tempo"])
     )
+    if b.job == "Machinegunner":
+        machinegun(r, p, dt, down)
+        return
     if not down or p.cool or not p.alive or not b.job or (p.slash and b.job == "Knight" and b.mastery == 2):
         p.charge = 0
         return
@@ -465,7 +488,8 @@ def action(r, p, dt, down):
                 e.slow = max(e.slow, 3 + 2 * (k["Deep freeze"] + b.holy + b.mastery))
             if k["Tripwire"]:
                 e.slow = max(e.slow, 2)
-    r.fields.append(tactics.Field("Skill", p.pos, radius, 0, 0.32, p))
+    if b.job != "Scout":
+        r.fields.append(tactics.Field("Skill", p.pos, radius, 0, 0.32, p))
     r.g.sound(850)
 
 
@@ -480,6 +504,9 @@ class ScoutThrow:
     pierce: bool = False
     delay: float = 0
     struck: set = field(default_factory=set)
+    bullet: bool = False
+    chill: bool = False
+    execute: bool = False
 
     def advance(self, r, dt):
         if self.delay:
@@ -508,12 +535,74 @@ class ScoutThrow:
                 if id(foe) in self.struck:
                     continue
                 if foe.hp > 0 and abs(foe.pos - self.pos) <= foe.radius + 0.1:
-                    tactics.hit(foe, self.damage, previous)
+                    multiplier = 2 if self.execute and foe.hp < foe.maxhp * 0.25 else 1
+                    if (
+                        tactics.hit(foe, self.damage * multiplier, previous)
+                        and self.chill
+                    ):
+                        foe.slow = max(foe.slow, 1)
                     self.struck.add(id(foe))
                     if not self.pierce:
                         return False
         self.remaining -= distance
         return self.remaining > 0
+
+
+def deployment(b):
+    return (1.5 - 0.5 * b.ranks["Quick mount"] - 0.25 * b.ranks["Warm start"]) / (
+        1 + b.holy
+    )
+
+
+def machinegun(r, p, dt, down):
+    b = p.build
+    k = b.ranks
+    if not down or not p.alive:
+        p.charge = p.fire_delay = p.volleys = 0
+        return
+    if not p.charge:
+        p.volleys = 0
+    p.charge += dt
+    if p.charge + 1e-9 < deployment(b):
+        return
+    if p.volleys:
+        p.fire_delay -= dt
+    elif k["Blast shield"]:
+        p.guard = max(p.guard, 1)
+    rate = 7 * (
+        1
+        + b.attack_bonus
+        + 0.3 * b.mastery
+        + 0.4 * k["Overdrive"]
+        + 0.5 * k["Momentum"] * (p.charge >= 3)
+        + 0.12 * k["Tempo"]
+    )
+    while p.fire_delay <= 0:
+        p.fire_delay += 1 / rate
+        p.volleys += 1
+        damage = (
+            (1 + attack_bonus(r, b) + k["Heavy rounds"]) * b.damage_scale * (1 + b.holy)
+        )
+        if k["Tracers"] and not p.volleys % 5:
+            damage *= 3
+        count = 1 + b.mastery + k["Double feed"]
+        for i in range(count):
+            angle = (i - (count - 1) / 2) * 0.12 / (1 + k["Focus"])
+            ray = tactics.unit(p.facing) * complex(math.cos(angle), math.sin(angle))
+            r.throws.append(
+                ScoutThrow(
+                    p.pos,
+                    ray,
+                    False,
+                    damage,
+                    8 + 4 * k["Long sight"],
+                    bool(k["Bank shot"]),
+                    bool(b.holy or k["Through shot"]),
+                    bullet=True,
+                    chill=bool(k["Chill rounds"]),
+                    execute=bool(k["Execution"]),
+                )
+            )
 
 
 def on_dash(r, p):
@@ -610,7 +699,10 @@ def paint(r, s, xy):
         if shot.delay:
             continue
         z, d = shot.pos, shot.direction
-        if shot.javelin:
+        if shot.bullet:
+            pg.draw.line(s, "#ffbe51", xy(z - 0.26 * d), xy(z), 6)
+            pg.draw.circle(s, "#fff8c8", xy(z), 3)
+        elif shot.javelin:
             pg.draw.line(s, "#ffdb55", xy(z - 0.55 * d), xy(z), 4)
             pg.draw.polygon(
                 s,
@@ -655,6 +747,16 @@ def paint(r, s, xy):
     for a, b, t in r.beams:
         pg.draw.line(s, "#a4fff9", xy(a), xy(b), 5)
     for p in r.alive():
+        if p.build.job == "Machinegunner" and p.charge:
+            progress = min(1, p.charge / deployment(p.build))
+            tip = xy(p.pos + tactics.unit(p.facing) * progress * 1.05)
+            pg.draw.line(s, "#242b39", xy(p.pos), tip, 17)
+            pg.draw.line(s, "#a3b8c2", xy(p.pos), tip, 7)
+            if progress == 1:
+                pg.draw.circle(s, "#ffcf59", tip, 7)
+            else:
+                x, y = xy(p.pos)
+                pg.draw.rect(s, "#ffcf59", (x - 22, y - 45, 44 * progress, 4))
         if p.build.combo:
             x, y = xy(p.pos)
             for i in range(5):
@@ -694,7 +796,7 @@ def paint(r, s, xy):
                 pg.draw.lines(
                     s, "#ffda55" if p.build.holy else "#97dbdf", False, points, 4
                 )
-        if p.charge:
+        if p.charge and p.build.job == "Engineer":
             x, y = xy(p.pos)
             pg.draw.arc(
                 s, "#77ead9", (x - 35, y - 35, 70, 70), 0, math.tau * p.charge / 0.65, 6
@@ -809,7 +911,9 @@ MATERIALS = {"Coin": "#ffce55", "Bone": "#ffeacf", "Blood": "#ff6767",
 BADGES = {"Crucifix": bytes.fromhex("08087f08080808")}
 for group, glyphs in [
     (CORE, "492a1c771c2a49 06143e6b6b3e00 2412097f091224"),
-    (LOOT, """
+    (
+        LOOT,
+        """
     7f415549221408 00366b7f3e1c08 0a041a3e7f7f3e 63416363633e1c
     081c2a087f1c08 36221c081c2236 007f4949497f08 082a1c3e1c2a08
     7f634d59632a1c 080c7e033f1808 1c2200081c3e00 41221449142241
@@ -817,17 +921,44 @@ for group, glyphs in [
     1c22223e3e3e1c 00122d417f0000 20482412244820 2a1c7f1c2a1c08
     1c22292d211e00 1c227f49417f00 7f557f557f551c 1c22454d51221c
     081c3e7f5d3e1c 001c2249221c00 081c3e087f2a49 3c42470771423c
-    """),
-    (EXTRA["Demolitionist"], "08087f08087f08 085d3e7f3e5d08 3e22087f08223e 3e490808081c1c 412a1c7f1c2a41"),
-    (EXTRA["Engineer"], "2a5d6349635d2a 00632a77772222 082a1c3e7f557f 00017f7e181800 2a557f08552a08 0814220808087f 222222223e1c08"),
-    (EXTRA["Knight"], "0103060c581020 03060c18502040 0f1f3a74183020 41221408142222 082a6b7f773e1c 3e414949492214 361c087f081c08 60480630240300"),
-    (EXTRA["Alchemist"], "1c080814222a1c 1c080814223e1c 1c0808143e2a1c 2a1c2a7f2a1c2a 1c22414941221c"),
-    (EXTRA["Warden"], "081c3e7f494949 001c1c7f1c1c00 55417f4149497f 085d2a7f2a5d08 7f63554955221c 083e7f7f3e1c08"),
-    (EXTRA["Scout"], """
+    """,
+    ),
+    (
+        EXTRA["Machinegunner"],
+        """
+    081c3e08081422 22441209091224 0044777f774400 1c3e3e3e3e1c00 081c2a772a1c08
+    4040201008047e 0808087f080808 2a1c7f1c2a0000 7f414949221408 08142a491c1c08
+    1c22494949221c 10284422442810 41412214081422 40402010080402 1c22415d41221c
+    """,
+    ),
+    (
+        EXTRA["Demolitionist"],
+        "08087f08087f08 085d3e7f3e5d08 3e22087f08223e 3e490808081c1c 412a1c7f1c2a41",
+    ),
+    (
+        EXTRA["Engineer"],
+        "2a5d6349635d2a 00632a77772222 082a1c3e7f557f 00017f7e181800 2a557f08552a08 0814220808087f 222222223e1c08",
+    ),
+    (
+        EXTRA["Knight"],
+        "0103060c581020 03060c18502040 0f1f3a74183020 41221408142222 082a6b7f773e1c 3e414949492214 361c087f081c08 60480630240300",
+    ),
+    (
+        EXTRA["Alchemist"],
+        "1c080814222a1c 1c080814223e1c 1c0808143e2a1c 2a1c2a7f2a1c2a 1c22414941221c",
+    ),
+    (
+        EXTRA["Warden"],
+        "081c3e7f494949 001c1c7f1c1c00 55417f4149497f 085d2a7f2a5d08 7f63554955221c 083e7f7f3e1c08",
+    ),
+    (
+        EXTRA["Scout"],
+        """
     303030383e7e00 1e690408102040 1c22495d49221c 44221122112244 4141417f414141
     1c22495141221c 00002a7f2a0000 0008127f120800 01022478240201 01020408112244
     0102047f102040 00011e7f1e0100 001c3e7f7f3e1c
-    """),
+    """,
+    ),
     ([("Amber",)], "1c3e5577553e1c"),
 ]:
     for offer, glyph in zip(group, glyphs.split(), strict=True):
@@ -994,6 +1125,14 @@ def guide_pages():
             "Defeat Vorgrim first. Dodge returning flames and break the guard.",
             "Optional",
             "Hall",
+        )
+    )
+    pages["Bosses"].append(
+        (
+            enc.TITLES["Orrin"][0],
+            "Bomb on Orange+ Thamiel portal. Dodge sentries and alternating lanes.",
+            "Optional",
+            "Void",
         )
     )
     pages["Classic"] = [

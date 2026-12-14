@@ -1,4 +1,4 @@
-# Bogue
+# Bogue v0.4
 
 ![Bogue in the Old Quarry](quarry.png)
 
@@ -16,7 +16,7 @@ Choose Classic or Rogue. Press A / Cross or Space to join. For the arrow-key pla
 
 In Rogue, press Left Alt (WASD), Right Alt (arrows) or B / Circle (controller) to dash two tiles in your movement direction or last facing direction. Each press spends one charge. Every Rogue player starts with one charge that refills in 3 seconds. Classic has no dash.
 
-Only Scouts can buy dash upgrades in Rogue. The three movement upgrades start at 4 coins. Dash cooldown reduces recharge to 2 then 1 second. Dash charge raises capacity to 2 then 3. Charges refill one at a time and reset each round. Dash distance adds 25% then 40% over base distance. The Knight slash remains independent.
+Only Scouts can buy dash upgrades in Rogue. The three movement upgrades start at 4 coins. Dash cooldown reduces recharge to 2 then 1 second. Scouts start with three charges. Dash charge raises capacity to four then five. Charges refill one at a time and reset each round. Dash distance adds 25% then 40% over base distance. The Knight slash remains independent.
 
 Press M to toggle audio. Connect SDL-compatible controllers via USB or Bluetooth and press a button with the game focused. Enter or Start begins, pauses, resumes or replays. Escape also pauses and resumes. F2 or controller Back returns to the main menu and clears scores and players.
 
@@ -44,7 +44,7 @@ Bogue starts fullscreen with a 16:9 layout. Press F11 to toggle windowed mode. O
 
 Every party starts unbound. Choose a class after round 2 and shop after round 5. Left and Right set difficulty. Bring one to four local players. There are no bot teammates.
 
-Rounds contain one to four rooms. The route can go left, up or right. The direction below the arena points toward the nearest available doorway. Blast through barricades and defeat the enemy marked with a gold key in each guarded room. Narrow halls are three tiles wide and automatically open a connected room. At a hallway fork, one wing opens at random. Walk over the key and approach a door to unlock it automatically. Closed rooms stay dark until opened. Keys are shared.
+Rounds contain four to eight rooms. Round one always opens with a Merchant in the first room. Spokes and Orchard layouts add diagonal barricades and regularly spaced cover. Players cannot walk or dash through enemies. The route can go left, up or right. The direction below the arena points toward the nearest available doorway. Blast through barricades and defeat the enemy marked with a gold key in each guarded room. Narrow halls are three tiles wide and automatically open a connected room. At a hallway fork, one wing opens at random. Walk over the key and approach a door to unlock it automatically. Closed rooms stay dark until opened. Keys are shared.
 
 Some four-room layouts let you pick either wing first. Use its key at the connecting side door, or return to the fork. Both wings must be opened before you can enter the last room. Gather all survivors at the final door with the last key to finish the round. The first four exits grant blessings. Every fifth exit opens the Forge.
 
@@ -78,28 +78,26 @@ XP is credited on defeat. Each level gives one point. The first level costs 20 X
 
 The HUD shows the full threat budget for each combat room in the round. Hallways and secret vaults have separate rules. Each room buys its own group. A 5-threat room might buy one gray Skeleton, one red Demon or five gray Slimes.
 
-The table shows Easy. Medium adds 2 threat and Hard adds 4 to each round, giving starting budgets of 1, 3 and 5 respectively.
-
-Each early Easy round multiplies the previous rounded budget by 1.25 and rounds up. After round 5, growth starts gently and accelerates toward 150,000. For `x = round - 5`, the budget through round 30 is `ceil(5 × exp(0.24x + kx²))`, where `k = (ln(30000) - 6) / 625`. Beyond 30 the logarithmic growth rate stays at its round 30 value.
+Easy, Normal, Hard and Expert start at 1, 3, 5 and 25 threat. All four converge at 150 on round 5. After round 11, threat grows exponentially to 150,000 at round 30 and continues at that rate.
 
 | Round | Threat | Round | Threat | Round | Threat |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 1 | 11 | 28 | 21 | 1,359 |
-| 2 | 2 | 12 | 38 | 22 | 2,169 |
-| 3 | 3 | 13 | 54 | 23 | 3,510 |
-| 4 | 4 | 14 | 76 | 24 | 5,758 |
-| 5 | 5 | 15 | 110 | 25 | 9,578 |
-| 6 | 7 | 16 | 162 | 26 | 16,153 |
-| 7 | 9 | 17 | 241 | 27 | 27,620 |
-| 8 | 11 | 18 | 364 | 28 | 47,884 |
-| 9 | 15 | 19 | 556 | 29 | 84,168 |
-| 10 | 20 | 20 | 864 | 30 | 150,000 |
+| 1 | 1 | 11 | 1,500 | 21 | 16,933 |
+| 2 | 26 | 12 | 1,911 | 22 | 21,577 |
+| 3 | 61 | 13 | 2,436 | 23 | 27,495 |
+| 4 | 101 | 14 | 3,104 | 24 | 35,036 |
+| 5 | 150 | 15 | 3,955 | 25 | 44,645 |
+| 6 | 225 | 16 | 5,040 | 26 | 56,890 |
+| 7 | 340 | 17 | 6,422 | 27 | 72,494 |
+| 8 | 500 | 18 | 8,183 | 28 | 92,377 |
+| 9 | 750 | 19 | 10,428 | 29 | 117,714 |
+| 10 | 1,000 | 20 | 13,288 | 30 | 150,000 |
 
 Balanced groups mix types, swarms favor smaller enemies, elites spend heavily on individual enemies, ambushes favor the flanks and sieges prioritize Skeletons, Wisps and Bombardiers. Wave rooms deploy up to three at a time. Champion rooms prioritize a modified enemy when affordable. Each combat room supports one active guard per 40 tiles of room area, rounded down and limited to 5–12. When space opens, queued guards arrive after three seconds. If the key carrier falls with guards still queued, the next wave takes the key.
 
 ### Bestiary
 
-Open **Field Guide** from the main menu or while paused. The Foes, Rarity, Auras and Bosses tabs explain attack cues and prices. Each health bar shows HP rounded up and, for rare foes, the loot multiplier. Combat keeps fractional HP. Loot multiplies the quantity of a successful drop, including Slime artifacts. Keys, drop chances and shared XP stay unchanged.
+Open **Field Guide** from the main menu or while paused. The Foes, Rarity, Auras and Bosses tabs explain attack cues and prices. Each health bar shows HP rounded up and, for rare foes, the loot multiplier. Combat keeps fractional HP. Loot multiplies the quantity of a successful drop, including Slime artifacts. The same rarity multiplier applies to shared XP before personal Scholar bonuses. Keys and drop chances stay unchanged.
 
 | Enemy | Gray cost | Base HP | Behavior and counterplay |
 | --- | ---: | ---: | --- |
@@ -117,8 +115,9 @@ Open **Field Guide** from the main menu or while paused. The Foes, Rarity, Auras
 | Bombardier | 9 | 3 | Lure foes into its delayed blast and leave the ring. |
 | Mimicling | 3 | 2 | False coin. Back away when its teeth appear. |
 | Pack Howler | 8 | 3 | Hit during the howl before nearby foes rally. |
+| Caterpillar | 3 | 4 | Blocks your path. Keep a lane open. |
 
-The ten new species give 6 XP plus twice their base cost. Shield Skeletons and Necromancers drop bone, the others drop blood. A raised skeleton cannot drop another key, reward or corpse. A Mimicling disguises itself only as a coin. Its disguise and the sealed vault Mimic are separate encounters.
+The eleven new species give 6 XP plus twice their base cost. Shield Skeletons and Necromancers drop bone, the others drop blood. A raised skeleton cannot drop another key, reward or corpse. A Mimicling disguises itself only as a coin. Its disguise and the sealed vault Mimic are separate encounters.
 
 | Rarity | Threat | Speed | HP | Damage | Attack rate | Loot |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -127,7 +126,9 @@ The ten new species give 6 XP plus twice their base cost. Shield Skeletons and N
 | Orange | 25× | 1.35× | 10× | 2× | 1.2× | 4× |
 | Yellow | 125× | 1.4× | 30× | 2.25× | 1.3× | 8× |
 | Blue | 1,000× | 1.5× | 100× | 2.5× | 1.4× | 16× |
-| Purple (Expert only) | 5,000× | 1.7× | 500× | 3.5× | 1.5× | 32× |
+| Purple | 5,000× | 1.7× | 500× | 3.5× | 1.5× | 32× |
+| Striped Blue (black bands) | 25,000× | 1.8× | 1,000× | 4× | 1.6× | 64× |
+| Striped Purple (red bands) | 125,000× | 1.9× | 2,000× | 5× | 1.7× | 128× |
 
 Purple creatures appear 25% larger and retain their original collision size. On Expert, watch for gold projectile paths and red strike circles. Step out of the Demon’s one-tile swing or dodge along the gaps in the Skeleton’s three-way volley.
 
@@ -151,18 +152,18 @@ Windbound checks line of sight before pulling. A missed bash or rear hit opens a
 
 ### Milestone bosses
 
-The last room of every fifth round adds one scripted boss to its guard budget. This keeps round 5 playable at five threat. The boss counts toward the room cap and carries its key. Summons spend reserved threat. Unused summons join the delayed queue on defeat. Watch the phase number by the boss name and attack during recovery.
+Every fifth round ends in a sealed arena. Entering brings the party and all active enemies inside. From round 6 onward each threat digit adds 100% of base boss HP, including rematches. The table shows Normal debut HP with this scaling. A Rematch room brings back a defeated boss with rarity when affordable. Other rooms can still roll weaker echoes.
 
 | Round | Boss | HP | Gray echo cost | Telegraph and response |
 | ---: | --- | ---: | ---: | --- |
-| 5 | The Enraged Demon | 5 | 7 | Leave the axe arc or cross the quake lane. The roar calls two Demons. Recovery shortens at half HP. |
-| 10 | Slime King | 12 | 18 | Move out of the landing ring. Two Slimes split off. Below half HP, dodge the second jump before attacking. |
-| 15 | Bone Emperor | 22 | 55 | Follow the safe gaps through three rotating volleys and watch for summoned Skeletons. The spokes reverse direction at half HP. |
-| 20 | The Forgotten Knight | 36 | 250 | Sidestep the shield charge, back out of the swing, then flank during recovery. Expect two swings at half HP. |
-| 25 | Dungeon Heart | 55 | 1,600 | A stationary heart calls Shield Skeletons. The changing vent pattern grows from five to seven spaced marks at half HP. |
-| 30 | The Abyss Lord | 85 | 12,000 | Dodge the leap and charge. Below two-thirds HP rotating bones follow. Below one-third, vents and a swing finish the faster sequence. |
+| 5 | The Enraged Demon | 75 | 7 | Leave the axe arc and dodge the fan. |
+| 10 | Slime Kings | 1,500 shared | 18 | Dodge the landing rings, then move between the returning projectiles. |
+| 15 | Bone Emperor | 1,125 | 55 | Watch for reversing volleys and crossfire. |
+| 20 | The Forgotten Knight | 1,800 | 250 | Flank after a charge and anticipate a follow-up dash. |
+| 25 | Dungeon Heart | 2,250 | 1,600 | Weave between staggered vents and pulses. |
+| 30 | The Abyss Lord | 3,150 | 12,000 | Avoid the leap after the vents. |
 
-After a debut kill, later rooms in that run get a 12% chance to try buying one affordable **echo** from the unlocked roster. Echoes have 45% of milestone HP clamped to 3–9 before rarity and aura effects, one base damage for special moves, at most one aura and shorter combinations. They do not consume the scheduled boss’s summon reserve. After round 30 the Abyss Lord returns every fifth round. Ordinary Big Demons remain a separate enemy.
+From the Slime Kings onward the fights change at 75%, 50%, 25% and 15% on all difficulties. The twins split into four faster slimes at half health and merge at the center at one quarter. The last 15% floods the floor and halves movement speed. Landings deal triple damage and stun players in range for one second. Each landing sends out 16 two-tile balls for 5 damage each. Wall impacts split them into two returning shots for 3 damage each.
 
 Run `python -m unittest` from the repository root after installing the requirements.
 
@@ -178,9 +179,14 @@ Thamiel starts with 20, 30, 50 or 75 HP by difficulty before rarity scaling. It 
 | 100–999 | Red | Orange |
 | 1,000–9,999 | Orange | Yellow |
 | 10,000–99,999 | Yellow | Blue |
-| 100,000+ | Blue | — |
+| 100,000–199,999 | Blue | Purple |
+| 200,000–399,999 | Purple | Striped Blue |
+| 400,000–799,999 | Striped Blue | Striped Purple |
+| 800,000+ | Striped Purple | — |
 
 The upgrade chance starts at 20% and rises linearly toward 100% as threat approaches the next threshold. At exactly 100 threat, Thamiel has an 80% chance of red and a 20% chance of orange.
+
+**Orrin, the Last Echo** awaits behind the portal left by Orange or higher Thamiel. Press Bomb on the portal to take the party to the dark, eleven-tile-wide arena. Orrin and the three-tile Void Sentries inherit Thamiel’s rarity. Two sentries join at 75% and two at 50%. Dodge their 1.5-second swings. At 25%, watch for alternating cardinal and diagonal volleys. Pick up the Void Shard to return. Its bearer gains a violet aura and double the Crucifix damage bonus.
 
 **Sacred Crucifix** drops once per Thamiel defeat, regardless of rarity. The closest eligible player in pickup range gains Holy Ascension for the rest of the run. Further pickups become spare Crucifixes visible in My Character and the shop. You can pick it up before choosing a class. Each digit of current threat gives +1 damage to your bombs and class skills, including turrets and mines. At 100 threat the bonus is +3. The HUD shows your current bonus.
 
@@ -191,13 +197,14 @@ The upgrade chance starts at 20% and rises linearly toward 100% as threat approa
 | Knight | Radiant sword reaches 2.6 tiles after the dash, up from 2. |
 | Alchemist | Nova reaches one tile farther and slows for two extra seconds. |
 | Warden | Shields last one extra second and heal an extra 0.5 HP. |
+| Machinegunner | Double bullet damage, piercing fire and half deployment time. |
 | Scout | Dash throws a javelin with +35% range and +50% damage. Sprint lasts four seconds and grants one second of protection. |
 
 Wide timber crates occupy two adjacent tiles. A blast on either half breaks the whole crate. Skeleton hits on either half count toward the same two-hit limit.
 
 Galleries add lamps and lighter cover, nests have denser crates and cloisters have recessed edges. Webs and vents come from enemy attacks. Leave the warning ring before the attack lands.
 
-A cracked brick with a gold glint on the first room’s left wall marks a secret. Blast it open. The Scout can highlight it. A round rolls a 15% chance of the original vault and a further 25% chance of one of six optional rooms. Outside the Merchant, walk onto a labeled ring to claim a reward for your player. The first choice spends that room. None requires a key.
+A cracked brick with a gold glint on the first room’s left wall marks a secret. Blast it open. The Scout can highlight it. After round one, a round rolls a 15% chance of the original vault and a further 25% chance of one of six optional rooms. Outside the Merchant, walk onto a labeled ring to claim a reward for your player. The first choice spends that room. None requires a key.
 
 | Room | Reward or challenge |
 | --- | --- |
@@ -230,7 +237,7 @@ Gear appears automatically and lasts for the run. There are no slots to manage. 
 
 ## Early blessings and classes
 
-After rounds 1–4 each player picks one of three different blessings. These free choices last until the run ends. You cannot reroll. Repeat picks stack additively across rounds, with limits of one Resolve and two Mastery picks per player. After the second blessing, choose one of six classes. All six are visible together. The choice lasts for the run, with no specialization step. After round 5 the Forge opens directly.
+After rounds 1–4 each player picks one of three different blessings. These free choices last until the run ends. You cannot reroll. Repeat picks stack additively across rounds, with limits of one Resolve and two Mastery picks per player. After the second blessing, choose one of seven classes. All seven are visible together. The choice lasts for the run, with no specialization step. After round 5 the Forge opens directly.
 
 | Blessing | Personal effect |
 | --- | --- |
@@ -255,6 +262,7 @@ Hold **E** on WASD, **Right Ctrl** on arrows or **X** on a controller. Holding r
 | Knight | +10% movement speed | Dash 0.55 tiles and slash one target ahead for 2 damage within two tiles | 1.2s |
 | Alchemist | Bombs slow for 1s | Frost nova deals 1 damage and slows for 3s within three tiles | 6s |
 | Warden | +1 max HP | Heal yourself and allies within three tiles for 15% of each player’s max HP and shield them for 2s | 9s |
+| Machinegunner | Mastery adds one bullet and 30% fire rate per rank | Hold skill to deploy, then aim using movement controls. Release to move. See the Field Guide for all 15 upgrades. | 1.5s deploy |
 | Scout | +1 tile pickup range and a stone thrown on every dash | Sprint 55% faster for 3s and reveal the secret entrance if present | 8s |
 
 Turrets require their Engineer within three tiles. Turrets and mines last until replaced or the round ends. The default limit is one turret and Minefield allows up to three mines. Devices belong to their builder. A Warden can protect teammates during a retreat, but fallen teammates still return only on the next round.

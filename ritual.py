@@ -25,12 +25,15 @@ def roll_rarity(threat):
         (1000, "Orange"),
         (10000, "Yellow"),
         (100000, "Blue"),
+        (200000, "Purple"),
+        (400000, "Striped Blue"),
+        (800000, "Striped Purple"),
     )
     for (low, base), (high, better) in zip(tiers, tiers[1:]):
         if threat < high:
             chance = 0.2 + 0.8 * (threat - low) / (high - low)
             return random.choices((base, better), (1 - chance, chance))[0]
-    return "Blue"
+    return tiers[-1][1]
 
 
 def crucifix(s, x, y):
@@ -71,6 +74,7 @@ class Shrine:
             KIND, self.center, room=self.number, rarity=rarity, cooldown=1.1, roar=6
         )
         encounters.configure_boss(self.demon, r.g.level)
+        encounters.scale_boss(self.demon, r.round, r.g.level)
         r.foes.append(self.demon)
         r.g.floor.difference_update(self.gate)
         r.g.landscape = None

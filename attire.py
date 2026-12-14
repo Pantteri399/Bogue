@@ -62,7 +62,11 @@ class Outfit:
         b, t = self.b, self.t
         a = b.ranks
         wave = math.sin(t * 5)
-        if b.holy:
+        if b.void:
+            for i in range(8):
+                angle = t * 2 + i * math.pi / 4
+                self.gem(34 * math.cos(angle), 34 * math.sin(angle), PURPLE, 4)
+        elif b.holy:
             self.s.blit(glow(self.k), self.pt(-45, -45))
             for i in range(4):
                 self.gem(
@@ -149,6 +153,11 @@ class Outfit:
                 (25, -16),
             )
             self.line(m, 3, (-13, -22), (13, -22))
+        elif job == "Machinegunner":
+            self.line(INK, 9, (-18, -17), (18, -17))
+            self.line(m, 4, (-18, -18), (18, -18))
+            for j in range(5):
+                self.gem(-12 + j * 6, 14 - j * 2, GOLD, 2)
         elif job == "Scout":
             self.shape(
                 "#27564b",
@@ -320,7 +329,7 @@ class Outfit:
                 self.line(LEATHER, 2, (side * 7, foot + 3), (side * 16, foot + 3))
             if a["Quickstep"]:
                 self.gem(side * 19, foot - 2, ICE, 2)
-        if b.holy:
+        if b.holy and not b.void:
             self.line(GOLD, 2, (-7, 5), (0, 9), (7, 5))
             self.line(INK, 4, (0, 8), (0, 16))
             self.line(INK, 4, (-4, 11), (4, 11))

@@ -25,7 +25,7 @@ class HolyTests(unittest.TestCase):
         self.b.holy = True
         self.target = Enemy("Big Demon", self.p.pos + 1, rarity="Blue")
         self.r.foes = [self.target]
-        self.r.round = 15
+        self.r.round = 8
         self.assertEqual(len(str(self.r.threat)), 3)
 
     def test_thresholds(self):
@@ -41,8 +41,8 @@ class HolyTests(unittest.TestCase):
             self.assertEqual(
                 {ritual.roll_rarity(threat) for _ in range(100)}, {base, upgrade}
             )
-        self.assertEqual(ritual.roll_rarity(100000), "Blue")
-        self.assertEqual(ritual.roll_rarity(900000), "Blue")
+        self.assertIn(ritual.roll_rarity(100000), ("Blue", "Purple"))
+        self.assertEqual(ritual.roll_rarity(900000), "Striped Purple")
 
     def test_bomb_damage_tracks_current_threat(self):
         for n in (1, 9, 15, 25, 30):
