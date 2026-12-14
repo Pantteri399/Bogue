@@ -120,23 +120,26 @@ Open **Field Guide** from the main menu or while paused. The Foes, Rarity, Auras
 
 The ten new species give 6 XP plus twice their base cost. Shield Skeletons and Necromancers drop bone, the others drop blood. A raised skeleton cannot drop another key, reward or corpse. A Mimicling disguises itself only as a coin. Its disguise and the sealed vault Mimic are separate encounters.
 
-| Rarity | Threat | Speed | HP | Damage | Loot |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Gray | 1× | 1× | 1× | 1× | 1× |
-| Red | 5× | 1.25× | 1.5× | 1× | 2× |
-| Orange | 25× | 1.3× | 2.25× | 1× | 4× |
-| Yellow | 125× | 1.4× | 5× | 2.5× | 8× |
-| Blue | 1,000× | 1.5× | 16× | 5× | 16× |
+| Rarity | Threat | Speed | HP | Damage | Attack rate | Loot |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Gray | 1× | 1× | 1× | 1× | 1× | 1× |
+| Red | 5× | 1.25× | 3× | 1.5× | 1.1× | 2× |
+| Orange | 25× | 1.35× | 10× | 2× | 1.2× | 4× |
+| Yellow | 125× | 1.4× | 30× | 2.25× | 1.3× | 8× |
+| Blue | 1,000× | 1.5× | 100× | 2.5× | 1.4× | 16× |
+| Purple (Expert only) | 5,000× | 1.7× | 500× | 3.5× | 1.5× | 32× |
+
+Purple creatures appear 25% larger and retain their original collision size. On Expert, watch for gold projectile paths and red strike circles. Step out of the Demon’s one-tile swing or dodge along the gaps in the Skeleton’s three-way volley.
 
 ### Auras
 
-Room prices use integer multiplication. Multiply the gray price by rarity and by each named aura before checking affordability. A red Champion Demon costs 1 × 5 × 5 = 25, has 3 HP and drops two Blood. Add Armored and the price becomes 75, with the same HP and loot. Cost never grants stats automatically. The registry in `encounters.py` stores separate cost, health and loot factors.
+Room prices use integer multiplication. Multiply the gray price by rarity and by each named aura before checking affordability. A red Champion Demon costs 1 × 5 × 5 = 25. It enters as Orange and rolls for 5 × 4 = 20 Blood before difficulty bonuses. Champion rolls always leave room for promotion.
 
 Champion rooms can spend five threat on a Champion early. Other auras begin in round 6. At most one aura applies before round 16, then at most two different auras. Each has a dark outline, colored particles and a label. All seven have a loot multiplier of 1×.
 
 | Modifier | Cost | Appearance and response |
 | --- | ---: | --- |
-| Champion | 5× | Gold beads / double HP |
+| Champion | 5× | Gold beads / +1 rarity and 5× promoted loot |
 | Enraged | 3× | Orange flame / 20% faster, burning strike zones |
 | Windbound | 2× | White spiral / leave the pull ring or take cover |
 | Armored | 3× | Bronze / front hits quartered. Flank or bait a miss |
@@ -179,7 +182,7 @@ Thamiel starts with 5 base HP. It calls two guards immediately, then adds a guar
 
 The upgrade chance starts at 20% and rises linearly toward 100% as threat approaches the next threshold. At exactly 100 threat, Thamiel has an 80% chance of red and a 20% chance of orange.
 
-**Sacred Crucifix** drops once per Thamiel defeat, regardless of rarity. The closest eligible player in pickup range gains Holy Ascension for the rest of the run. It does not stack. You can pick it up before choosing a class. Each digit of current threat gives +1 damage to your bombs and class skills, including turrets and mines. At 100 threat the bonus is +3. The HUD shows your current bonus.
+**Sacred Crucifix** drops once per Thamiel defeat, regardless of rarity. The closest eligible player in pickup range gains Holy Ascension for the rest of the run. Further pickups become spare Crucifixes visible in My Character and the shop. You can pick it up before choosing a class. Each digit of current threat gives +1 damage to your bombs and class skills, including turrets and mines. At 100 threat the bonus is +3. The HUD shows your current bonus.
 
 | Class | Holy trait |
 | --- | --- |
@@ -256,7 +259,7 @@ Hold **E** on WASD, **Right Ctrl** on arrows or **X** on a controller. Holding r
 | Warden | +1 max HP | Shield yourself and allies within three tiles for 2s | 9s |
 | Scout | +1 tile pickup range and a stone thrown on every dash | Sprint 55% faster for 3s and reveal the secret entrance if present | 8s |
 
-Turrets and mines last until replaced or the round ends. The default limit is one turret and Minefield allows up to three mines. Devices belong to their builder. A Warden can protect teammates during a retreat, but fallen teammates still return only on the next round.
+Turrets require their Engineer within two tiles. Turrets and mines last until replaced or the round ends. The default limit is one turret and Minefield allows up to three mines. Devices belong to their builder. A Warden can protect teammates during a retreat, but fallen teammates still return only on the next round.
 
 ## Workshop
 
@@ -285,7 +288,7 @@ Each material costs its base amount multiplied by 1.25 per owned rank of that up
 | Blast guard | Ignore player bomb damage | 8 Coin + 1 Artifact | 1 | — |
 | Heart iron | +1 maximum health | 2 Blood | 3 | — |
 | Quick fuse | Bombs burst 0.25 seconds earlier | 4 Coin | 3 | — |
-| Lodestone | Draw loot from two more tiles away | 3 Coin | 2 | — |
+| Loot Magnet | Draw loot from two more tiles away | 3 Coin | 2 | — |
 | Second wind | Survive one lethal hit per round with 1 HP | 2 Blood | 1 | — |
 | Scavenger | +5% chest bone chance | 1 Bone + 3 Coin | 8 | — |
 | Bloodhound | +2% chest blood chance | 4 Coin | 8 | — |
@@ -326,6 +329,8 @@ Each upgrade in the table costs **5 coins**, caps at **one rank** and requires t
 | Demolitionist | Excavator | 10% bone from blasted crates |
 | Demolitionist | Wide burst | +1 burst radius |
 | Engineer | Clockwork | Halve construction cooldown |
+| Engineer | Relay | Increase power radius to five tiles |
+| Engineer | Double barrel | Hold skill within one tile of your turret to retrofit it for twice the fire rate |
 | Engineer | Twin rigs | Maintain two turrets |
 | Engineer | Minefield | Also build a 3 damage mine |
 | Engineer | Long barrel | +2 turret reach |
@@ -343,7 +348,8 @@ Each upgrade in the table costs **5 coins**, caps at **one rank** and requires t
 | Warden | Sanctuary | +2 shield radius |
 | Warden | Mending | Shield heals 0.5 HP |
 | Warden | Bastion | +1s shield duration |
-| Warden | Rebuke | Shield deals 1 to nearby foes |
+| Warden | Battle tempo | Shield recipients get double bomb and turret speed and double skill recovery for 3s |
+| Warden | Fighting Spirit | Rare, costs one Artifact and one spare Crucifix. Nearest living ally (self if alone) deals double damage, moves 35% faster and takes 75% less damage |
 | Warden | Bulwark | +1 more maximum HP |
 | Scout | Trail boots | +10% movement speed |
 | Scout | Prospector | +1 coin per artifact |

@@ -120,10 +120,11 @@ class Rarity:
 
 RARITIES = {
     "Gray": Rarity("#a0a1a1", 1, 1, 1, 1, 1),
-    "Red": Rarity("#ef4841", 5, 1.25, 1.5, 1, 2),
-    "Orange": Rarity("#ff922c", 25, 1.3, 2.25, 1, 4),
-    "Yellow": Rarity("#ffe446", 125, 1.4, 5, 2.5, 8),
-    "Blue": Rarity("#459aff", 1000, 1.5, 16, 5, 16),
+    "Red": Rarity("#ef4841", 5, 1.25, 3, 1.5, 2),
+    "Orange": Rarity("#ff922c", 25, 1.35, 10, 2, 4),
+    "Yellow": Rarity("#ffe446", 125, 1.4, 30, 2.25, 8),
+    "Blue": Rarity("#459aff", 1000, 1.5, 100, 2.5, 16),
+    "Purple": Rarity("#bf65ff", 5000, 1.7, 500, 3.5, 32),
 }
 
 
@@ -137,7 +138,7 @@ class Modifier:
 
 
 MODIFIERS = {
-    "Champion": Modifier(cost=5, health=2),
+    "Champion": Modifier(cost=5, loot=5, effect="+1 rarity / 5x promoted loot"),
     "Enraged": Modifier(
         3, color="#ff652e", effect="Orange flame / 20% faster, burning strike zones"
     ),
@@ -191,7 +192,17 @@ def first_round(kind, level):
     return number
 
 
-def plan(budget, number, style, defeated=()):
+def attack_rate(rarity):
+    return 1 + tuple(RARITIES).index(rarity) / 10
+
+
+def plan(budget, number, style, defeated=(), level=0):
+    tiers = tuple(RARITIES) if level == 3 else tuple(RARITIES)[:-1]
+
+    def palette(mod):
+        # Champion pays its modifier cost on the original tier.
+        return tiers[:-1] if "Champion" in mod else tiers
+
     group = []
     # Roll a small shared palette once per room. Integer pricing applies
     # before inclusion, even when two auras are rolled.
@@ -207,8 +218,8 @@ def plan(budget, number, style, defeated=()):
             Spawn(k, rarity, m)
             for k, (debut, *_) in BOSSES.items()
             if k in defeated and number > debut
-            for rarity in RARITIES
             for m in mods
+            for rarity in palette(m)
             if "+" not in m
         ]
         echoes = [s for s in echoes if s.cost <= budget]
@@ -221,8 +232,8 @@ def plan(budget, number, style, defeated=()):
         Spawn(k, rarity, m)
         for k in BASE
         if number >= unlock_round(k)
-        for rarity in RARITIES
         for m in mods
+        for rarity in palette(m)
     ]
     prices = [(s, s.cost) for s in choices if s.cost <= budget]
     share = {"Swarm": 18, "Waves": 12, "Elites": 1, "Champion": 1}.get(style, 5)

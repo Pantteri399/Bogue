@@ -1,6 +1,7 @@
 """The ascent. Coordinates are in world squares, with north at decreasing y."""
 
 import math
+import cmath
 import forge
 import chambers
 import ritual
@@ -56,6 +57,10 @@ class Enemy:
     boss: bool = False
 
     def __post_init__(self):
+        tiers = tuple(encounters.RARITIES)
+        if "Champion" in self.modifier and self.rarity != tiers[-1]:
+            self.rarity = tiers[tiers.index(self.rarity) + 1]
+        self.attack_rate = encounters.attack_rate(self.rarity)
         self.stats = encounters.RARITIES[self.rarity]
         self.mods = tuple(filter(None, self.modifier.split("+")))
         effects = encounters.modifiers(self.modifier)
@@ -101,6 +106,8 @@ class Build:
         self.xp = 0
         self.job = None
         self.holy = False
+        self.power = 1
+        self.tempo = 0
         self.offers = []
         self.blessings = set()
         self.stage = None
@@ -200,6 +207,7 @@ class Ascent(Build):
         self.waves = []
         self.cracked = set()
         self.loot = []
+        self.orbits = []
         self.shots = []
         self.effects = []
         self.foes = []
@@ -237,6 +245,8 @@ class Ascent(Build):
                 else 3
             )
             p.cool = p.charge = p.slash = p.stride = p.immune = 0
+            p.build.tempo = 0
+            p.build.power = 1
             p.chill = p.guard = p.sprint = 0
             p.reserve = "Reserve" in b.blessings
             p.ward = b.ranks["Bone ward"]
@@ -299,6 +309,8 @@ class Ascent(Build):
             if source and "Vampiric" in source.mods and source.hp > 0:
                 source.hp = min(source.maxhp, source.hp + min(1, source.maxhp * 0.15))
                 source.heal = 0.55
+            if p.build.power == 2:
+                amount *= .25
             if "Resolve" in p.build.blessings:
                 amount *= 0.95
             p.hp = max(0, round(p.hp - amount, 3))
@@ -483,7 +495,7 @@ class Ascent(Build):
         e.slow -= dt
         e.swing -= dt
         e.wait -= dt
-        e.cooldown -= dt
+        e.cooldown -= dt * e.attack_rate
         e.flash -= dt
         if e.kind == "Mimic":
             self.map.vault.attack(e, diff, dt)
@@ -491,6 +503,7 @@ class Ascent(Build):
         if e.kind == ritual.KIND:
             ritual.attack(self, e, dt)
             return
+        e.expert = self.g.level == 3
         if tactics.think(self, e, target, dt):
             return
         axe = e.kind in ("Big Demon", "The Enraged Demon")
@@ -505,7 +518,7 @@ class Ascent(Build):
                 tactics.start(e, e.combo.pop(0), target.pos, 0.48)
                 return
             if e.windup:
-                e.windup = max(0, e.windup - dt)
+                e.windup = max(0, e.windup - dt * e.attack_rate)
                 if not e.windup:
                     e.swing = 0.33
                     self.slam(e)
@@ -644,6 +657,15 @@ class Ascent(Build):
                 if abs(box - head) < 0.84:
                     self.break_box(box)
         tactics.fields(self, dt)
+        living = self.alive()
+        for p in living:
+            p.build.power = 1
+            p.build.tempo = max(0, p.build.tempo - dt)
+        for warden in living:
+            if warden.build.ranks["Fighting Spirit"]:
+                ally = min((q for q in living if q is not warden),
+                           key=lambda q: abs(q.pos - warden.pos), default=warden)
+                ally.build.power = 2
         forge.devices(self, dt)
         self.popups = [(z, n, t - dt) for z, n, t in self.popups if t > dt]
         self.hint_time -= dt
@@ -662,7 +684,7 @@ class Ascent(Build):
                 i,
                 d,
                 dt,
-                (1.55 if p.sprint > 0 else 1) * (0.5 if p.chill > 0 else 1),
+                (1.35 if p.build.power == 2 else 1) * (1.55 if p.sprint > 0 else 1) * (0.5 if p.chill > 0 else 1),
             )
             travel = p.pos - old
             if travel:
@@ -764,52 +786,67 @@ class Ascent(Build):
                 shots.append((z, v, t - dt, damage, source))
         self.shots = shots
         living = self.alive()
-        for z, item in self.loot[:]:
+        ground, self.loot = self.loot, []
+        for z, item in ground:
             picker = min(
                 (
                     p
                     for p in living
-                    if (item != ritual.CRUCIFIX or not p.build.holy)
-                    and abs(p.pos - z)
+                    if abs(p.pos - z)
                     < 0.76
                     + (p.build.job == "Scout")
                     + p.build.ranks["Far sight"]
                     + 0.5 * p.build.ranks["Compass"]
-                    + 2 * p.build.ranks["Lodestone"]
+                    + 2 * p.build.ranks["Loot Magnet"]
                     + 0.5 * ("Reach" in p.build.blessings)
                 ),
                 key=lambda p: abs(p.pos - z),
                 default=None,
             )
             if picker:
-                b = picker.build
-                self.loot.remove((z, item))
-                if item == ritual.CRUCIFIX:
-                    b.holy = True
-                    self.hint = (
-                        f"P{self.builds.index(b)+1} Holy Ascension +{forge.bonus(self,b)}"
-                    )
-                    self.hint_time = 3
+                self.orbits.append((z, item, picker, 0, random.uniform(.5, 1)))
+            else:
+                self.loot.append((z, item))
+        pending, self.orbits = self.orbits, []
+        for z, item, picker, age, laps in pending:
+            age += dt
+            if not picker.alive:
+                self.loot.append((z, item))
+                continue
+            if age < .5:
+                self.orbits.append((z, item, picker, age, laps))
+                continue
+            b = picker.build
+            if item == ritual.CRUCIFIX:
+                if b.holy:
+                    b.bag["Crucifix"] += 1
                     g.sound("forge")
                     continue
-                if item == "Key":
-                    self.map.keys += 1
-                    self.hint = "Key collected"
-                    self.hint_time = 1.5
-                    g.sound("forge")
-                    continue
-                amount = 1
-                if (
-                    item in ("Coin", "Blood", "Bone")
-                    and "Fortune" in b.blessings
-                    and random.random() < 0.1
-                ):
-                    amount += 1
-                if item == "Coin":
-                    b.credit_coins(amount)
-                else:
-                    b.bag[item] += amount
-                g.sound(1050)
+                b.holy = True
+                self.hint = (
+                    f"P{self.builds.index(b)+1} Holy Ascension +{forge.bonus(self,b)}"
+                )
+                self.hint_time = 3
+                g.sound("forge")
+                continue
+            if item == "Key":
+                self.map.keys += 1
+                self.hint = "Key collected"
+                self.hint_time = 1.5
+                g.sound("forge")
+                continue
+            amount = 1
+            if (
+                item in ("Coin", "Blood", "Bone")
+                and "Fortune" in b.blessings
+                and random.random() < 0.1
+            ):
+                amount += 1
+            if item == "Coin":
+                b.credit_coins(amount)
+            else:
+                b.bag[item] += amount
+            g.sound(1050)
         if not living:
             g.mode = "Finished"
             g.result = "Run over"
@@ -817,6 +854,15 @@ class Ascent(Build):
         else:
             self.map.process(living)
             self.follow_party()
+
+    def visible_loot(self):
+        yield from self.loot
+        for z, item, player, age, laps in self.orbits:
+            delta = z - player.pos
+            turn = max(0, (age - .14) / .36)
+            radius = .8 * min(1, (1 - turn) * 4)
+            offset = cmath.rect(radius, cmath.phase(delta) + math.tau * laps * turn)
+            yield z + (player.pos + offset - z) * min(1, age / .14), item
 
     def fits_camera(self, player, dest):
         # Keep a sprite margin at both edges of the moving viewport.
@@ -860,7 +906,7 @@ class Ascent(Build):
                 [(x - 9, y - 25), (x + 6, y - 9), (x - 6, y + 4), (x + 11, y + 25)],
                 5,
             )
-        for z, item in self.loot:
+        for z, item in self.visible_loot():
             if item in ("Key", ritual.CRUCIFIX):
                 continue
             x, y = xy(z)
@@ -920,16 +966,29 @@ class Ascent(Build):
                     x, y = xy(e.mark + (e.pos - e.mark) * e.timer / e.duration)
                     y -= round(85 * math.sin(math.pi * e.timer / e.duration))
                 if e.cast != "Dig":
+                    canvas = s
+                    if e.rarity == "Purple":
+                        center = x, y
+                        canvas = pg.Surface((320, 320), pg.SRCALPHA)
+                        x = y = 160
                     if (
                         e.kind in encounters.CREATURES or e.kind in encounters.BOSSES
                     ) and e.kind != "The Enraged Demon":
-                        heraldry.creature(s, x, y, e, self.elapsed)
+                        heraldry.creature(canvas, x, y, e, self.elapsed)
                     else:
-                        enemy_sprite(s, x, y, e, self.elapsed)
+                        enemy_sprite(canvas, x, y, e, self.elapsed)
+                    if canvas is not s:
+                        sprite = pg.transform.scale(canvas, (400, 400))
+                        s.blit(sprite, sprite.get_rect(center=center))
 
         for z, n, t in self.popups:
             label(z - (1.4 - t) * 1j, f"+{n} XP", "#fff3ba")
         for p in self.alive():
+            if p.build.power == 2:
+                pg.draw.circle(s, "#448aff", xy(p.pos), 44, 4)
+                label(p.pos - 1.15j, "Fighting Spirit", "#83bbff")
+            if p.build.tempo > 0:
+                pg.draw.circle(s, "#ffb53d", xy(p.pos), 33, 2)
             if p.guard > 0:
                 pg.draw.circle(
                     s, "#ffe875" if p.build.holy else "#8fffff", xy(p.pos), 38, 4
@@ -1023,6 +1082,14 @@ def enemy_sprite(s, x, y, e, t):
         for j in (-1, 1):
             poly(light, [(j * 9, 4), (j * 4, 4), (j * 7, 12)])
             poly(dark, [(j * 2, -6), (j * 18, -15), (j * 14, -7), (j * 3, -2)])
+        if e.kind == "Demon" and getattr(e, "expert", False):
+            for hand in (-1, 1):
+                angle = hand * (1.1 - max(0, e.swing) * 6)
+                tip = complex(x, y) + 39 * e.facing * complex(math.cos(angle), math.sin(angle))
+                end = round(tip.real), round(tip.imag)
+                pg.draw.line(s, "#bd834a", (x + hand * 15, y + 9), end, 5)
+                pg.draw.polygon(s, light, [end, (end[0]+hand*10,end[1]-9),
+                                          (end[0]+hand*10,end[1]+9)])
         if big:
             side = 1 if e.facing.real >= 0 else -1
             tilt = -0.7 if e.cry > 0 else (0.18 if e.windup else 1.0)

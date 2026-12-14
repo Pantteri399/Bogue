@@ -32,6 +32,8 @@ def inventory(run, b):
                 ),
             )
         )
+    if b.bag["Crucifix"]:
+        rows.append(("Relic", "Crucifix", f'x{b.bag["Crucifix"]}', "Spare for shop upgrades"))
     if b.ranks["Amber"]:
         rows.append(
             ("Relic", "Amber", f'x{b.ranks["Amber"]}', "+0.5 maximum HP per relic")

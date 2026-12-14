@@ -31,7 +31,7 @@ def hit(e, damage, origin):
     if getattr(e, "guard", None) and e.guard.hp > 0:
         return False
     front = ((origin - e.pos) * e.facing.conjugate()).real > 0
-    if e.kind == "Wisp" and e.cast != "Orb":
+    if e.kind == "Wisp" and e.cast not in ("Orb", "Starburst"):
         return False
     if not front:
         e.exposed = 1.6
@@ -143,6 +143,58 @@ def phase_change(r, e):
         e.guards_due += 2
 
 
+# Name, trigger distance, warning duration, projectile count, spread, speed.
+EXPERT = {
+    "Skeleton": ("Bone fork", 7, .65, 3, 42, 5.5),
+    "Big Demon": ("Hellfire", 5, .95, 7, 120, 4),
+    "Bat": ("Screech", 5, .55, 2, 24, 6),
+    "Spider": ("Venom spray", 5, .7, 5, 90, 3),
+    "Charger": ("Shock front", 5, .8, 3, 18, 7),
+    "Shield Skeleton": ("Shield burst", 3, .7, 5, 160, 4),
+    "Necromancer": ("Soul wheel", 6, 1, 12, 330, 3),
+    "Wisp": ("Starburst", 6, .75, 6, 300, 5),
+    "Pack Howler": ("Echo", 6, .85, 8, 315, 4),
+}
+# Ground strikes lock their target at the start of the warning.
+STRIKES = {
+    "Demon": ("Axe swing", 1, .42, 1),
+    "Slime": ("Splash", 2.5, .7, 1.1),
+    "Burrower": ("Sinkhole", 5, .85, 1.45),
+    "Bombardier": ("Carpet blast", 7, 1.1, 1),
+    "Mimicling": ("Fang trap", 3, .55, .9),
+}
+
+
+def expert_move(r, e, p, dist):
+    if not getattr(e, "expert", False) or e.cooldown > 0 or e.windup:
+        return False
+    if e.kind not in enc.BASE or not r.line(e.pos, p.pos):
+        return False
+    if getattr(e, "basic_next", False):
+        e.basic_next = False
+        return False
+    if e.kind in EXPERT:
+        name, reach, delay, count, spread, speed = EXPERT[e.kind]
+        if dist > reach:
+            return False
+        start(e, name, p.pos, delay)
+        e.rays = fan(e.facing, count, spread)
+        e.shot_speed = speed
+    elif e.kind in STRIKES:
+        name, reach, delay, radius = STRIKES[e.kind]
+        if dist > reach:
+            return False
+        start(e, name, p.pos, delay, radius)
+        e.targets = [e.pos if e.kind == "Demon" else p.pos]
+        if e.kind == "Bombardier":
+            e.targets.extend(p.pos + e.facing * side for side in (-1.6j, 1.6j))
+    else:
+        return False
+    e.special = True
+    e.basic_next = True
+    return True
+
+
 def release(r, e):
     name = e.cast
     e.cast = ""
@@ -151,6 +203,17 @@ def release(r, e):
         e.cooldown = (0.36 if e.combo else 2.25) + (0.55 if not e.boss else 0)
         if not e.combo:
             e.exposed = 2.15
+    if getattr(e, "special", False):
+        e.special = False
+        if e.kind in EXPERT:
+            for ray in e.rays:
+                shoot(r, e, ray, e.shot_speed)
+        else:
+            e.swing = .33
+            for player in r.alive():
+                if any(abs(player.pos - z) <= e.area for z in e.targets) and r.line(e.pos, player.pos):
+                    r.hurt(player, e.power, e)
+        return
     if name in ("Pulse", "Crossfire", "Bone fan", "Fireballs"):
         for ray in e.rays:
             shoot(r, e, ray, 4.5)
@@ -332,7 +395,7 @@ def think(r, e, p, dt):
     e.heal -= dt
     aura(r, e, dt)
     if e.volley:
-        e.beat -= dt
+        e.beat -= dt * e.attack_rate
         if e.beat <= 0:
             angle = e.spin * (3 - e.volley) * 0.26
             count = 10 if r.g.level == 3 else 8
@@ -364,7 +427,7 @@ def think(r, e, p, dt):
                     r.fields.append(Field("Fire", z, 0.85, 0.7, 1.6, e))
         return True
     if e.cast:
-        e.timer -= dt
+        e.timer -= dt * e.attack_rate
         if e.timer <= 0:
             release(r, e)
         return True
@@ -372,6 +435,8 @@ def think(r, e, p, dt):
         if dist < 2.1:
             e.revealed = True
             start(e, "Snap", e.pos, 0.85, 1.55)
+        return True
+    if expert_move(r, e, p, dist):
         return True
     if k in ("The Enraged Demon", "Big Demon"):
         return False

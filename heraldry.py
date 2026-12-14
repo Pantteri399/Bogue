@@ -50,7 +50,14 @@ def tells(r, s, xy):
         x, y = xy(e.pos)
         m = xy(e.mark)
         fraction = e.timer / e.duration
-        if e.cast in ("Solar fan", "Crossfire", "Pulse", "Bone fan", "Fireballs"):
+        if getattr(e, "special", False):
+            if hasattr(e, "targets"):
+                for z in e.targets:
+                    ring(s, xy(z), int(e.area * 60), RED)
+            else:
+                for ray in e.rays:
+                    pg.draw.line(s, GOLD, (x, y), xy(e.pos + ray * 5), 3)
+        elif e.cast in ("Solar fan", "Crossfire", "Pulse", "Bone fan", "Fireballs"):
             for ray in e.rays:
                 pg.draw.line(s, GOLD, (x, y), xy(e.pos + ray * 4), 3)
         elif e.cast in ("Dive", "Rush", "Charge", "Orb"):

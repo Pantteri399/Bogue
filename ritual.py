@@ -147,7 +147,7 @@ def attack(r, e, dt):
             else:
                 tactics.start(e, "Ritual slam", e.pos, 1, SLAM)
         return
-    e.timer -= dt
+    e.timer -= dt * e.attack_rate
     if e.timer > 0:
         return
     if e.ranged:

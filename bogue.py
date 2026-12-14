@@ -195,6 +195,8 @@ class Game:
                 fuse -= 0.25 * p.build.ranks["Quick fuse"]
                 if "Haste" in p.build.blessings:
                     fuse -= 0.1
+                if p.build.tempo > 0:
+                    fuse *= .5
             self.bombs[cell(p.pos)] = (i, self.time - fuse, p.radius)
             self.sound(320)
 

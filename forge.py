@@ -11,7 +11,7 @@ import encounters as enc
 
 CLASSES = {
     "Demolitionist": "+0.5 blast reach / burst nearby foes for 2 (6s)",
-    "Engineer": "+1 bomb / build auto turret (7s)",
+    "Engineer": "+1 bomb / turret active within 2 tiles (7s)",
     "Knight": "+10% speed / dash and slash for 2 (1.2s)",
     "Alchemist": "Bombs slow 1s / frost nova for 1, slow 3s (6s)",
     "Warden": "+1 HP / shield nearby party for 2s (9s)",
@@ -60,7 +60,7 @@ TRAITS = {
         ("Sanctuary", "+2 shield radius"),
         ("Mending", "Shield heals 0.5 HP"),
         ("Bastion", "+1s shield duration"),
-        ("Rebuke", "Shield deals 1 to nearby foes"),
+        ("Battle tempo", "3s in shield: 2x attack and skill recovery"),
         ("Bulwark", "+1 more maximum HP"),
     ],
     "Scout": [
@@ -75,6 +75,14 @@ EXTRA = {
     job: [(name, desc, 1, {"Coin": 5}) for name, desc in rows]
     for job, rows in TRAITS.items()
 }
+EXTRA["Engineer"].extend([
+    ("Relay", "Power turrets within 5 tiles", 1, {"Coin": 5}),
+    ("Double barrel", "Hold skill by turret to double fire rate", 1, {"Coin": 5}),
+])
+EXTRA["Warden"].append(
+    ("Fighting Spirit", "Nearest ally: 2x damage, +35% speed, 75% resistance", 1,
+     {"Artifact": 1, "Crucifix": 1})
+)
 SCOUT_DASH = [
     ("Scatter", "3 / 5 / 7 shots in a 35 / 48 / 60 degree fan", 3, {"Coin": 6}),
     ("Ricochet", "Bounce once off cover", 1, {"Bone": 2}),
@@ -111,7 +119,7 @@ LOOT = [
     ("Blast guard", "Ignore player bomb damage", 1, {"Coin": 8, "Artifact": 1}),
     ("Heart iron", "+1 maximum health", 3, {"Blood": 2}),
     ("Quick fuse", "Bombs burst 0.25 seconds earlier", 3, {"Coin": 4}),
-    ("Lodestone", "Draw loot from two more tiles away", 2, {"Coin": 3}),
+    ("Loot Magnet", "Draw loot from two more tiles away", 2, {"Coin": 3}),
     ("Second wind", "Survive one lethal hit per round with 1 HP", 1, {"Blood": 2}),
     ("Scavenger", "+5% chest bone chance", 8, {"Bone": 1, "Coin": 3}),
     ("Scholar", "Earn 25% more XP", 1, {"Coin": 6}),
@@ -141,7 +149,7 @@ LOOT += [
     ("Threat scavenging", "+1 loot budget per threat digit", 5, {"Bone": 1}),
     ("Restock", "Gain one full shop refresh", 1, {"Artifact": 1, "Blood": 2}),
 ]
-RARE = {"Blast guard", "Siphon", "Restock"}
+RARE = {"Fighting Spirit", "Blast guard", "Siphon", "Restock"}
 BASE = CORE + LOOT
 BLESSINGS = {
     "Fleet": "+5% movement speed",
@@ -248,6 +256,8 @@ class Device:
     cooldown: float = 0
     aim: complex = -1j
     flash: float = 0
+    twin: bool = False
+    side: int = 1
 
 
 def bomb_hit(r, b, e, origin):
@@ -259,7 +269,7 @@ def bomb_hit(r, b, e, origin):
         + k["Catalyst"] * (e.slow > 0)
         + k["Echo"] * 0.5
     )
-    if not tactics.hit(e, damage, origin):
+    if not tactics.hit(e, damage * b.power, origin):
         return False
     slow = max(int(b.job == "Alchemist"), 2 * k["Frostbite"], k["Glue"] * 1.5)
     if slow:
@@ -271,7 +281,7 @@ def bomb_hit(r, b, e, origin):
             if f is not e and abs(f.pos - e.pos) < 3 and r.line(e.pos, f.pos)
         ]
         for f in sorted(near, key=lambda f: abs(f.pos - e.pos))[: 1 + k["Arc flash"]]:
-            tactics.hit(f, 1 + bonus(r, b), e.pos)
+            tactics.hit(f, (1 + bonus(r, b)) * b.power, e.pos)
             r.beams.append((e.pos, f.pos, 0.22))
     if k["Pulse"] and not e.big and e.kind != "Mimic":
         e.stun = max(e.stun, 0.35)
@@ -282,7 +292,7 @@ def action(r, p, dt, down):
     b = p.build
     k = b.ranks
     p.cool = max(
-        0, p.cool - dt * (1 + 0.1 * ("Haste" in b.blessings) + 0.12 * k["Tempo"])
+        0, p.cool - dt * (2 if b.tempo > 0 else 1) * (1 + 0.1 * ("Haste" in b.blessings) + 0.12 * k["Tempo"])
     )
     if not down or p.cool or not p.alive or not b.job:
         p.charge = 0
@@ -292,6 +302,16 @@ def action(r, p, dt, down):
         if p.charge < 0.65:
             return
         p.charge = 0
+        if k["Double barrel"]:
+            nearby = [d for d in r.devices if d.owner is p and not d.mine
+                      and not d.twin and abs(d.pos - p.pos) <= 1]
+            if nearby:
+                turret = min(nearby, key=lambda d: abs(d.pos - p.pos))
+                turret.twin = True
+                turret.cooldown *= .5
+                p.cool = 7 / (1 + k["Clockwork"])
+                r.g.sound("forge")
+                return
         for mine in range(1 + k["Minefield"]):
             own = [d for d in r.devices if d.owner is p and d.mine == mine]
             if len(own) >= (3 if mine else 1 + k["Twin rigs"]):
@@ -315,7 +335,7 @@ def action(r, p, dt, down):
                 abs(e.pos - p.pos) < (2.6 if b.holy else 2)
                 and ((e.pos - p.pos) * p.aim.conjugate()).real >= -0.4
             ):
-                tactics.hit(e, 2 + k["Tempered edge"] + bonus(r, b), p.pos)
+                tactics.hit(e, (2 + k["Tempered edge"] + bonus(r, b)) * b.power, p.pos)
                 if not k["Cleave"]:
                     break
         r.g.sound("slash")
@@ -327,7 +347,9 @@ def action(r, p, dt, down):
             if abs(q.pos - p.pos) <= radius:
                 q.guard = max(q.guard, 2 + k["Bastion"] + b.holy)
                 q.hp = min(q.build.maxhp, q.hp + 0.5 * (k["Mending"] + b.holy))
-        damage = k["Rebuke"]
+                if k["Battle tempo"]:
+                    q.build.tempo = 3
+        damage = 0
     elif b.job == "Scout":
         p.cool = 8 - 2 * k["Quickstep"]
         p.sprint = 3 + b.holy
@@ -344,11 +366,12 @@ def action(r, p, dt, down):
     else:
         p.cool = 5 if b.holy else 6
         radius, damage = (2.5 + k["Wide burst"]) * (1.4 if b.holy else 1), 2
-    damage += bonus(r, b)
+    if b.job != "Warden":
+        damage += bonus(r, b)
     for e in near:
         if abs(e.pos - p.pos) <= radius:
             if damage:
-                tactics.hit(e, damage, p.pos)
+                tactics.hit(e, damage * b.power, p.pos)
             if b.job == "Alchemist":
                 e.slow = max(e.slow, 3 + 2 * (k["Deep freeze"] + b.holy))
             if k["Tripwire"]:
@@ -407,8 +430,13 @@ def on_dash(r, p):
         for i in range(-rank, rank + 1):
             angle = spread * i / max(1, 2 * rank)
             direction = p.dash_direction * complex(math.cos(angle), math.sin(angle))
-            r.throws.append(ScoutThrow(p.pos, direction, b.holy, damage, reach,
+            r.throws.append(ScoutThrow(p.pos, direction, b.holy, damage * b.power, reach,
                                        bool(b.ranks["Ricochet"]), bool(b.ranks["Skewer"])))
+
+
+def powered(device):
+    owner = device.owner
+    return owner.alive and abs(owner.pos - device.pos) <= (5 if owner.build.ranks["Relay"] else 2)
 
 
 def devices(r, dt):
@@ -427,7 +455,10 @@ def devices(r, dt):
     r.firebolts = active
     for device in r.devices[:]:
         b, z = device.owner.build, device.pos
-        device.cooldown -= dt
+        if not device.mine and not powered(device):
+            device.flash = 0
+            continue
+        device.cooldown -= dt * (2 if b.tempo > 0 else 1)
         device.flash = max(0, device.flash - dt)
         reach = 1.1 if device.mine else 5.5 + 2 * b.ranks["Long barrel"]
         target = min(
@@ -448,7 +479,7 @@ def devices(r, dt):
         if device.mine:
             for e in r.foes:
                 if abs(e.pos - z) < 2.3:
-                    tactics.hit(e, 3 + bonus(r, b), z)
+                    tactics.hit(e, (3 + bonus(r, b)) * b.power, z)
             r.devices.remove(device)
             r.g.sound(110)
             for d in (1, -1):
@@ -456,6 +487,10 @@ def devices(r, dt):
         else:
             device.flash = 0.14
             device.cooldown = 0.8 if b.holy else 1.25
+            if device.twin:
+                device.cooldown *= .5
+                device.side *= -1
+                z += device.aim * .38 + device.aim * .14j * device.side
             if b.holy:
                 r.firebolts.append((z, target, device))
             else:
@@ -466,7 +501,7 @@ def devices(r, dt):
 
 def turret_hit(r, device, target, base):
     b = device.owner.build
-    if tactics.hit(target, base + bonus(r, b), device.pos) and b.ranks["Cold coil"]:
+    if tactics.hit(target, (base + bonus(r, b)) * b.power, device.pos) and b.ranks["Cold coil"]:
         target.slow = max(target.slow, 2)
 
 
@@ -497,9 +532,15 @@ def paint(r, s, xy):
             pg.draw.circle(s, "#ff6553", (x, y), 6)
             continue
         color = "#ffe56b" if device.owner.build.holy else "#76ffe5"
-        muzzle = xy(z + device.aim * (0.56 - device.flash))
-        pg.draw.line(s, "#18202e", (x, y), muzzle, 15)
-        pg.draw.line(s, "#8397a7", (x, y), muzzle, 9)
+        if not powered(device):
+            color = "#57525c"
+        for side in ((-1, 1) if device.twin else (0,)):
+            start = z + device.aim * .14j * side
+            tip = xy(start + device.aim * (.56 - device.flash))
+            pg.draw.line(s, "#18202e", xy(start), tip, 15)
+            pg.draw.line(s, "#8397a7", xy(start), tip, 9)
+            if not side or side == device.side:
+                muzzle = tip
         pg.draw.circle(s, "#334454", (x, y), 13)
         pg.draw.circle(s, color, (x, y), 7)
         if device.flash:
@@ -648,7 +689,7 @@ MATERIALS = {"Coin": "#ffce55", "Bone": "#ffeacf", "Blood": "#ff6767",
 
 
 # Seven rows of seven pixels per badge, in catalogue order.
-BADGES = {}
+BADGES = {"Crucifix": bytes.fromhex("08087f08080808")}
 for group, glyphs in [
     (CORE, "492a1c771c2a49 06143e6b6b3e00 2412097f091224"),
     (LOOT, """
@@ -661,10 +702,10 @@ for group, glyphs in [
     081c3e7f5d3e1c 001c2249221c00 081c3e087f2a49 3c42470771423c
     """),
     (EXTRA["Demolitionist"], "08087f08087f08 085d3e7f3e5d08 3e22087f08223e 3e490808081c1c 412a1c7f1c2a41"),
-    (EXTRA["Engineer"], "2a5d6349635d2a 00632a77772222 082a1c3e7f557f 00017f7e181800 2a557f08552a08"),
+    (EXTRA["Engineer"], "2a5d6349635d2a 00632a77772222 082a1c3e7f557f 00017f7e181800 2a557f08552a08 0814220808087f 222222223e1c08"),
     (EXTRA["Knight"], "0103060c581020 03060c18502040 0f1f3a74183020 41221408142222 60480630240300"),
     (EXTRA["Alchemist"], "1c080814222a1c 1c080814223e1c 1c0808143e2a1c 2a1c2a7f2a1c2a 1c22414941221c"),
-    (EXTRA["Warden"], "081c3e7f494949 001c1c7f1c1c00 55417f4149497f 085d2a7f2a5d08 7f63554955221c"),
+    (EXTRA["Warden"], "081c3e7f494949 001c1c7f1c1c00 55417f4149497f 085d2a7f2a5d08 7f63554955221c 083e7f7f3e1c08"),
     (EXTRA["Scout"], """
     303030383e7e00 1e690408102040 1c22495d49221c 44221122112244 4141417f414141
     1c22495141221c 00002a7f2a0000 0008127f120800 01022478240201 01020408112244
@@ -734,11 +775,12 @@ def workshop(g, text, box, surface):
         text(
             "    ".join(
                 f"{key} {b.bag[key]:g}"
-                for key in ["Point", "Coin", "Bone", "Blood", "Artifact"]
+                for key in ["Point", "Coin", "Bone", "Blood", "Artifact", "Crucifix"]
+                if key != "Crucifix" or b.stage == "Shop"
             ),
             x,
             y + 40,
-            21,
+            18,
         )
         if b.ready:
             text("READY", x, y + 145, 43, tint)
@@ -801,7 +843,7 @@ def guide_pages():
     pages["Rarity"] = [
         (
             name,
-            f"Speed {r.speed:g}x   HP {r.health:g}x   Damage {r.damage:g}x",
+            f"Speed {r.speed:g}x   HP {r.health:g}x   Dmg {r.damage:g}x   Atk {enc.attack_rate(name):g}x",
             f"{r.cost}x",
             f"{r.loot}x",
         )

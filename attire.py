@@ -278,11 +278,11 @@ class Outfit:
             self.gem(-26, 15, "#ff923f", 3 + a["Afterglow"])
         if a["Compass"]:
             self.gem(13, 11, GOLD, 2 + a["Compass"])
-        if a["Lodestone"] or job == "Engineer" or a["Tripwire"]:
+        if a["Loot Magnet"] or job == "Engineer" or a["Tripwire"]:
             self.line(LEATHER, 3, (-15, 16), (15, 16))
-            if a["Lodestone"]:
+            if a["Loot Magnet"]:
                 self.line(RED, 2, (-4, 14), (-4, 18), (4, 18), (4, 14))
-            if a["Lodestone"] == 2:
+            if a["Loot Magnet"] == 2:
                 self.line(ICE, 2, (-4, 14), (4, 14))
             if a["Tripwire"]:
                 self.line(LIGHT, 1, (-15, 14), (15, 18))
