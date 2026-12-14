@@ -276,13 +276,8 @@ class Ascent(Build):
                 self.cracked.discard(mate)
             self.g.crates.remove(z)
             self.cracked.discard(z)
-            self.loot.append((z, "Coin"))
-            if (
-                owner is not None
-                and self.builds[owner].ranks["Excavator"]
-                and random.random() < 0.5
-            ):
-                self.loot.append((z, "Coin"))
+            if owner is not None and self.builds[owner].ranks["Excavator"] and random.random() < .1:
+                self.loot.append((z, "Bone"))
 
     def bone_hit(self, z):
         if z in self.cracked or self.map.pairs.get(z) in self.cracked:
@@ -692,8 +687,13 @@ class Ascent(Build):
                     self.loot.append((e.pos, ritual.CRUCIFIX))
                 if e.kind in encounters.BOSSES or e.kind == ritual.KIND:
                     loot = "Blood"
-                if e.kind == "Slime" and random.random() < (0.01, 0.03, 0.05)[g.level]:
-                    loot = "Artifact"
+                if e.boss and room and random.random() < .25:
+                    site = min(room.floor - g.crates - self.map.chests.keys(),
+                               key=lambda z: abs(z - e.pos), default=None)
+                    if site is not None:
+                        self.map.chests[site] = e.room
+                if loot == "Blood" and random.random() >= .1:
+                    loot = None
                 if loot:
                     self.loot.extend([(e.pos, loot)] * e.drops)
                 continue
@@ -771,13 +771,10 @@ class Ascent(Build):
                 ):
                     amount += 1
                 if item == "Coin":
-                    b.credit_coins(amount * (1 + b.ranks["Scavenger"]))
+                    b.credit_coins(amount)
                 else:
                     b.bag[item] += amount
                 g.sound(1050)
-                if item == "Artifact":
-                    b.credit_coins(5 + b.ranks["Prospector"])
-                    b.bag["Point"] += 1
         if not living:
             g.mode = "Finished"
             g.result = "Run over"

@@ -1,6 +1,7 @@
 """Personal progression and active skills for Rogue."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from functools import lru_cache
 import math
 import random
 import pygame as pg
@@ -31,7 +32,7 @@ TRAITS = {
         ("Pierce", "Blast through one crate"),
         ("Starburst", "Add diagonal blast arms"),
         ("Overcharge", "+1 bomb damage"),
-        ("Excavator", "50% extra coin from blasted crates"),
+        ("Excavator", "10% bone from blasted crates"),
         ("Wide burst", "+1 burst radius"),
     ],
     "Engineer": [
@@ -75,6 +76,11 @@ EXTRA = {
     for job, rows in TRAITS.items()
 }
 SCOUT_DASH = [
+    ("Scatter", "3 / 5 / 7 shots in a 35 / 48 / 60 degree fan", 3, {"Coin": 6}),
+    ("Ricochet", "Bounce once off cover", 1, {"Bone": 2}),
+    ("Skewer", "Pass through enemies", 1, {"Blood": 2}),
+    ("Long throw", "+100% projectile range", 1, {"Coin": 9}),
+    ("Heavy throw", "+100% projectile damage", 1, {"Blood": 3}),
     ("Dash cooldown", "Recharge in 2s, then 1s (base 3s)", 2, {"Coin": 4}),
     ("Dash charge", "Store 2 charges, then 3", 2, {"Coin": 4}),
     ("Dash distance", "Dash 25% farther, then 40% total", 2, {"Coin": 4}),
@@ -102,16 +108,16 @@ CORE = [
     ("Speed", "+10% movement speed", 1, {"Point": 1}),
 ]
 LOOT = [
-    ("Blast guard", "Ignore player bomb damage", 1, {"Coin": 8, "Bone": 2}),
+    ("Blast guard", "Ignore player bomb damage", 1, {"Coin": 8, "Artifact": 1}),
     ("Heart iron", "+1 maximum health", 3, {"Blood": 2}),
     ("Quick fuse", "Bombs burst 0.25 seconds earlier", 3, {"Coin": 4}),
     ("Lodestone", "Draw loot from two more tiles away", 2, {"Coin": 3}),
     ("Second wind", "Survive one lethal hit per round with 1 HP", 1, {"Blood": 2}),
-    ("Scavenger", "Double coin pickups", 1, {"Bone": 1, "Coin": 3}),
+    ("Scavenger", "+5% chest bone chance", 8, {"Bone": 1, "Coin": 3}),
     ("Scholar", "Earn 25% more XP", 1, {"Coin": 6}),
     ("Afterglow", "Fire +0.15s and bomb slows +0.5s", 2, {"Coin": 4}),
     ("Bone ward", "Block the first bone each round", 1, {"Bone": 1}),
-    ("Siphon", "Heal 1 HP every third enemy defeat", 1, {"Blood": 3}),
+    ("Siphon", "Heal 1 HP every third enemy defeat", 1, {"Blood": 3, "Artifact": 1}),
     ("Grace", "Gain 0.5 seconds of extra hit immunity", 2, {"Coin": 4}),
     ("Shatter", "Destroy bones caught in blasts", 1, {"Coin": 4}),
     ("Frostbite", "Slow enemy movement by 45% for 2 seconds", 1, {"Coin": 5}),
@@ -129,6 +135,13 @@ LOOT += [
     ("Plating", "+0.25s immunity after damage", 2, {"Coin": 3}),
     ("Compass", "+0.5 loot pickup range", 2, {"Coin": 2}),
 ]
+LOOT += [
+    ("Bloodhound", "+2% chest blood chance", 8, {"Coin": 4}),
+    ("Relic sense", "+1% chest artifact chance", 8, {"Blood": 1}),
+    ("Threat scavenging", "+1 loot budget per threat digit", 5, {"Bone": 1}),
+    ("Restock", "Gain one full shop refresh", 1, {"Artifact": 1, "Blood": 2}),
+]
+RARE = {"Blast guard", "Siphon", "Restock"}
 BASE = CORE + LOOT
 BLESSINGS = {
     "Fleet": "+5% movement speed",
@@ -154,7 +167,7 @@ def begin(b, number):
     roll(b)
 
 
-def roll(b, slot=None):
+def roll(b):
     if b.stage == "Blessing":
         pool = [k for k in BLESSINGS if k not in b.blessings]
         b.offers = [(k, BLESSINGS[k], 1, {}) for k in random.sample(pool, 3)]
@@ -167,38 +180,29 @@ def roll(b, slot=None):
         pool = [
             o for o in LOOT + EXTRA[b.job] if b.ranks[o[0]] < o[2] and eligible(b, o[0])
         ]
-        # Keep the other loot slots on purchase. Prefer unseen offers on reroll.
-        keep = [
-            o
-            for i, o in enumerate(b.offers)
-            if slot is not None and i != slot and o in pool
-        ]
-        fresh = [o for o in pool if o not in b.offers]
-        fallback = [o for o in pool if o in b.offers and o not in keep]
-        random.shuffle(fresh)
-        random.shuffle(fallback)
-        if slot is None:
-            # Give both collections space whenever possible.
-            classes = [o for o in fresh if o in EXTRA[b.job]]
-            general = [o for o in fresh if o in LOOT]
-            fresh = (
-                classes[:1]
-                + general[:1]
-                + [o for o in fresh if o not in classes[:1] + general[:1]]
-            )
-        if slot is None:
-            keep = (fresh + fallback)[:3]
-        elif len(keep) < 3 and (fresh or fallback):
-            keep.insert(slot - len(core), (fresh or fallback)[0])
-        b.offers = core + keep
-        b.message = "Core once each   /   3 rotating loot offers paid from your bag"
+        common = [o for o in pool if o[0] not in RARE]
+        rare = [o for o in pool if o[0] in RARE]
+        random.shuffle(common)
+        special = next((o for o in common if o in EXTRA[b.job]), None)
+        if special:
+            common.remove(special)
+            common.insert(0, special)
+        if rare and random.random() < 0.15:
+            common.insert(1, random.choice(rare))
+        b.offers = core + common[:3]
+        b.message = "Limited stock  /  New offers next round"
     b.choice = min(b.choice, len(b.offers))
+
+
+def price(b, name, cost):
+    return {k: math.ceil(v * 1.25 ** b.ranks[name]) for k, v in cost.items()}
 
 
 def buy(b, i):
     if b.ready or not 0 <= i < len(b.offers):
         return False
     name, _, cap, cost = b.offers[i]
+    cost = price(b, name, cost)
     if (
         not eligible(b, name)
         or b.ranks[name] >= cap
@@ -213,10 +217,9 @@ def buy(b, i):
             return False
         b.bag.subtract(cost)
         b.ranks[name] += 1
-        if "Point" in cost:
-            b.offers.pop(i)
-        else:
-            roll(b, i)
+        b.offers.pop(i)
+        if name == "Restock":
+            b.refresh = True
         b.message = name + " upgraded"
         return True
 
@@ -361,6 +364,9 @@ class ScoutThrow:
     javelin: bool
     damage: int
     remaining: float = 6
+    bounce: bool = False
+    pierce: bool = False
+    struck: set = field(default_factory=set)
 
     def advance(self, r, dt):
         # Sample the path so fast throws cannot skip cover or small foes.
@@ -370,11 +376,23 @@ class ScoutThrow:
             previous = self.pos
             self.pos += self.direction * (distance / steps)
             if not r.clear(tactics.cell(self.pos)):
-                return False
+                if not self.bounce:
+                    return False
+                self.bounce = False
+                delta = self.pos - previous
+                self.pos = previous
+                x = r.clear(tactics.cell(previous + delta.real))
+                y = r.clear(tactics.cell(previous + delta.imag * 1j))
+                self.direction = self.direction.conjugate() * (1 if x else -1) if x != y else -self.direction
+                continue
             for foe in r.foes:
+                if id(foe) in self.struck:
+                    continue
                 if foe.hp > 0 and abs(foe.pos - self.pos) <= foe.radius + 0.1:
                     tactics.hit(foe, self.damage, previous)
-                    return False
+                    self.struck.add(id(foe))
+                    if not self.pierce:
+                        return False
         self.remaining -= distance
         return self.remaining > 0
 
@@ -382,8 +400,15 @@ class ScoutThrow:
 def on_dash(r, p):
     b = p.build
     if b.job == "Scout":
-        damage = (2 if b.holy else 1) + bonus(r, b)
-        r.throws.append(ScoutThrow(p.pos, p.dash_direction, b.holy, damage))
+        rank = b.ranks["Scatter"]
+        spread = math.radians((0, 35, 48, 60)[rank])
+        damage = (1 + bonus(r, b)) * (1 + b.ranks["Heavy throw"] + .5 * b.holy)
+        reach = 6 * (1 + b.ranks["Long throw"] + .35 * b.holy)
+        for i in range(-rank, rank + 1):
+            angle = spread * i / max(1, 2 * rank)
+            direction = p.dash_direction * complex(math.cos(angle), math.sin(angle))
+            r.throws.append(ScoutThrow(p.pos, direction, b.holy, damage, reach,
+                                       bool(b.ranks["Ricochet"]), bool(b.ranks["Skewer"])))
 
 
 def devices(r, dt):
@@ -548,7 +573,8 @@ def shop_command(g, b, key):
         b.choice = (b.choice + (1 if key == "down" else -1)) % (
             len(b.offers) + can_ready
         )
-    elif key == "reroll" and b.stage == "Shop":
+    elif key == "reroll" and b.stage == "Shop" and getattr(b, "refresh", False):
+        b.refresh = False
         roll(b)
     elif can_ready and (key == "done" or (key == "buy" and b.choice == len(b.offers))):
         b.ready = True
@@ -572,7 +598,7 @@ def shop_event(g, e, pads):
         for b, rect in panels(g):
             if rect.collidepoint(e.pos):
                 y = e.pos[1] - rect.centery + 175
-                if abs(e.pos[0] - rect.centerx) > min(rect.w - 34, 830) // 2 - 12:
+                if abs(e.pos[0] - rect.centerx) > min(rect.w - 12, 1040) // 2 - 12:
                     return
                 index, offset = divmod(y - 80, 33)
                 if 0 <= index < len(rows(b)) and offset < 30:
@@ -617,14 +643,86 @@ def rows(b):
     return b.offers
 
 
-def workshop(g, text, box):
+MATERIALS = {"Coin": "#ffce55", "Bone": "#ffeacf", "Blood": "#ff6767",
+             "Artifact": "#d29aff", "Point": "#81e6e2"}
+
+
+# Seven rows of seven pixels per badge, in catalogue order.
+BADGES = {}
+for group, glyphs in [
+    (CORE, "492a1c771c2a49 06143e6b6b3e00 2412097f091224"),
+    (LOOT, """
+    7f415549221408 00366b7f3e1c08 0a041a3e7f7f3e 63416363633e1c
+    081c2a087f1c08 36221c081c2236 007f4949497f08 082a1c3e1c2a08
+    7f634d59632a1c 080c7e033f1808 1c2200081c3e00 41221449142241
+    08492a1c2a4908 3e41554955413e 0c18307e0c1830 264c187e0c1832
+    1c22223e3e3e1c 00122d417f0000 20482412244820 2a1c7f1c2a1c08
+    1c22292d211e00 1c227f49417f00 7f557f557f551c 1c22454d51221c
+    081c3e7f5d3e1c 001c2249221c00 081c3e087f2a49 3c42470771423c
+    """),
+    (EXTRA["Demolitionist"], "08087f08087f08 085d3e7f3e5d08 3e22087f08223e 3e490808081c1c 412a1c7f1c2a41"),
+    (EXTRA["Engineer"], "2a5d6349635d2a 00632a77772222 082a1c3e7f557f 00017f7e181800 2a557f08552a08"),
+    (EXTRA["Knight"], "0103060c581020 03060c18502040 0f1f3a74183020 41221408142222 60480630240300"),
+    (EXTRA["Alchemist"], "1c080814222a1c 1c080814223e1c 1c0808143e2a1c 2a1c2a7f2a1c2a 1c22414941221c"),
+    (EXTRA["Warden"], "081c3e7f494949 001c1c7f1c1c00 55417f4149497f 085d2a7f2a5d08 7f63554955221c"),
+    (EXTRA["Scout"], """
+    303030383e7e00 1e690408102040 1c22495d49221c 44221122112244 4141417f414141
+    1c22495141221c 00002a7f2a0000 0008127f120800 01022478240201 01020408112244
+    0102047f102040 00011e7f1e0100 001c3e7f7f3e1c
+    """),
+    ([("Amber",)], "1c3e5577553e1c"),
+]:
+    for offer, glyph in zip(group, glyphs.split(), strict=True):
+        BADGES[offer[0]] = bytes.fromhex(glyph)
+
+
+def icon(s, name, x, y, size):
+    s.blit(badge(name, size), (x-size//2, y-size//2))
+
+
+@lru_cache(maxsize=512)
+def badge(name, size):
+    tile = pg.Surface((32, 32), pg.SRCALPHA)
+    dark = "#241f29"
+    pg.draw.rect(tile, dark, tile.get_rect(), border_radius=7)
+    color = MATERIALS.get(name)
+    if name == "Coin":
+        pg.draw.circle(tile, color, (16,16), 11)
+        pg.draw.circle(tile, "#ab632b", (16,16), 8, 2)
+        pg.draw.line(tile, dark, (16,12), (16,20), 3)
+    elif name == "Bone":
+        pg.draw.line(tile, color, (9,23), (23,9), 6)
+        for pos in [(7,20),(12,25),(20,7),(25,12)]:
+            pg.draw.circle(tile, color, pos, 4)
+    elif name == "Blood":
+        pg.draw.polygon(tile, color, [(16,3),(7,18),(25,18)])
+        pg.draw.circle(tile, color, (16,18), 9)
+        pg.draw.circle(tile, "white", (12,19), 2)
+    elif name == "Artifact":
+        pg.draw.polygon(tile, color, [(16,3),(27,15),(16,29),(5,15)])
+        pg.draw.polygon(tile, "#763f9c", [(16,8),(22,15),(16,24)])
+    elif name == "Point":
+        pg.draw.line(tile, color, (6,16),(26,16), 6)
+        pg.draw.line(tile, color, (16,6),(16,26), 6)
+    else:
+        palette = ["#ffa67b","#95dfdd","#fff09c","#c5afff","#aada84"]
+        tint = palette[sum(map(ord, name)) % len(palette)]
+        pg.draw.rect(tile, tint, tile.get_rect(), 2, border_radius=7)
+        for row, bits in enumerate(BADGES.get(name, ())):
+            for col in range(7):
+                if bits & (64 >> col):
+                    pg.draw.rect(tile, tint, (6+3*col, 6+3*row, 3, 3))
+    return pg.transform.smoothscale(tile, (size, size))
+
+
+def workshop(g, text, box, surface):
     from pygame import Color
 
     for i, (b, rect) in enumerate(panels(g)):
         tint = Color(("#66cbd4", "#ef8266", "#f8cf61", "#bca0ef")[i])
         x, y = rect.center
         y -= 175
-        w = min(rect.w - 34, 830)
+        w = min(rect.w - 12, 1040)
         box("#242120", x - w // 2, y, w, 349, 12)
         text(
             f"P{i + 1}   /   {g.seats[i]}    •    {b.job or 'The Forge'}    •    Lv {b.level}   My Character [Tab / X]",
@@ -652,22 +750,20 @@ def workshop(g, text, box):
             yy = y + 80 + 33 * j
             col = "#211c16" if active else "#ffedcf"
             box(tint if active else "#4c4035", x - w // 2 + 12, yy, w - 24, 30, 7)
-            price = " + ".join(f"{v} {k}" for k, v in cost.items())
+            left = x - w // 2 + 31
             if cost:
-                section = (
-                    "CORE"
-                    if "Point" in cost
-                    else "CLASS" if (name, desc, cap, cost) in EXTRA[b.job] else "LOOT"
-                )
-                if name in REQUIRES:
-                    desc += f" (needs {REQUIRES[name]})"
+                icon(surface, name, left, yy+15, 28)
+                for k, (material, amount) in enumerate(price(b, name, cost).items()):
+                    xx = x + w//2 - 35 - k*54
+                    icon(surface, material, xx-23, yy+15, 24)
+                    text(amount, xx, yy+15, 21, col)
                 name += f" {b.ranks[name]}/{cap}"
-                name = f"{section}  {name}   {price}"
             line = f"{name}  /  {desc}"
-            size = 20
-            while pg.font.Font(None, size).size(line)[0] > w - 35:
+            size = 24
+            free = w - 42 - (32 + 54*len(cost) if cost else 0)
+            while pg.font.Font(None, size).size(line)[0] > free:
                 size -= 1
-            text(line, x, yy + 15, size, col)
+            text(line, x + (16 - 27*len(cost) if cost else 0), yy + 15, size, col)
         if b.stage in ("Blessing", "Confirm") and b.blessings:
             text("Your blessings", x, y + 230, 22, tint)
             text("   /   ".join(sorted(b.blessings)), x, y + 257, 21)
@@ -678,7 +774,7 @@ def workshop(g, text, box):
         select, reroll = controls.get(g.seats[i], ("Stick   A", "Y"))
         hint = select + (" buy" if b.stage == "Shop" else " select")
         if b.stage == "Shop":
-            hint += f"    {reroll} reroll loot free"
+            hint += f"    {reroll} Refresh x1" if getattr(b, "refresh", False) else ""
         text(hint, x, y + 330, 21)
 
 
@@ -695,14 +791,13 @@ def guide_pages():
         ]
 
     pages = {"Core": entries(CORE)}
-    for i in range(0, len(LOOT), 6):
-        pages[f"Loot {1+i//6}"] = entries(LOOT[i : i + 6])
+    pages["Loot"] = entries(LOOT)
     pages["Classes"] = [(name, desc, "Free", "1") for name, desc in CLASSES.items()]
     for job, pool in EXTRA.items():
         pages[job] = entries([o for o in pool if o not in SCOUT_DASH]) + [
             ("Holy", HOLY_TRAITS[job], "Sacred Crucifix", "1")
         ]
-    pages["Scout dash"] = entries(SCOUT_DASH)
+    pages["Scout"] += entries(SCOUT_DASH)
     pages["Rarity"] = [
         (
             name,

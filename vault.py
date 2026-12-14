@@ -7,62 +7,52 @@ import forge
 
 
 def toss(run, z, ruby=False):
-    candidates = []
-    for dx in range(-2, 3):
-        for dy in range(-2, 3):
-            d = complex(dx, dy)
-            if 0 < abs(d) <= 2 and run.line(z, z + d) and run.clear(z + d):
-                candidates.append(z + d)
-    pool = [o for o in forge.LOOT if o[0] not in forge.REQUIRES]
-    if ruby:
-        pool = [
-            o
-            for o in pool
-            if o[0]
-            in (
-                "Blast guard",
-                "Second wind",
-                "Siphon",
-                "Heart iron",
-            )
-        ]
-    pool = [o for o in pool if any(b.ranks[o[0]] < o[2] for b in run.builds)]
-    unused = [o for o in pool if o[0] not in run.found]
-    name = random.choice(unused or pool)[0] if pool else "Point"
-    run.found.add(name)
-    run.relics.append((z, random.choice(candidates or [z]), name, run.elapsed, ruby))
+    player = min((p for p in run.g.players if p.alive), key=lambda p: abs(p.pos-z))
+    b = player.build
+    ranks = b.ranks
+    multiplier = 2 if run.round % 5 == 0 else 1
+    coins = random.randint(20, 25) if ruby else random.randint(5, 10)
+    budget = (24 if ruby else 6) + len(str(run.threat)) * ranks["Threat scavenging"]
+    rewards = {"Coin": coins}
+    rolls = [
+        ("Artifact", (12 if ruby else 3) + ranks["Relic sense"], 6),
+        ("Blood", (25 if ruby else 10) + 2 * ranks["Bloodhound"], 4),
+        ("Bone", (60 if ruby else 25) + 5 * ranks["Scavenger"], 3),
+    ]
+    for item, chance, cost in rolls:
+        if budget >= cost and random.randrange(100) < chance:
+            count = random.randint(1, 2) if ruby and item == "Bone" else 1
+            rewards[item] = min(count, budget // cost)
+            budget -= cost * rewards[item]
+    # Spend spare budget on core rewards, never on rare shop upgrades.
+    pool = [o[0] for o in forge.CORE if not ranks[o[0]]]
+    random.shuffle(pool)
+    for _ in range(budget // 6):
+        name = pool.pop() if pool else "Point"
+        rewards[name] = rewards.get(name, 0) + 1
+    summary = []
+    for name, count in rewards.items():
+        amount = count * multiplier
+        if name == "Coin":
+            b.credit_coins(amount)
+        elif any(o[0] == name for o in forge.CORE):
+            ranks[name] += 1
+            b.bag["Point"] += amount - 1
+            if amount > 1:
+                summary.append("+1 Point")
+            amount = 1
+        else:
+            b.bag[name] += amount
+        if name == "Artifact":
+            b.credit_coins(amount * ranks["Prospector"])
+        summary.append(f"+{amount} {name}")
+    b.apply(player)
+    run.relics.append((z, z, "  ".join(summary), run.elapsed, ruby))
     run.g.sound("forge")
 
 
 def collect(run, living):
-    for drop in run.relics[:]:
-        _, z, name, start, ruby = drop
-        if run.elapsed - start < 0.5:
-            continue
-        cap = next((o[2] for o in forge.BASE if o[0] == name), 0)
-        for i, p in enumerate(run.g.players):
-            if not p.alive or abs(z - p.pos) > 0.74:
-                continue
-            b = p.build
-            if b.ranks[name] >= cap:
-                if any(q.build.ranks[name] < cap for q in living):
-                    continue
-                name = "Point"
-                b.bag[name] += 1
-            else:
-                b.ranks[name] += 1
-                b.apply(p)
-                if name == "Heart iron":
-                    p.hp += 1
-                if name == "Second wind":
-                    p.revive = 1
-                if name == "Bone ward":
-                    p.ward = 1
-            run.relics.remove(drop)
-            run.hint = f"P{i + 1}  + {name}"
-            run.hint_time = 2
-            run.g.sound(1050)
-            break
+    run.relics[:] = [drop for drop in run.relics if run.elapsed - drop[3] < 2.5]
 
 
 class Vault:
@@ -80,11 +70,14 @@ class Vault:
             "Vault"
             if roll < 0.15
             else (
-                random.choice(("Treasury", "Shrine", "Cache", "Archive", "Trial"))
+                random.choice(("Treasury", "Shrine", "Cache", "Archive", "Trial", "Merchant"))
                 if roll < 0.4
                 else "None"
             )
         )
+        if self.kind == "Merchant":
+            self.stock = random.sample([o for o in forge.LOOT if list(o[3]) == ["Coin"]
+                                        and o[0] not in forge.REQUIRES], 3)
         if self.kind == "None":
             return
         self.state = "hidden"
@@ -122,6 +115,8 @@ class Vault:
         g.sound("forge")
 
     def options(self):
+        if self.kind == "Merchant":
+            return [o[0] if o else "Sold" for o in self.stock]
         return {
             "Treasury": ("10 coins", "3 bones"),
             "Shrine": ("Heal 2", "-1 HP / 12 coins"),
@@ -154,9 +149,25 @@ class Vault:
             return
         for p in living:
             for i, label in enumerate(self.options()):
-                if abs(p.pos - (self.center + (2 * i - 1) * 1.5j)) > 0.8:
+                if abs(p.pos - (self.center + (2 * i - len(self.options()) + 1) * 1j)) > 0.8:
                     continue
                 b = p.build
+                if self.kind == "Merchant":
+                    offer = self.stock[i]
+                    if not offer:
+                        continue
+                    name, desc, cap, base = offer
+                    cost = forge.price(b, name, base)["Coin"]
+                    if b.ranks[name] >= cap or b.bag["Coin"] < cost:
+                        r.hint, r.hint_time = "Max rank" if b.ranks[name] >= cap else f"Need {cost} coins", 1
+                        continue
+                    b.bag["Coin"] -= cost
+                    b.ranks[name] += 1
+                    b.apply(p)
+                    self.stock[i] = None
+                    r.hint, r.hint_time = f"{name}  -{cost} coins", 2
+                    r.g.sound("forge")
+                    return
                 if self.kind == "Trial":
                     # Trial guards stay outside. They never hold a door key.
                     room = r.map.rooms[1]
@@ -236,7 +247,6 @@ class Vault:
                     r.hint_time = 2
                 else:
                     ruby = self.state == "ruby"
-                    p.build.credit_coins(20 if ruby else 10)
                     toss(r, self.center, ruby)
                     self.state = "empty"
                 break
@@ -303,9 +313,25 @@ class Vault:
                 [(x - 7, y - 28), (x + 3, y - 17), (x - 3, y - 9), (x + 5, y + 5)],
                 4,
             )
+        if self.state == "open" and self.kind == "Merchant":
+            x, y = xy(self.center - 2)
+            pg.draw.polygon(s, "#885593", [(x,y-32),(x-28,y+28),(x+28,y+28)])
+            pg.draw.circle(s, "#281c32", (x,y-3), 15)
+            for dx in (-6,6):
+                pg.draw.circle(s, "#ffda79", (x+dx,y-4), 3)
+            title = font(26).render("Merchant", True, "#ffe499", "#281c32")
+            s.blit(title, title.get_rect(center=(x,y-48)))
         if self.state == "open" and self.options():
             for i, label in enumerate(self.options()):
-                x, y = xy(self.center + (2 * i - 1) * 1.5j)
+                x, y = xy(self.center + (2 * i - len(self.options()) + 1) * 1j)
+                if self.kind == "Merchant" and self.stock[i]:
+                    player = min((p for p in self.r.g.players if p.alive),
+                                 key=lambda p: abs(p.pos-(self.center+(2*i-2)*1j)), default=None)
+                    if player:
+                        cost = forge.price(player.build, label, self.stock[i][3])["Coin"]
+                        forge.icon(s, label, x-100, y, 29)
+                        forge.icon(s, "Coin", x+100, y, 29)
+                        label = f"P{self.r.g.players.index(player)+1} {label}  {cost}"
                 pg.draw.circle(s, "#dbad65", (x, y), 27, 4)
                 im = font(22).render(label, True, "#fff4d9", "#211d26")
                 s.blit(im, im.get_rect(center=(x, y)))
@@ -331,7 +357,7 @@ class Vault:
             pg.draw.polygon(
                 s, color, [(x, y - 18), (x + 13, y), (x, y + 18), (x - 13, y)]
             )
-            label = font(22).render(name, True, color)
+            label = font(32).render(name, True, color)
             rect = label.get_rect(center=(x, y - 32)).clamp(s.get_rect())
             if -20 < y < s.get_height() + 50:
                 pg.draw.rect(s, "#211d26", rect.inflate(8, 4))
