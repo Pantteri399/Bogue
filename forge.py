@@ -14,7 +14,7 @@ CLASSES = {
     "Engineer": "+1 bomb / turret active within 2 tiles (7s)",
     "Knight": "+10% speed / dash and slash for 2 (1.2s)",
     "Alchemist": "Bombs slow 1s / frost nova for 1, slow 3s (6s)",
-    "Warden": "+1 HP / shield nearby party for 2s (9s)",
+    "Warden": "+1 HP / heal 15% max HP and shield party 2s (9s)",
     "Scout": "Throw a stone on dash / sprint and reveal secrets (8s)",
 }
 
@@ -61,7 +61,7 @@ TRAITS = {
     ],
     "Warden": [
         ("Sanctuary", "+2 shield radius"),
-        ("Mending", "Shield heals 0.5 HP"),
+        ("Mending", "Shield heals an extra 0.5 HP"),
         ("Bastion", "+1s shield duration"),
         ("Battle tempo", "3s in shield: 2x attack and skill recovery"),
         ("Bulwark", "+1 more maximum HP"),
@@ -170,7 +170,7 @@ MASTERY = {
     "Engineer": "+1 active turret slot",
     "Scout": "+1 follow-up volley per dash, 0.15s apart",
     "Knight": "+1 slash damage",
-    "Warden": "+1s shield duration",
+    "Warden": "Heal 20% / 25% max HP, +25% radius per stack",
     "Alchemist": "+2s frost nova slow",
     "Demolitionist": "+1 burst radius",
 }
@@ -392,11 +392,13 @@ def action(r, p, dt, down):
         return
     if b.job == "Warden":
         p.cool = 9
-        radius = 3 + k["Sanctuary"] * 2
+        radius = (3 + k["Sanctuary"] * 2) * (1 + 0.25 * b.mastery)
+        heal_fraction = (15 + 5 * b.mastery) / 100
+        flat_heal = 0.5 * (k["Mending"] + b.holy)
         for q in r.alive():
             if abs(q.pos - p.pos) <= radius:
-                q.guard = max(q.guard, 2 + b.mastery + k["Bastion"] + b.holy)
-                q.hp = min(q.build.maxhp, q.hp + 0.5 * (k["Mending"] + b.holy))
+                q.guard = max(q.guard, 2 + k["Bastion"] + b.holy)
+                q.hp = min(q.build.maxhp, q.hp + q.build.maxhp * heal_fraction + flat_heal)
                 if k["Battle tempo"]:
                     q.build.tempo = 3
         damage = 0

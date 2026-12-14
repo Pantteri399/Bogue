@@ -94,6 +94,33 @@ class HolyTests(unittest.TestCase):
         self.assertFalse(self.r.firebolts)
         self.assertEqual(hp - self.target.hp, 5)
 
+    def test_warden_healing_and_radius(self):
+        self.b.holy = False
+        self.b.maxhp = 6
+        self.q.build.maxhp = 10
+        for stacks, radius, fraction in [(0, 3, .15), (1, 3.75, .20), (2, 4.5, .25)]:
+            self.b.blessings = ["Mastery"] * stacks
+            self.p.hp = self.q.hp = 1
+            self.q.pos = self.p.pos + radius
+            self.use("Warden")
+            self.assertAlmostEqual(self.p.hp, 1 + 6 * fraction)
+            self.assertAlmostEqual(self.q.hp, 1 + 10 * fraction)
+            self.assertEqual(self.q.guard, 2)
+            self.q.pos += .01
+            self.q.guard = 0
+            hp = self.q.hp
+            self.use("Warden")
+            self.assertEqual((self.q.hp, self.q.guard), (hp, 0))
+
+    def test_warden_upgrades_and_cap(self):
+        self.b.blessings = ["Mastery"]
+        self.b.ranks.update(Sanctuary=1, Mending=1, Bastion=1)
+        self.q.pos = self.p.pos + 6.25
+        self.p.hp, self.q.hp = 4.9, 1
+        self.use("Warden")
+        self.assertEqual(self.p.hp, self.b.maxhp)
+        self.assertEqual((self.q.hp, self.q.guard), (3, 4))
+
     def test_area_abilities(self):
         self.target.pos = self.p.pos + 3.3
         self.assertEqual(self.use("Demolitionist"), 5)
@@ -102,8 +129,8 @@ class HolyTests(unittest.TestCase):
         self.assertEqual(self.target.slow, 5)
         self.target.pos = self.p.pos + 1
         self.q.hp = 3
-        self.assertEqual(self.use("Warden"), 3)
-        self.assertEqual((self.q.guard, self.q.hp), (3, 3.5))
+        self.assertEqual(self.use("Warden"), 0)
+        self.assertEqual((self.q.guard, self.q.hp), (3, 4.25))
         self.p.guard = 0
         self.assertEqual(self.use("Scout"), 3)
         self.assertEqual((self.p.sprint, self.p.guard), (4, 1))

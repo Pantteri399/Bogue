@@ -242,7 +242,7 @@ After rounds 1–4 each player picks one of three different blessings. These fre
 | Resolve | Take 20% less damage. Offered only until chosen. |
 | Mastery | Upgrade your class, including when picked before class selection. |
 
-Each Mastery gives Engineer one more active turret slot and Scout one more dash volley at 0.15-second intervals. Knight gains +1 slash damage, Warden gains one second of shielding, Alchemist gains two seconds of frost nova slow and Demolitionist gains one tile of burst radius.
+Each Mastery gives Engineer one more active turret slot and Scout one more dash volley at 0.15-second intervals. Knight gains +1 slash damage, Warden gains 5 percentage points of healing and +25% radius per stack (20% then 25% healing, 3.75 then 4.5 tiles before Sanctuary), Alchemist gains two seconds of frost nova slow and Demolitionist gains one tile of burst radius.
 
 ### Classes and active controls
 
@@ -254,7 +254,7 @@ Hold **E** on WASD, **Right Ctrl** on arrows or **X** on a controller. Holding r
 | Engineer | One extra active bomb | Hold 0.65s to build a turret. It fires for 1 damage every 1.25s within 5.5 tiles | 7s |
 | Knight | +10% movement speed | Dash 0.55 tiles and slash one target ahead for 2 damage within two tiles | 1.2s |
 | Alchemist | Bombs slow for 1s | Frost nova deals 1 damage and slows for 3s within three tiles | 6s |
-| Warden | +1 max HP | Shield yourself and allies within three tiles for 2s | 9s |
+| Warden | +1 max HP | Heal yourself and allies within three tiles for 15% of each player’s max HP and shield them for 2s | 9s |
 | Scout | +1 tile pickup range and a stone thrown on every dash | Sprint 55% faster for 3s and reveal the secret entrance if present | 8s |
 
 Turrets require their Engineer within two tiles. Turrets and mines last until replaced or the round ends. The default limit is one turret and Minefield allows up to three mines. Devices belong to their builder. A Warden can protect teammates during a retreat, but fallen teammates still return only on the next round.
@@ -346,8 +346,8 @@ Each upgrade in the table costs **5 coins**, caps at **one rank** and requires t
 | Alchemist | Catalyst | +1 bomb damage vs slowed foes |
 | Alchemist | Deep freeze | +2s nova slow |
 | Alchemist | Frost ring | +1 nova radius |
-| Warden | Sanctuary | +2 shield radius |
-| Warden | Mending | Shield heals 0.5 HP |
+| Warden | Sanctuary | +2 healing and shield radius before Mastery |
+| Warden | Mending | Shield heals an extra 0.5 HP |
 | Warden | Bastion | +1s shield duration |
 | Warden | Battle tempo | Shield recipients get double bomb and turret speed and double skill recovery for 3s |
 | Warden | Fighting Spirit | Rare, costs one Artifact and one spare Crucifix. Nearest living ally (self if alone) deals double damage, moves 35% faster and takes 75% less damage |
