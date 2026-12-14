@@ -1262,9 +1262,12 @@ def direction(pad):
         return digital
     stick = complex(pad.get_axis(0), pad.get_axis(1)) / 32768
     magnitude = abs(stick)
-    if magnitude < 0.2:
+    # Short Joy-Con sticks can drift at rest and stop short of SDL's maximum.
+    joycon = "joycon" in (pad.name or "").lower().replace("-", "").replace(" ", "")
+    inner, outer = (0.27, 0.88) if joycon else (0.2, 1.0)
+    if magnitude <= inner:
         return 0
-    return stick / magnitude * min(1, (magnitude - 0.2) / 0.8)
+    return stick / magnitude * min(1, (magnitude - inner) / (outer - inner))
 
 
 def main():

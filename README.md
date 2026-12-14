@@ -28,6 +28,14 @@ During battle press Start or Escape to pause. Choose Resume or Main Menu with th
 
 Open **Field Guide** from the main menu or while paused to browse effects, rank limits, costs, class skills, Classic pickups and the Rogue field guide. Switch tabs with Left or Right, the stick, D-pad, shoulder buttons or mouse. Up and Down switch tab rows. Foes 1 and 2 list the earliest possible room rolls for Easy, Medium and Hard. Press Escape or B to go back.
 
+## Original Switch Joy-Cons on Windows
+
+Pair each Joy-Con with the PC over Bluetooth before launching. For one player using both halves together, use Play.bat with SDL’s default pairing. For separate players, double-click **Play Joy-Cons.bat**. Hold each controller sideways with SL and SR on top. Check that the lobby shows two controllers and join separately.
+
+With the sideways launcher, use the face buttons by position as you hold the controller. Bottom joins, confirms and drops bombs. Right dashes or goes back. Hold left for your class skill. Top rerolls in the shop. Use Minus on the left Joy-Con or Plus on the right to start, pause or finish shopping.
+
+If both halves still control one player, close any controller software that combines them into a virtual gamepad and restart with the sideways launcher. These settings apply to the Python game only.
+
 ## Movement, bots and audio
 
 Move freely with WASD, arrows, D-pad or the analog stick. Diagonals have the same maximum speed as straight movement. Bombs land at the nearest arena square.
