@@ -301,6 +301,7 @@ class Ascent(Build):
         self.popups = []
         self.delta = 0
         self.elapsed = 0
+        self.regen_seconds = 0
         self.hint = ""
         self.hint_time = 0
         g.players = g.players[: len(g.seats)]
@@ -751,6 +752,14 @@ class Ascent(Build):
         g = self.g
         self.delta = dt
         self.elapsed += dt
+        # Apply whole tenths so HP rounding cannot amplify healing at high FPS.
+        self.regen_seconds += dt
+        ticks = math.floor(self.regen_seconds + 1e-9)
+        if ticks:
+            self.regen_seconds -= ticks
+            for p in self.alive():
+                if p.hp < p.build.maxhp:
+                    p.hp = min(p.build.maxhp, p.hp + ticks / 10)
         self.shake = max(0, self.shake - dt)
         self.waves = [
             (z, d, t - dt, damage, source)

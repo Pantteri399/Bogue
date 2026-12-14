@@ -17,6 +17,22 @@ class Update(unittest.TestCase):
         self.r = self.g.run
         self.p = self.g.players[0]
 
+    def test_passive_regeneration(self):
+        p, q = self.g.players
+        p.hp, q.hp = 3, 4.9
+        for _ in range(59):
+            self.g.tick(1 / 60, {})
+        self.assertEqual((p.hp, q.hp), (3, 4.9))
+        self.g.tick(1 / 60, {})
+        self.assertEqual((p.hp, q.hp), (3.1, 5))
+        for _ in range(60):
+            self.g.tick(1 / 60, {})
+        self.assertEqual((p.hp, q.hp), (3.2, 5))
+        q.alive, q.hp = False, 0
+        for _ in range(60):
+            self.g.tick(1 / 60, {})
+        self.assertEqual((p.hp, q.hp), (3.3, 0))
+
     def test_loot_xp(self):
         for rarity, stats in encounters.RARITIES.items():
             for b in self.r.builds:
