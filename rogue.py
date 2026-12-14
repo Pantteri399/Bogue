@@ -111,6 +111,7 @@ class Build:
         self.offers = []
         self.blessings = []
         self.pending_hp = 0
+        self.combo = self.combo_time = 0
         self.stage = None
         self.choice = 0
         self.ready = False
@@ -262,6 +263,8 @@ class Ascent(Build):
             p.build.power = 1
             p.chill = p.guard = p.sprint = 0
             b.pending_hp = 0
+            b.combo = b.combo_time = 0
+            p.sword_scale = 1
             p.ward = b.ranks["Bone ward"]
             p.revive = b.ranks["Second wind"]
             p.alive = True
@@ -324,6 +327,9 @@ class Ascent(Build):
                 source.heal = 0.55
             if p.build.power == 2:
                 amount *= .25
+            if (source and p.build.job == "Knight" and p.build.ranks["Close guard"]
+                    and abs(source.pos - p.pos) <= 2):
+                amount *= 0.7
             if "Resolve" in p.build.blessings:
                 amount *= 0.8
             p.hp = max(0, round(p.hp - amount, 3))

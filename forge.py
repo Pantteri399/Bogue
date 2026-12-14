@@ -47,6 +47,9 @@ TRAITS = {
         ("Lunge", "+0.6 dash distance"),
         ("Cleave", "Slash all in front"),
         ("Parry", "Invulnerable for 0.3s on slash"),
+        ("Enrage", "Kills: x1.2 sword size and damage, 5 stacks, 5s"),
+        ("Close guard", "Take 30% less damage from foes within 2 tiles"),
+        ("Hold fast", "Slash hit near 2+ foes within 2 tiles heals 0.5 HP"),
         ("Footwork", "Slash cooldown falls to 0.9s"),
     ],
     "Alchemist": [
@@ -151,6 +154,8 @@ LOOT += [
 ]
 RARE = {"Fighting Spirit", "Blast guard", "Siphon", "Restock"}
 BASE = CORE + LOOT
+BLESSING_LIMITS = {"Resolve": 1, "Mastery": 2}
+
 BLESSINGS = {
     "Might": "+1 damage",
     "Fleet": "+25% movement speed",
@@ -187,11 +192,15 @@ def begin(b, number):
     roll(b)
 
 
+def blessing_available(b, name):
+    return name not in BLESSING_LIMITS or b.blessings.count(name) < BLESSING_LIMITS[name]
+
+
 def roll(b):
     if b.stage == "Blessing":
-        pool = [k for k in BLESSINGS if k != "Resolve" or k not in b.blessings]
+        pool = [k for k in BLESSINGS if blessing_available(b, k)]
         b.offers = [(k, blessing_text(b, k), 1, {}) for k in random.sample(pool, 3)]
-        b.message = "Blessings stack except Resolve"
+        b.message = "Stack limits / Resolve 1 / Mastery 2"
     elif b.stage == "Class":
         b.offers = [(k, d, 1, {}) for k, d in CLASSES.items()]
         b.message = "Choose your class / passive and active skill"
@@ -222,6 +231,8 @@ def buy(b, i):
     if b.ready or not 0 <= i < len(b.offers):
         return False
     name, _, cap, cost = b.offers[i]
+    if b.stage == "Blessing" and not blessing_available(b, name):
+        return False
     cost = price(b, name, cost)
     if (
         not eligible(b, name)
@@ -278,6 +289,15 @@ class Device:
     side: int = 1
 
 
+def player_hit(b, e, damage, origin):
+    if e.hp <= 0 or not tactics.hit(e, damage, origin):
+        return False
+    if e.hp <= 0 and b.job == "Knight" and b.ranks["Enrage"]:
+        b.combo = min(5, b.combo + 1)
+        b.combo_time = 5
+    return True
+
+
 def bomb_hit(r, b, e, origin):
     k = b.ranks
     damage = (
@@ -287,7 +307,7 @@ def bomb_hit(r, b, e, origin):
         + k["Catalyst"] * (e.slow > 0)
         + k["Echo"] * 0.5
     )
-    if not tactics.hit(e, damage * b.power, origin):
+    if not player_hit(b, e, damage * b.power, origin):
         return False
     slow = max(int(b.job == "Alchemist"), 2 * k["Frostbite"], k["Glue"] * 1.5)
     if slow:
@@ -299,7 +319,7 @@ def bomb_hit(r, b, e, origin):
             if f is not e and abs(f.pos - e.pos) < 3 and r.line(e.pos, f.pos)
         ]
         for f in sorted(near, key=lambda f: abs(f.pos - e.pos))[: 1 + k["Arc flash"]]:
-            tactics.hit(f, (1 + attack_bonus(r, b)) * b.power, e.pos)
+            player_hit(b, f, (1 + attack_bonus(r, b)) * b.power, e.pos)
             r.beams.append((e.pos, f.pos, 0.22))
     if k["Pulse"] and not e.big and e.kind != "Mimic":
         e.stun = max(e.stun, 0.35)
@@ -309,6 +329,9 @@ def bomb_hit(r, b, e, origin):
 def action(r, p, dt, down):
     b = p.build
     k = b.ranks
+    b.combo_time = max(0, b.combo_time - dt)
+    if not b.combo_time:
+        b.combo = 0
     p.cool = max(
         0, p.cool - dt * (2 if b.tempo > 0 else 1) * (1 + b.attack_bonus + 0.12 * k["Tempo"])
     )
@@ -339,7 +362,7 @@ def action(r, p, dt, down):
         r.g.sound("forge")
         return
     near = sorted(
-        [e for e in r.foes if abs(e.pos - p.pos) < 7 and r.line(p.pos, e.pos)],
+        [e for e in r.foes if e.hp > 0 and abs(e.pos - p.pos) < (8 if b.job == "Knight" else 7) and r.line(p.pos, e.pos)],
         key=lambda e: abs(e.pos - p.pos),
     )
     if b.job == "Knight":
@@ -348,14 +371,23 @@ def action(r, p, dt, down):
         p.slash = 0.22
         p.guard = max(p.guard, 0.3 * k["Parry"])
         r.g.walk(p, p.aim * (0.55 + 0.6 * k["Lunge"]))
+        # Snapshot the swing so Cleave kills only empower the next attack.
+        p.sword_scale = 1.2 ** b.combo
+        reach = (2.6 if b.holy else 2) * p.sword_scale
+        damage = (2 + b.mastery + k["Tempered edge"] + attack_bonus(r, b)) * b.power
+        surrounded = k["Hold fast"] and sum(abs(e.pos - p.pos) <= 2 for e in near) >= 2
+        landed = False
         for e in near:
             if (
-                abs(e.pos - p.pos) < (2.6 if b.holy else 2)
+                abs(e.pos - p.pos) < reach
                 and ((e.pos - p.pos) * p.aim.conjugate()).real >= -0.4
             ):
-                tactics.hit(e, (2 + b.mastery + k["Tempered edge"] + attack_bonus(r, b)) * b.power, p.pos)
+                if player_hit(b, e, damage * p.sword_scale, p.pos):
+                    landed = True
                 if not k["Cleave"]:
                     break
+        if landed and surrounded:
+            p.hp = min(b.maxhp, p.hp + 0.5)
         r.g.sound("slash")
         return
     if b.job == "Warden":
@@ -584,12 +616,18 @@ def paint(r, s, xy):
     for a, b, t in r.beams:
         pg.draw.line(s, "#a4fff9", xy(a), xy(b), 5)
     for p in r.alive():
+        if p.build.combo:
+            x, y = xy(p.pos)
+            for i in range(5):
+                color = "#ff712e" if i < p.build.combo else "#492b32"
+                pg.draw.rect(s, color, (x - 17 + 7*i, y - 34, 6, 5))
+            pg.draw.rect(s, "#ffd98c", (x - 17, y - 27, round(34*p.build.combo_time/5), 2))
         if p.slash:
             cleave = bool(p.build.ranks["Cleave"])
             angle = (0.11 - p.slash) * 12 if cleave else 0
             d = p.aim * complex(math.cos(angle), math.sin(angle))
             h = p.pos + d * 0.46
-            reach = 2.6 if p.build.holy else 2
+            reach = (2.6 if p.build.holy else 2) * p.sword_scale
             tip = p.pos + d * reach
             if p.build.holy:
                 for i in range(10):
@@ -600,7 +638,7 @@ def paint(r, s, xy):
             pg.draw.polygon(
                 s,
                 "#fff3a4" if p.build.holy else "#d4f4ff",
-                [xy(h + 0.11j * d), xy(tip), xy(h - 0.11j * d)],
+                [xy(h + 0.11j * d * p.sword_scale), xy(tip), xy(h - 0.11j * d * p.sword_scale)],
             )
             pg.draw.line(s, "#e8ad51", xy(h + 0.19j * d), xy(h - 0.19j * d), 6)
             if cleave:
@@ -734,7 +772,7 @@ for group, glyphs in [
     """),
     (EXTRA["Demolitionist"], "08087f08087f08 085d3e7f3e5d08 3e22087f08223e 3e490808081c1c 412a1c7f1c2a41"),
     (EXTRA["Engineer"], "2a5d6349635d2a 00632a77772222 082a1c3e7f557f 00017f7e181800 2a557f08552a08 0814220808087f 222222223e1c08"),
-    (EXTRA["Knight"], "0103060c581020 03060c18502040 0f1f3a74183020 41221408142222 60480630240300"),
+    (EXTRA["Knight"], "0103060c581020 03060c18502040 0f1f3a74183020 41221408142222 082a6b7f773e1c 3e414949492214 361c087f081c08 60480630240300"),
     (EXTRA["Alchemist"], "1c080814222a1c 1c080814223e1c 1c0808143e2a1c 2a1c2a7f2a1c2a 1c22414941221c"),
     (EXTRA["Warden"], "081c3e7f494949 001c1c7f1c1c00 55417f4149497f 085d2a7f2a5d08 7f63554955221c 083e7f7f3e1c08"),
     (EXTRA["Scout"], """

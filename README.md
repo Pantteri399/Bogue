@@ -230,7 +230,7 @@ Gear appears automatically and lasts for the run. There are no slots to manage. 
 
 ## Early blessings and classes
 
-After rounds 1–4 each player picks one of three different blessings. These free choices last until the run ends. You cannot reroll. Repeat picks stack additively across rounds, except Resolve. After the second blessing, choose one of six classes. All six are visible together. The choice lasts for the run, with no specialization step. After round 5 the Forge opens directly.
+After rounds 1–4 each player picks one of three different blessings. These free choices last until the run ends. You cannot reroll. Repeat picks stack additively across rounds, with limits of one Resolve and two Mastery picks per player. After the second blessing, choose one of six classes. All six are visible together. The choice lasts for the run, with no specialization step. After round 5 the Forge opens directly.
 
 | Blessing | Personal effect |
 | --- | --- |
@@ -337,6 +337,9 @@ Each upgrade in the table costs **5 coins**, caps at **one rank** and requires t
 | Knight | Lunge | +0.6 dash distance |
 | Knight | Cleave | Slash all in front |
 | Knight | Parry | Invulnerable for 0.3s on slash |
+| Knight | Enrage | Each personal kill multiplies sword reach and damage by 1.2 for the next swing and beyond. Kills refresh the 5-second timer. Caps at 5 stacks (2.49×) and resets each round. |
+| Knight | Close guard | Take 30% less damage from enemies within two tiles. |
+| Knight | Hold fast | Land a slash with at least two foes within two tiles to heal 0.5 HP once per swing. |
 | Knight | Footwork | Slash cooldown falls to 0.9s |
 | Alchemist | Transmute | +1 blood each round |
 | Alchemist | Distill | Heal +1 HP each round |
