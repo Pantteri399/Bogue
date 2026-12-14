@@ -139,8 +139,8 @@ def attack(r, e, dt):
             if e.ranged:
                 aim = min(r.alive(), key=lambda p: abs(p.pos - e.pos)).pos
                 count = 8 if r.g.level == 3 else 6
-                if e.phase == 4:
-                    e.rays = tactics.fan(cmath.rect(1, r.elapsed), count + 4, 280)
+                if e.phase >= 4:
+                    e.rays = tactics.fan(cmath.rect(1, r.elapsed), count + 2 * (e.phase - 2), 280)
                 else:
                     e.rays = tactics.fan(tactics.unit(aim - e.pos), count, 150)
                 tactics.start(e, "Solar fan", aim, 0.9)

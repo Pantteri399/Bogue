@@ -473,7 +473,7 @@ class Ascent(Build):
             return
         if e.boss or e.kind == ritual.KIND:
             e.awake = True
-            if e.phase == 4 and self.g.level == 3 and pg.mixer.get_init() and pg.mixer.music.get_busy():
+            if e.phase == encounters.LAST_STAND and pg.mixer.get_init() and pg.mixer.music.get_busy():
                 if int(self.elapsed * 3) != int((self.elapsed - dt) * 3):
                     self.g.sound(98 if int(self.elapsed * 3) % 2 else 73)
             if e.intro > 0:
@@ -500,7 +500,7 @@ class Ascent(Build):
                 return
             if e.guards_due and self.elapsed >= getattr(e, "guard_retry", 0):
                 self.demon_guards(e)
-            e.rate = (1, 1.5, 1.8, 1.8)[e.phase - 1]
+            e.rate = (1, 1.5, 1.8, 1.8, 2.0)[e.phase - 1]
             if e.combo:
                 tactics.start(e, e.combo.pop(0), target.pos, 0.48)
                 return
@@ -531,7 +531,7 @@ class Ascent(Build):
                 extra = 2 if self.g.level == 3 else 0
                 if e.phase >= 3:
                     e.rays = tactics.fan(random.choice(DIR), 8 + extra, 270)
-                    e.combo = ["Fireballs"] * (2 if extra and e.phase == 4 else 1)
+                    e.combo = ["Fireballs"] * (2 if e.phase == encounters.LAST_STAND else 1)
                 else:
                     e.rays = tactics.fan(unit(diff), 3 + extra, 60 * e.phase)
                 tactics.start(e, "Fireballs", target.pos, 1.1 / e.rate)
@@ -913,7 +913,7 @@ class Ascent(Build):
                 arc(e.pos, e.facing, "#ff754c", 4)
             x, y = xy(e.pos)
             if -100 < y < s.get_height() + 100:
-                if e.phase == 4 and self.g.level == 3:
+                if e.phase == encounters.LAST_STAND:
                     pg.draw.circle(s, "#ff5145", (x, y), 35 + round(7*math.sin(10*self.elapsed)), 3)
                 heraldry.aura(s, x, y, e, self.elapsed)
                 if e.cast == "Leap":
@@ -1103,7 +1103,7 @@ def boss_bars(s, run, font):
         title, color = encounters.TITLES[e.kind]
         y = 5 + index * 46
         now = run.elapsed
-        last = e.phase == 4 and run.g.level == 3
+        last = e.phase == encounters.LAST_STAND
         pulse = last and math.sin(10 * now) > 0
         edge = "white" if now < e.flash_until else "#ff5049" if pulse else color
         pg.draw.rect(s, "#17141d", (208, y, 524, 44))

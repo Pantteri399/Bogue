@@ -83,7 +83,9 @@ TITLES = {
     "The Abyss Lord": ("Abaddon the Lord of the Abyss", "#ac74ed"),
     "Thamiel": ("Thamiel the Fallen Seraph", "#ffcf54"),
 }
-THRESHOLDS = ((), (0.50,), (0.75, 0.50, 0.25), (0.75, 0.50, 0.15))
+HARD_PHASES = (0.75, 0.50, 0.25)
+THRESHOLDS = ((), (0.50,), HARD_PHASES, HARD_PHASES + (0.15,))
+LAST_STAND = len(HARD_PHASES) + 2
 
 
 def configure_boss(e, level):

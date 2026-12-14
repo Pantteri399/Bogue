@@ -134,12 +134,12 @@ def phase_change(r, e):
     e.combo.clear()
     e.flash_until = r.elapsed + 0.35
     r.g.sound("roar")
-    if phase == 4:
+    if phase >= 4:
         r.shake = 0.45
-    if e.kind == enc.VORGRIM and old < (4 if r.g.level == 2 else 3) <= phase:
+    if e.kind == enc.VORGRIM and old < 4 <= phase:
         e.cry = 0.95
         e.guards_due = 4
-    if e.kind == enc.VORGRIM and phase == 4 and r.g.level == 3:
+    if e.kind == enc.VORGRIM and phase == enc.LAST_STAND:
         e.guards_due += 2
 
 
@@ -231,7 +231,7 @@ def boss_pattern(r, e, p):
     k = e.kind
     if not e.combo:
         stage = e.phase
-        last_stand = stage == 4 and r.g.level == 3
+        last_stand = stage == enc.LAST_STAND
         if k == "Slime King":
             e.combo = ["Leap"] * stage
             if stage >= 3:
@@ -273,7 +273,7 @@ def boss_pattern(r, e, p):
     if move in ("Pulse", "Bone fan", "Crossfire"):
         if move == "Crossfire":
             e.rays = [d * cmath.rect(1, a) for d in (1, -1, 1j, -1j)
-                      for a in ((-0.12, 0.12) if extra else (0,))]
+                      for a in ((-0.16, 0, 0.16) if extra else (0,))]
         elif move == "Pulse":
             e.rays = fan(unit(z - e.pos), 8 + extra, 290)
         else:
@@ -319,7 +319,7 @@ def boss_pattern(r, e, p):
     elif move == "Charge":
         start(e, move, e.pos + unit(z - e.pos) * 7, wind)
     else:
-        reach = 3.2 if e.phase == 4 else 2.45
+        reach = 3.2 if e.phase >= 4 else 2.45
         start(e, move, e.pos + unit(z - e.pos), wind * 0.8, reach)
 
 
@@ -338,7 +338,7 @@ def think(r, e, p, dt):
             count = 10 if r.g.level == 3 else 8
             for d in fan(cmath.rect(1, angle), count, 285):
                 shoot(r, e, d, 3.3)
-                if e.phase == 4 and k == "Bone Emperor" and r.g.level == 3:
+                if e.phase == enc.LAST_STAND and k == "Bone Emperor":
                     shoot(r, e, d.conjugate(), 2.4)
             e.volley -= 1
             e.beat = 0.48
