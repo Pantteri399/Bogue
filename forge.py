@@ -127,7 +127,7 @@ CHEST_UPGRADES = [
 CORE = CHEST_UPGRADES + [
     ("Vitality", "+1 maximum HP", 1, {"Point": 1}),
     ("Resilience", "+0.3s immunity after damage", 1, {"Point": 1}),
-    ("Shop refill", "Sold out? Add 2 common items", 1, {"Point": 1}),
+    ("Shop refill", "Sold out? 2 free common items once per visit", 1, {"Point": 1}),
 ]
 LOOT = [
     ("Blast guard", "Ignore player bomb damage", 1, {"Coin": 8, "Artifact": 1}),
@@ -143,6 +143,7 @@ LOOT = [
     ("Grace", "Gain 0.5 seconds of extra hit immunity", 2, {"Coin": 4}),
     ("Shatter", "Destroy bones caught in blasts", 1, {"Coin": 4}),
     ("Frostbite", "Slow enemy movement by 45% for 2 seconds", 1, {"Coin": 5}),
+    ("Regrowth", "Heal 0.5% of max HP per second", 1, {"Coin": 5}),
     ("Rations", "Heal one extra HP between rounds", 1, {"Coin": 5}),
 ]
 LOOT += [
@@ -207,6 +208,7 @@ LAST_BLESSING = 10
 
 def begin(b, number, *, merchant=False):
     b.merchant = merchant
+    b.refill_used = False
     b.reward_round = number
     b.ready = False
     b.choice = b.axis = 0
@@ -233,6 +235,7 @@ def roll(b):
         b.offers = [(k, d, 1, {}) for k, d in CLASSES.items()]
         b.message = "Choose your class / passive and active skill"
     elif b.stage == "Shop":
+        b.free_items = set()
         core = [o for o in CORE if b.ranks[o[0]] < o[2]]
         pool = available_stock(b)
         common = [o for o in pool if o[0] not in RARE]
@@ -273,6 +276,8 @@ def preview_item(b, name):
 
 
 def price(b, name, cost):
+    if name in getattr(b, "free_items", ()):
+        return {}
     if "Point" in cost:
         return {**cost, "Point": cost["Point"] + sum(b.ranks.values())}
     return {k: math.ceil(v * 1.25 ** b.ranks[name]) for k, v in cost.items()}
@@ -301,9 +306,14 @@ def buy(b, i):
         b.ranks[name] += 1
         if "Point" not in cost or b.ranks[name] >= cap:
             b.offers.pop(i)
-        if b.ranks["Shop refill"] and all("Point" in o[3] for o in b.offers):
+        b.free_items.discard(name)
+        if (b.ranks["Shop refill"] and not b.refill_used
+                and all("Point" in o[3] for o in b.offers)):
             pool = [o for o in available_stock(b) if o[0] not in RARE]
-            add_stock(b, random.sample(pool, min(2, len(pool))), pool)
+            stock = random.sample(pool, min(2, len(pool)))
+            b.refill_used = True
+            b.free_items.update(item[0] for item in stock)
+            add_stock(b, stock, pool)
         if b.merchant:
             player = next(p for p in b.g.players if p.build is b)
             b.apply(player)
@@ -936,7 +946,7 @@ for group, glyphs in [
     7f415549221408 00366b7f3e1c08 0a041a3e7f7f3e 63416363633e1c
     081c2a087f1c08 36221c081c2236 007f4949497f08 082a1c3e1c2a08
     7f634d59632a1c 080c7e033f1808 1c2200081c3e00 41221449142241
-    08492a1c2a4908 3e41554955413e 0c18307e0c1830 264c187e0c1832
+    08492a1c2a4908 366b77493e1c08 3e41554955413e 0c18307e0c1830 264c187e0c1832
     1c22223e3e3e1c 00122d417f0000 20482412244820 2a1c7f1c2a1c08
     1c22292d211e00 1c227f49417f00 7f557f557f551c 1c22454d51221c
     081c3e7f5d3e1c 001c2249221c00 081c3e087f2a49 3c42470771423c
@@ -1066,6 +1076,8 @@ def workshop(g, text, box, surface):
                     xx = x + w//2 - 35 - k*54
                     icon(surface, material, xx-23, mid, min(24, step - 3))
                     text(amount, xx, mid, 21, col)
+                if not preview and name in b.free_items:
+                    desc = "FREE  /  " + desc
                 name += f" {b.ranks[name]}/{cap}"
             line = f"{name}  /  {desc}"
             size = min(24, step - 2)
