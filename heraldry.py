@@ -16,6 +16,25 @@ def ring(s, point, radius, color):
     pg.draw.circle(s, color, point, radius, 4)
 
 
+def shockwave(s, center, radius, life, holy):
+    fade = max(0, min(1, life / 0.32))
+    wave = round(radius * (1 - 0.85 * fade**3))
+    layer = pg.Surface((2 * radius + 2,) * 2, pg.SRCALPHA)
+    c = radius + 1
+    heat = (255, 54, 24) if holy else (255, 145, 32)
+    pg.draw.circle(layer, (*heat, round(80 * fade)), (c, c), radius)
+    for width, alpha in ((26, 130), (14, 220)):
+        pg.draw.circle(layer, (*heat, round(alpha * fade)), (c, c), wave, width)
+    light = (255, 241, 172, round(255 * fade))
+    pg.draw.circle(layer, light, (c, c), wave, 5)
+    for i in range(32):
+        angle = math.tau * i / 32
+        direction = pg.Vector2(math.cos(angle), math.sin(angle))
+        tip = pg.Vector2(c, c) + direction * wave
+        pg.draw.line(layer, light, tip, tip - direction * wave * (0.1 + 0.1 * (i % 3)), 3)
+    s.blit(layer, layer.get_rect(center=center))
+
+
 def tells(r, s, xy):
     for f in r.fields:
         color = {
@@ -31,6 +50,9 @@ def tells(r, s, xy):
         }.get(f.kind, RED)
         x, y = xy(f.pos)
         rad = round(f.radius * 60)
+        if f.kind == "Skill" and f.source and f.source.build.job == "Demolitionist":
+            shockwave(s, (x, y), rad, f.life, f.source.build.holy)
+            color = RED if f.source.build.holy else GOLD
         ring(s, (x, y), rad, color if f.delay <= 0 else GOLD)
         if f.delay > 0:
             pg.draw.circle(

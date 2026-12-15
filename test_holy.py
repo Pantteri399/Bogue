@@ -121,6 +121,19 @@ class HolyTests(unittest.TestCase):
         self.assertEqual(self.p.hp, self.b.maxhp)
         self.assertEqual((self.q.hp, self.q.guard), (3, 4))
 
+    def test_demolitionist_fuses_and_burst(self):
+        self.b.job = "Demolitionist"
+        for holy, void, scale in [(False, False, 1), (True, False, 1.2), (True, True, 1.3)]:
+            self.b.holy, self.b.void = holy, void
+            self.g.drop(0)
+            _, due, _ = self.g.bombs.pop(self.p.pos)
+            self.assertAlmostEqual(self.g.time - due, 2.1 * scale)
+        self.p.pos += .5
+        self.g.bombs = {7+10j: (1, 0, 1), 13+10j: (0, 0, 1), 14+11j: (0, 0, 1)}
+        self.use("Demolitionist")
+        self.assertEqual(set(self.g.bombs), {14+11j})
+        self.assertEqual(len(self.r.explosions), 2)
+
     def test_area_abilities(self):
         self.target.pos = self.p.pos + 3.3
         self.assertEqual(self.use("Demolitionist"), 5 * 1.75)

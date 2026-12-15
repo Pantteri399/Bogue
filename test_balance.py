@@ -54,7 +54,7 @@ class BalanceTests(unittest.TestCase):
         self.assertEqual(self.p.capacity, 6)
         self.assertEqual(b.damage_scale, 1.75)
         self.g.drop(0)
-        self.assertAlmostEqual(self.g.time - self.g.bombs[self.p.pos][1], 4.2)
+        self.assertAlmostEqual(self.g.time - self.g.bombs[self.p.pos][1], 2.52)
 
     def test_rarity_gate(self):
         for number in range(1, 6):

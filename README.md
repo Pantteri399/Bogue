@@ -240,7 +240,7 @@ The upgrade chance starts at 20% and rises linearly toward 100% as threat approa
 
 | Class | Holy trait |
 | --- | --- |
-| Demolitionist | Burst reaches 40% farther and recharges in 5s. |
+| Demolitionist | Double bomb capacity, +75% damage and red blasts. Fuses last 20% longer (30% with Void Shard). Burst reaches 40% farther, recharges in 5s and instantly detonates all bombs in its circle. |
 | Engineer | Turrets fire tracking fireballs for 2 base damage every 0.8s. |
 | Knight | Radiant sword reaches 2.6 tiles after the dash, up from 2. |
 | Alchemist | Nova reaches one tile farther and slows for two extra seconds. |

@@ -209,7 +209,7 @@ class Game:
                 if p.build.tempo > 0:
                     fuse *= .5
                 if p.build.holy_demolitionist:
-                    fuse *= 2
+                    fuse *= 1.3 if p.build.void else 1.2
             self.bombs[cell(p.pos)] = (i, self.time - fuse, p.radius)
             self.sound(320)
 
@@ -381,14 +381,7 @@ class Game:
             p.pos = p.goal
             p.goal = None
 
-    def tick(self, dt, moves):
-        if self.mode != "Playing":
-            return
-        self.time -= dt
-        self.fire = {z: v - dt for z, v in self.fire.items() if v > dt}
-        if self.run:
-            self.run.explosions = [x for x in self.run.explosions if self.time > x.expires]
-        pending = [z for z, (_, due, _) in self.bombs.items() if self.time <= due]
+    def detonate(self, pending):
         while pending:
             z = pending.pop()
             if z not in self.bombs:
@@ -415,6 +408,16 @@ class Game:
                         self.items[m] = random.choice(["+", "R", ">>"])
                 if m in self.bombs:
                     pending.append(m)
+
+    def tick(self, dt, moves):
+        if self.mode != "Playing":
+            return
+        self.time -= dt
+        self.fire = {z: v - dt for z, v in self.fire.items() if v > dt}
+        if self.run:
+            self.run.explosions = [x for x in self.run.explosions if self.time > x.expires]
+        pending = [z for z, (_, due, _) in self.bombs.items() if self.time <= due]
+        self.detonate(pending)
         if self.run:
             self.run.tick(dt, moves)
             return

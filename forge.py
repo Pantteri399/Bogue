@@ -19,7 +19,7 @@ CLASSES = {
 }
 
 HOLY_TRAITS = {
-    "Demolitionist": "2x bombs and fuse, +75% damage, red blasts, +40% burst (5s)",
+    "Demolitionist": "2x bombs, +20% fuse (+30% Void), burst detonates bombs",
     "Engineer": "Fire turret shoots every 0.8s for 2 base damage",
     "Knight": "Radiant sword reaches 30% farther",
     "Alchemist": "Nova reaches 1 tile farther and slows for 2s longer",
@@ -519,6 +519,8 @@ def action(r, p, dt, down):
     else:
         p.cool = 5 if b.holy else 6
         radius = (2.5 + b.mastery + k["Wide burst"]) * (1.4 if b.holy else 1)
+        if b.holy_demolitionist:
+            r.g.detonate([z for z in r.g.bombs if abs(z - p.pos) <= radius])
     damage = skill_damage(r, b)
     for e in near:
         if abs(e.pos - p.pos) <= radius:
