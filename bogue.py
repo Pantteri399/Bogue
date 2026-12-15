@@ -539,7 +539,7 @@ def draw_guide(s, g, text):
         "Rarity": "All multipliers apply to the gray base stats and drops.",
         "Bosses": "Thamiel drops a Sacred Crucifix. Holy Ascension adds +1 bomb and skill damage per threat digit. See class tabs.",
         "Scout": "Dash throws a stone. Crucifix grants a javelin with +35% range and +50% damage.",
-        "Loot": "Chests always give coins. Artifact chances are 3% normal and 12% ruby. Every fifth round doubles rewards.",
+        "Loot": "Chests always give coins. Artifacts: 3% normal, 7% Lapiz, 12% ruby. Every fifth round doubles rewards.",
         "Classic": "Break crates to find pickups for this round.",
     }
     text(

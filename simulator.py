@@ -101,6 +101,7 @@ class Lab:
             pg.draw.rect(screen, PANEL, (20, 68, 817, 624), border_radius=12)
             screen.blit(self.image, self.image.get_rect(center=(428, 380)))
             label(f"{len(self.map.rooms)} rooms", 863, 105, GOLD, 32)
+            label(f"{self.map.shortest} before final", 863, 130, MUTED, 20)
             label("Gold    Doors", 863, 155, GOLD)
             label("Mint    Start", 863, 188, MINT)
             label("Red     Final room", 863, 221, "#ff8585")
@@ -117,6 +118,7 @@ class Lab:
                 if room.bounds.collidepoint(tile):
                     label(f"Room {room.number}", 863, 442)
                     label("Hall" if room.hall else room.style, 863, 474, MINT)
+                    label(room.layout, 863, 570, GOLD)
                     label(f"Threat   {room.budget}", 863, 506, MUTED)
                     label(f"Enemies   {len(room.guards)+len(room.pending)}", 863, 538, MUTED)
                     break

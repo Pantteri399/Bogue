@@ -64,18 +64,21 @@ Every party starts unbound. Choose a class after round 2 and shop after round 5.
 
 Rounds contain 12 to 20 rooms. Round one always opens with a Merchant in the final room. Spokes and Orchard layouts add diagonal barricades and regularly spaced cover. Players cannot walk or dash through enemies. The route can go left, up or right. Blast through barricades and defeat the enemy marked with a gold key in each guarded room. Narrow halls are three tiles wide and automatically open a connected room. At a hallway fork, one wing opens at random. Walk over the key and approach a door to unlock it automatically. Closed rooms stay dark until opened. Keys are shared.
 
-Each map has multiple forks. Clear either wing to continue, or unlock the connecting door to explore both. Gather all survivors at the final door with the last key to finish the round. The first four exits grant blessings. Every fifth exit opens the Forge.
+The shortest route visits 4–9 rooms before the final room, including the starting room. One or two full-size side routes loop back to the main route. Explore them in either direction for more rewards. Crown, Crossroads, Labyrinth and Sanctum add new cover patterns. Gather all survivors at the final door with the last key to finish the round. The first four exits grant blessings. Every fifth exit opens the Forge.
 
-### Bogue v0.3 chest rewards
+### Chest rewards
 
-Walk onto a chest to collect its contents. Every fifth round doubles quantities. Duplicate core upgrades become points. Bosses have a 25% chance to leave a normal chest.
+Clear a combat room, including reinforcements, to light the central altar. After 1.5 seconds a chest appears. It has a 10% chance to be Lapiz and is otherwise normal.
+
+Walk onto a chest to collect its contents. Each other player also gets 25% of the coins and materials, including fractional shares. Only the opener receives upgrades. Every fifth round doubles quantities. Bosses have a 25% chance to leave a normal chest.
 
 | Chest | Coins | Budget | Artifact | Blood | Bone |
 | --- | --- | --- | --- | --- | --- |
 | Normal | 5–10 | 6 | 3% | 10% | 25% for one |
+| Lapiz | 12–17 | 15 | 7% | 17% | 42% for one |
 | Ruby | 20–25 | 24 | 12% | 25% | 60% for one or two |
 
-Coins are guaranteed. Roll from left to right for affordable materials. Artifacts cost 6 budget, blood 4 and bones 3 each. Every remaining 6 buys a random unowned core upgrade or a point. Only chests award artifacts.
+Coins are guaranteed. Roll from left to right for affordable materials. Artifacts cost 6 budget, blood 4 and bones 3 each. Every remaining 6 buys a random unowned core upgrade while supplies last. Only chests award artifacts.
 
 ![One wing opened while the second stays dark](branch.png)
 

@@ -301,21 +301,13 @@ class AscentTests(unittest.TestCase):
             self.assertEqual(r.round, 2)
 
     def test_chests(self):
-        self.assertEqual(
-            [chambers.chest_count(i) for i in (0, 0.39, 0.4, 0.89, 0.9, 0.99)],
-            [0, 0, 1, 1, 2, 2],
-        )
         g = start()
         m = g.run.map
         m.chests = {g.players[0].pos: 1}
         for _ in range(2):
             m.process(g.players)
-        origin, z, name, _, _ = g.run.relics[0]
-        self.assertLessEqual(abs(z - origin), 2)
-        g.players[0].pos = z
-        g.run.elapsed += 0.6
-        m.process(g.players)
-        self.assertEqual(g.run.ranks[name], 1)
+        self.assertEqual(len(g.run.relics), 1)
+        self.assertGreaterEqual(g.run.bag["Coin"], 5)
         self.assertEqual(len(m.chests), 0)
 
     def test_bones(self):

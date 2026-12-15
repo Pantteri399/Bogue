@@ -887,7 +887,7 @@ class Ascent(Build):
                 if e.kind in encounters.BOSSES or e.kind == ritual.KIND:
                     loot = "Blood"
                 if e.boss and room and random.random() < .25:
-                    site = min(room.floor - g.crates - self.map.chests.keys(),
+                    site = min(room.floor - g.crates - self.map.chests.keys() - {complex(*room.bounds.center)},
                                key=lambda z: abs(z - e.pos), default=None)
                     if site is not None:
                         self.map.chests[site] = e.room

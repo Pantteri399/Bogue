@@ -8,18 +8,23 @@ from tactics import cell
 import encounters
 
 
-def toss(run, z, ruby=False):
+def toss(run, z, ruby=False, *, lapiz=False):
     player = min((p for p in run.g.players if p.alive), key=lambda p: abs(p.pos-z))
     b = player.build
     ranks = b.ranks
     multiplier = 2 if run.round % 5 == 0 else 1
-    coins = random.randint(20, 25) if ruby else random.randint(5, 10)
-    budget = (24 if ruby else 6) + len(str(run.threat)) * ranks["Threat scavenging"]
-    rewards = {"Coin": coins}
+    # Coin range, budget and material chances for each tier.
+    low, high, budget, artifact, blood, bone = (
+        (20, 25, 24, 12, 25, 60) if ruby else
+        (12, 17, 15, 7, 17, 42) if lapiz else
+        (5, 10, 6, 3, 10, 25)
+    )
+    budget += len(str(run.threat)) * ranks["Threat scavenging"]
+    rewards = {"Coin": random.randint(low, high)}
     rolls = [
-        ("Artifact", (12 if ruby else 3) + ranks["Relic sense"], 6),
-        ("Blood", (25 if ruby else 10) + 2 * ranks["Bloodhound"], 4),
-        ("Bone", (60 if ruby else 25) + 5 * ranks["Scavenger"], 3),
+        ("Artifact", artifact + ranks["Relic sense"], 6),
+        ("Blood", blood + 2 * ranks["Bloodhound"], 4),
+        ("Bone", bone + 5 * ranks["Scavenger"], 3),
     ]
     for item, chance, cost in rolls:
         if budget >= cost and random.randrange(100) < chance:
@@ -43,6 +48,11 @@ def toss(run, z, ruby=False):
             amount = b.credit_loot(name, amount)
             if name == "Artifact":
                 b.bag["Coin"] += math.ceil(amount * ranks["Prospector"])
+        # Share the actual payout once, retaining fractional materials.
+        if name in ("Coin", "Artifact", "Blood", "Bone"):
+            for ally in run.builds:
+                if ally is not b:
+                    ally.bag[name] += amount / 4
         summary.append(f"+{amount:g} {name}")
     previous = b.maxhp
     b.apply(player)

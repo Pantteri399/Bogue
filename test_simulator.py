@@ -19,30 +19,27 @@ class LabTests(unittest.TestCase):
             self.assertGreaterEqual(sum(d.side for d in m.doors), 2)
             self.assertEqual(m.rooms[m.last].bounds.top, 1)
             self.assertTrue(simulator.overview(m).get_height() <= 610)
-            m.keys = 1
-            for wing in (0, -1):
-                m.order = []
-                floor = set()
-                for layer in sorted({room.layer for room in m.rooms.values()}):
-                    group = [room for room in m.rooms.values() if room.layer == layer]
-                    chosen = group[wing]
-                    if layer:
-                        door = next(d for d in m.doors if d.targets == (chosen.number,)
-                                    and d.tiles[0] - d.direction in floor)
-                        self.assertTrue(m.ready(door))
-                        self.assertIn(door.tiles[0] + door.direction, chosen.floor)
-                        floor.update(door.tiles)
-                    floor.update(chosen.floor)
-                    m.order.append(chosen.number)
-                self.assertTrue(m.ready(m.exit))
-                queue = [m.gate - 1j]
-                seen = set(queue)
-                for z in queue:
-                    for d in (1, -1, 1j, -1j):
-                        if z+d in floor and z+d not in seen:
-                            seen.add(z+d)
-                            queue.append(z+d)
-                self.assertIn(m.exit.tiles[0] + 1j, seen)
+            graph = {i: set() for i in m.rooms}
+            for door in m.doors[:-1]:
+                a, b = door.targets
+                graph[a].add(b)
+                graph[b].add(a)
+                for z in door.tiles:
+                    self.assertIn(z-door.direction, m.rooms[a].floor)
+                    self.assertIn(z+door.direction, m.rooms[b].floor)
+            distance = {1: 0}
+            queue = [1]
+            for i in queue:
+                for j in graph[i]:
+                    if j not in distance:
+                        distance[j] = distance[i]+1
+                        queue.append(j)
+            self.assertEqual(len(distance), len(m.rooms))
+            self.assertEqual(distance[m.last], m.shortest)
+            self.assertIn(m.shortest, range(4, 10))
+            self.assertEqual(len(graph[m.last]), 1)
+            self.assertGreaterEqual(len(m.doors)-1, len(graph))
+            self.assertTrue(all(room.bounds.w == 21 for room in m.rooms.values()))
 
     def test_build_and_stock(self):
         lab = simulator.Lab()
