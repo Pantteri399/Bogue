@@ -5,6 +5,7 @@ import math
 import cmath
 import random
 import encounters as enc
+import advanced
 
 
 def unit(z):
@@ -43,7 +44,12 @@ def hit(e, damage, origin):
     if e.cast in ("Howl", "Revive"):
         e.cast = ""
         e.cooldown = 2
-    e.hp -= damage
+    if e.cast == "Merge":
+        return False
+    e.hp -= damage * (.8 if getattr(e, "room_armor", False) else 1)
+    if hasattr(e, "family"):
+        for part in e.family:
+            part.hp = e.hp
     return True
 
 
@@ -126,12 +132,16 @@ def fan(direction, count, degrees):
 
 
 def phase_change(r, e):
-    phase = 1 + sum(e.hp < e.maxhp * threshold
-                    for threshold in enc.THRESHOLDS[r.g.level])
+    advanced_boss = e.kind in enc.BOSSES and e.kind != enc.VORGRIM or e.kind == "Orrin"
+    thresholds = enc.THRESHOLDS[3 if advanced_boss else r.g.level]
+    phase = 1 + sum(
+        e.hp <= e.maxhp * t if advanced_boss else e.hp < e.maxhp * t for t in thresholds
+    )
     if phase <= e.phase:
         return
     old, e.phase = e.phase, phase
     e.combo.clear()
+    advanced.transition(r, e, old)
     e.flash_until = r.elapsed + 0.35
     r.g.sound("roar")
     if phase >= 4:
@@ -226,7 +236,7 @@ def release(r, e):
     if name == "Dig":
         if (
             free(r, e, e.mark)
-            and e.mark not in r.map.vault.inside
+            and e.mark not in r.map.secret_tiles
             and all(cell(p.pos) != e.mark for p in r.alive())
         ):
             e.pos = e.mark
@@ -271,6 +281,9 @@ def release(r, e):
                 return
             e.pos = e.mark
             r.summon(e)
+            if e.kind == advanced.KING:
+                advanced.landing(r, e, e.area)
+                return
         landed = False
         for p in r.alive():
             d = p.pos - e.pos
@@ -327,6 +340,17 @@ def boss_pattern(r, e, p):
                 e.combo += ["Bones CCW", "Swing"]
             if last_stand:
                 e.combo += ["Leap", "Pulse"]
+        if stage >= 4 and k != "Slime King":
+            e.combo.extend(
+                {
+                    "Bone Emperor": ["Bones CCW", "Crossfire"],
+                    "The Forgotten Knight": ["Crossfire", "Charge"],
+                    "Dungeon Heart": ["Vents", "Crossfire"],
+                    "The Abyss Lord": ["Vents", "Leap"],
+                }[k]
+            )
+            if last_stand:
+                e.combo.extend(["Pulse", "Crossfire"])
         if not e.boss:
             e.combo = e.combo[:1]
     move = e.combo.pop(0)

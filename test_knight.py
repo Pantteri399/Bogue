@@ -31,17 +31,20 @@ class KnightTests(unittest.TestCase):
         self.assertEqual(r.combo, 5)
         self.assertEqual(p.sword_scale, 1)
         self.assertEqual(self.r.builds[1].combo, 0)
-        target = Enemy("Demon", p.pos + 4.9)
+        target = Enemy("Demon", p.pos + 2.9)
         target.hp = 20
         r.foes = [target]
         self.swing()
-        self.assertAlmostEqual(target.hp, 20 - 2 * 1.2**5)
+        self.assertEqual(p.sword_scale, 1.5)
+        self.assertAlmostEqual(target.hp, 20 - 2 * 1.75)
         self.assertEqual(p.hp, 3.5)
-        forge.action(r, p, 4, False)
+        forge.action(r, p, 2, False)
         target.hp = 1
         forge.bomb_hit(r, r, target, p.pos)
-        self.assertEqual(r.combo_time, 5)
-        forge.action(r, p, 5, False)
+        self.assertEqual(r.combo_time, 3)
+        forge.action(r, p, 2, False)
+        self.assertEqual(r.combo, 5)
+        forge.action(r, p, 1, False)
         self.assertEqual(r.combo, 0)
         target.hp = 20
         self.swing()

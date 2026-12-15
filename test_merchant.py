@@ -1,11 +1,9 @@
 import unittest
-from unittest.mock import patch
 
 import pygame as pg
 
 import bogue
 import forge
-import vault
 from test_rogue import start
 
 
@@ -15,10 +13,8 @@ class MerchantTests(unittest.TestCase):
         self.g = start(2)
         self.r = self.g.run
         self.p, self.q = self.g.players
-        with patch("vault.random.random", return_value=.3), patch("vault.random.choice", return_value="Merchant"):
-            self.v = vault.Vault(self.r.map, self.r.map.enemy)
-        self.r.map.vault = self.v
-        self.v.breach(self.v.door)
+        self.v = self.r.map.vaults[0]
+        self.r.map.open_room(self.v.room)
         self.p.pos = self.v.center
         self.q.pos = self.v.door
 
@@ -34,7 +30,7 @@ class MerchantTests(unittest.TestCase):
         for p in g.players:
             b = p.build
             self.assertEqual(b.stage, "Shop")
-            b.bag["Point"] = 1
+            b.bag.update(Point=1, Coin=3, Bone=1)
             b.choice = 1
             forge.shop_command(g, b, "buy")
             self.assertEqual((b.bag["Point"], p.capacity), (0, 2))

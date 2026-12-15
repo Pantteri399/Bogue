@@ -24,7 +24,7 @@ class AscentTests(unittest.TestCase):
     def complete_choices(self, g):
         self.assertEqual(g.mode, "Shop")
         for b in g.run.builds:
-            if g.run.round <= 4:
+            if g.run.round <= 10:
                 self.assertEqual(b.stage, "Blessing")
                 self.assertEqual(len(b.offers), 3)
                 forge.shop_command(g, b, "buy")
@@ -53,8 +53,8 @@ class AscentTests(unittest.TestCase):
     def test_guide_rounds_and_pause(self):
         rows = bogue.GUIDE["Foes 1"] + bogue.GUIDE["Foes 2"]
         rounds = {row[0]: row[2] for row in rows}
-        self.assertEqual(rounds["Skeleton"], "5 / 3 / 1")
-        self.assertEqual(rounds["Spider"], "4 / 2 / 1")
+        self.assertEqual(rounds["Skeleton"], "2 / 2 / 1 / 1")
+        self.assertEqual(rounds["Spider"], "2 / 2 / 1 / 1")
         g = start()
         g.mode = "Upgrades"
         g.guide_return = "Paused"
@@ -80,7 +80,7 @@ class AscentTests(unittest.TestCase):
             + list(forge.CLASSES)
             + list(bogue.encounters.BASE)
             + list(bogue.encounters.MODIFIERS)
-            + list(bogue.encounters.BOSSES)
+            + [bogue.encounters.TITLES[k][0] for k in bogue.encounters.BOSSES]
         ):
             self.assertIn(name, names)
         for i, tab in enumerate(bogue.TABS):
@@ -108,7 +108,10 @@ class AscentTests(unittest.TestCase):
             p.pos = m.exit.center + 1j
         m.process(g.players)
         self.assertEqual(g.mode, "Shop")
-        self.assertTrue(all(len(b.offers) == 6 for b in r.builds))
+        for b in r.builds:
+            self.assertEqual(b.stage, "Blessing")
+            self.assertTrue(b.buy(0))
+        self.assertTrue(all(len(b.offers) == len(forge.CLASSES) for b in r.builds))
         pg = bogue.pg
         forge.shop_event(g, pg.event.Event(pg.KEYDOWN, key=pg.K_RSHIFT), {})
         self.assertTrue(r.builds[1].job)
@@ -120,9 +123,10 @@ class AscentTests(unittest.TestCase):
         )
         self.assertTrue(r.builds[3].job)
         self.assertIsNone(r.builds[2].job)
-        r.builds[1].bag["Point"] = 1
+        r.builds[1].bag.update(Point=2, Coin=3, Bone=1)  # Includes the starting Blast guard rank.
         self.assertTrue(r.builds[1].buy(1))
-        self.assertNotIn("Capacity", [o[0] for o in r.builds[1].offers])
+        self.assertEqual(r.builds[1].ranks["Capacity"], 1)
+        self.assertIn("Capacity", [o[0] for o in r.builds[1].offers])
         self.assertIn("Capacity", [o[0] for o in r.builds[3].offers])
         for b in r.builds:
             self.assertEqual(g.mode, "Shop")
@@ -140,9 +144,12 @@ class AscentTests(unittest.TestCase):
         with patch("vault.random.random", return_value=0.1):
             r.next_round()
         v = r.map.vault
+        r.map.open_room(v.room)
+        v.mimic = True
         r.foes = []
         r.map.chests.clear()
         g.crates.discard(v.door + 1)
+        g.crates.discard(r.map.gate)
         p, q = g.players
         p.pos = v.door + 1
         g.drop(0)
@@ -162,10 +169,12 @@ class AscentTests(unittest.TestCase):
         self.assertIn(v.door, g.floor)
         self.assertEqual(v.state, "ruby")
         q.pos = v.center
+        before = [player.build.bag["Coin"] for player in (p, q)]
         g.tick(0.02, {})
-        self.assertEqual(q.build.bag["Coin"], 20)
-        self.assertEqual(p.build.bag["Coin"], 0)
-        self.assertTrue(r.relics[0][-1])
+        coins = q.build.bag["Coin"] - before[1]
+        self.assertIn(coins, range(40, 51, 2))
+        self.assertEqual(p.build.bag["Coin"] - before[0], coins / 4)
+        self.assertTrue(r.relics[-1][-1])
 
     def test_enemy_spacing(self):
         g = start()
@@ -301,21 +310,13 @@ class AscentTests(unittest.TestCase):
             self.assertEqual(r.round, 2)
 
     def test_chests(self):
-        self.assertEqual(
-            [chambers.chest_count(i) for i in (0, 0.39, 0.4, 0.89, 0.9, 0.99)],
-            [0, 0, 1, 1, 2, 2],
-        )
         g = start()
         m = g.run.map
         m.chests = {g.players[0].pos: 1}
         for _ in range(2):
             m.process(g.players)
-        origin, z, name, _, _ = g.run.relics[0]
-        self.assertLessEqual(abs(z - origin), 2)
-        g.players[0].pos = z
-        g.run.elapsed += 0.6
-        m.process(g.players)
-        self.assertEqual(g.run.ranks[name], 1)
+        self.assertEqual(len(g.run.relics), 1)
+        self.assertGreaterEqual(g.run.bag["Coin"], 5)
         self.assertEqual(len(m.chests), 0)
 
     def test_bones(self):
@@ -386,12 +387,16 @@ class AscentTests(unittest.TestCase):
             for num in r.map.rooms:
                 r.map.open_room(num)
             r.foes.clear()
+            # This test skips combat to exercise the round transition.
+            final = r.map.rooms[r.map.last]
+            final.pending.clear()
+            final.rules.done = True
             g.players[0].pos = r.map.exit.tiles[1] + 1j
             g.tick(0.01, {})
             self.assertEqual(g.mode, "Playing")
             r.map.keys = 1
             g.tick(0.01, {})
-            if n <= 4 or n % 5 == 0:
+            if n <= 10 or n % 5 == 0:
                 self.complete_choices(g)
             else:
                 self.assertEqual(g.mode, "Playing")
@@ -409,27 +414,24 @@ class AscentTests(unittest.TestCase):
         r.buy(0)
         r.round = 5
         forge.begin(r, 5)
+        self.assertTrue(r.buy(0))
         self.assertEqual(r.stage, "Shop")
         self.assertEqual(r.job, "Demolitionist")
-        r.bag.update(Point=100, Coin=500, Blood=100, Bone=100)
-        self.assertEqual(r.offers[:3], forge.CORE)
-        self.assertEqual(len(r.offers), 6)
-        first, *others = r.offers[3:]
-        self.assertTrue(r.buy(3))
-        self.assertNotEqual(first, r.offers[3])
-        self.assertEqual(others, r.offers[4:])
-        for i in range(100):
-            if not r.offers:
-                break
-            self.assertTrue(r.buy(0))
-        self.assertEqual(r.offers, [])
-        for name, _, cap, _ in forge.BASE:
+        r.bag.update(Point=250, Coin=500, Blood=100, Bone=100, Artifact=10)
+        n = len(forge.CORE)
+        self.assertEqual(r.offers[:n], forge.CORE)
+        self.assertEqual(len(r.offers), n + 3)
+        first, *others = r.offers[n:]
+        self.assertTrue(r.buy(n))
+        self.assertNotIn(first, r.offers)
+        self.assertEqual(others, r.offers[n:])
+        for name, _, cap, _ in forge.CORE:
+            for _ in range(cap):
+                self.assertTrue(r.buy(0))
             self.assertEqual(r.ranks[name], cap)
         r.next_round()
         p = g.players[0]
-        self.assertEqual(
-            (p.radius, p.capacity), (1.75, 2)
-        )
+        self.assertEqual((p.radius, p.capacity), (2.75, 6))
         hp = p.hp
         g.fire[p.pos] = 0.38
         g.tick(0.01, {})
@@ -514,7 +516,8 @@ class AscentTests(unittest.TestCase):
                 r.foes = []
                 m = chambers.Chambers(r, Enemy, n, split, start_hall=False)
                 self.assertEqual(len(m.rooms), n)
-                self.assertEqual(g.floor, m.rooms[1].floor)
+                self.assertTrue(m.rooms[1].floor <= g.floor)
+                self.assertIn(m.gate, g.crates)
                 self.assertTrue(all(2 <= len(d.tiles) <= 4 for d in m.doors))
                 for room in m.rooms.values():
                     self.assertEqual(

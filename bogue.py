@@ -1,7 +1,9 @@
+import os
 import attire, character
 import forge, dungeon
-import rogue
+import rogue, advanced, echo
 import encounters
+import trials
 import math
 import random
 from array import array
@@ -56,6 +58,14 @@ class Player:
     dash_recovery: float = 0
     dash_time: float = 0
     dash_direction: complex = 0
+
+    @property
+    def hp(self):
+        return self._hp
+
+    @hp.setter
+    def hp(self, value):
+        self._hp = math.ceil(round(value * 10, 9)) / 10
 
     def travel_distance(self, dt):
         return dt * 0.5 / self.speed
@@ -182,6 +192,10 @@ class Game:
 
     def drop(self, i):
         p = self.players[i]
+        if self.run and (p.stunned or echo.enter(self.run, p)):
+            return
+        if self.run and p.alive and not self.run.dimension and trials.sacrifice(self.run.map, p):
+            return
         active = sum(b[0] == i for b in self.bombs.values())
         if (
             p.alive
@@ -195,7 +209,7 @@ class Game:
                 if p.build.tempo > 0:
                     fuse *= .5
                 if p.build.holy_demolitionist:
-                    fuse *= 2
+                    fuse *= 1.3 if p.build.void else 1.2
             self.bombs[cell(p.pos)] = (i, self.time - fuse, p.radius)
             self.sound(320)
 
@@ -283,12 +297,19 @@ class Game:
                 dest = p.pos + step
                 if self.run and not self.run.fits_camera(p, dest):
                     continue
+                if self.run and any(
+                    abs(dest - e.pos) < min(abs(p.pos - e.pos), e.radius + 0.32)
+                    for e in self.run.foes
+                    if e.hp > 0 and e.cast not in ("Dig", "Leap", "Merge")
+                ):
+                    continue
                 center = cell(dest)
                 blocked = False
                 for off in (0, 1, -1, 1j, -1j, 1 + 1j, 1 - 1j, -1 + 1j, -1 - 1j):
                     z = center + off
                     if overlaps(dest, z) and (
                         z not in self.floor
+                        or (self.run and not self.run.dimension and z in self.run.map.ice)
                         or z in self.crates
                         or (z in self.bombs and not overlaps(p.pos, z))
                     ):
@@ -309,6 +330,12 @@ class Game:
                     p.dash_recovery = 0
 
         seat = self.seats[i]
+        if self.run and p.stunned:
+            self.dash_requests.discard(seat)
+            p.dash_time = 0
+            if direction:
+                p.facing = direction / abs(direction)
+            return
         if self.run and seat in self.dash_requests:
             self.dash_requests.remove(seat)
             if p.dash_charges and not p.dash_time:
@@ -322,7 +349,8 @@ class Game:
 
         if p.dash_time:
             step = min(dt, p.dash_time)
-            self.walk(p, p.dash_direction * p.dash_range * step / DASH_DURATION)
+            distance = p.dash_range * (.65 if getattr(p, "gravity", False) else 1)
+            self.walk(p, p.dash_direction * distance * step / DASH_DURATION)
             p.dash_time -= step
             dt -= step
         if dt > 0:
@@ -353,14 +381,7 @@ class Game:
             p.pos = p.goal
             p.goal = None
 
-    def tick(self, dt, moves):
-        if self.mode != "Playing":
-            return
-        self.time -= dt
-        self.fire = {z: v - dt for z, v in self.fire.items() if v > dt}
-        if self.run:
-            self.run.explosions = [x for x in self.run.explosions if self.time > x.expires]
-        pending = [z for z, (_, due, _) in self.bombs.items() if self.time <= due]
+    def detonate(self, pending):
         while pending:
             z = pending.pop()
             if z not in self.bombs:
@@ -387,6 +408,16 @@ class Game:
                         self.items[m] = random.choice(["+", "R", ">>"])
                 if m in self.bombs:
                     pending.append(m)
+
+    def tick(self, dt, moves):
+        if self.mode != "Playing":
+            return
+        self.time -= dt
+        self.fire = {z: v - dt for z, v in self.fire.items() if v > dt}
+        if self.run:
+            self.run.explosions = [x for x in self.run.explosions if self.time > x.expires]
+        pending = [z for z, (_, due, _) in self.bombs.items() if self.time <= due]
+        self.detonate(pending)
         if self.run:
             self.run.tick(dt, moves)
             return
@@ -435,6 +466,27 @@ def font(size):
 
 
 GUIDE = forge.guide_pages()
+GUIDE["Rooms"] = [
+    ("Cursed", "Move 30% slower until you clear the room.", "Movement", ""),
+    ("Blood", "Wounded foes deal up to double damage.", "Combat", ""),
+    ("Inferno", "Leave outlined tiles before the flames erupt.", "Fire", ""),
+    ("Frozen", "Slide on ice. Blue blocks melt after 2.5 seconds.", "Ice", ""),
+    ("Toxic", "Poison spreads from the marked tiles every 3 seconds.", "Poison", ""),
+    ("Darkness", "Each player lights a small area around them.", "Vision", ""),
+    ("Golden", "Fight 25% more threat for double chest coins.", "Reward", ""),
+    ("Arena", "Doors seal until all waves are defeated.", "Sealed", ""),
+    ("Graveyard", "Regular enemies rise once at half health.", "Revival", ""),
+    ("Elite", "The room favors fewer, higher-rarity enemies.", "Rarity", ""),
+    ("Survival", "Survive 30 seconds. New waves arrive every 6 seconds.", "Sealed", ""),
+    ("Sacrifice", "After looting, press Bomb at the altar to trade 1 HP.", "Extra chest", ""),
+    ("Frenzy", "Enemies attack 25% faster.", "Modifier", ""),
+    ("Armored", "Room enemies take 20% less damage from all sides.", "Modifier", ""),
+    ("Explosive", "Leave the red circle when an enemy falls.", "Modifier", ""),
+    ("Regeneration", "Enemies heal 1% of their maximum HP each second.", "Modifier", ""),
+    ("Swarm", "50% more enemies with 30% less health.", "Modifier", ""),
+    ("Gravity", "Dashes travel 35% less distance.", "Modifier", ""),
+    ("Reinforcements", "More enemies join halfway through the fight.", "Modifier", ""),
+]
 GUIDE_COLUMNS = 10
 TABS = [
     pg.Rect(26 + i % GUIDE_COLUMNS * 107, 99 + i // GUIDE_COLUMNS * 37, 102, 33)
@@ -457,6 +509,9 @@ def sections(title):
             result["Dash"] = GUIDE[title][6:9]
             result["Projectiles"] = GUIDE[title][9:]
         return result
+    if title == "Rooms":
+        return {"Rooms 1": GUIDE[title][:6], "Rooms 2": GUIDE[title][6:12],
+                "Modifiers": GUIDE[title][12:]}
     if title == "Loot":
         return {f"{i+1} - {min(i+6,len(GUIDE[title]))}": GUIDE[title][i:i+6]
                 for i in range(0,len(GUIDE[title]),6)}
@@ -516,7 +571,8 @@ def draw_guide(s, g, text):
         "Rarity": "All multipliers apply to the gray base stats and drops.",
         "Bosses": "Thamiel drops a Sacred Crucifix. Holy Ascension adds +1 bomb and skill damage per threat digit. See class tabs.",
         "Scout": "Dash throws a stone. Crucifix grants a javelin with +35% range and +50% damage.",
-        "Loot": "Chests always give coins. Artifact chances are 3% normal and 12% ruby. Every fifth round doubles rewards.",
+        "Loot": "Chest loot gains +100% per pair of threat digits and another +100% every fifth round.",
+        "Rooms": "Deeper rooms raise threat. Dead ends have a 45% Lapiz and 20% Ruby chance.",
         "Classic": "Break crates to find pickups for this round.",
     }
     text(
@@ -547,8 +603,15 @@ def draw_guide(s, g, text):
             s.blit(im, im.get_rect(midleft=(x, y)))
 
     headers = ("Name", "Effect", "Cost", "Max")
+    if title == "Rooms":
+        headers = ("Name", "Effect", "Type", "")
     if title in ("Rarity", "Auras"):
-        headers = ("Name", "Effect", "Threat", "Loot")
+        headers = (
+            "Name",
+            "Effect",
+            "Threat",
+            "Loot/XP" if title == "Rarity" else "Loot",
+        )
     if title == "Bosses":
         headers = ("Boss", "Dodge and phase changes", "Echo cost", "Debut")
     if title.startswith("Foes"):
@@ -567,6 +630,12 @@ def draw_guide(s, g, text):
             s, ("#40362b", "#302921")[i % 2], (26, y - 23, 1067, 46), border_radius=6
         )
         row(y, entry, "#fff1d9", 25)
+        if title == "Rarity" and entry[0] in encounters.STRIPES:
+            pg.draw.rect(s, encounters.RARITIES[entry[0]].color, (198, y - 12, 32, 24))
+            for x in range(198, 222, 8):
+                pg.draw.line(
+                    s, encounters.STRIPES[entry[0]], (x, y + 11), (x + 8, y - 11), 4
+                )
     text(
         "Left / Right or stick to browse    •    Up / Down for subtabs    •    Esc / B to return",
         425,
@@ -927,7 +996,7 @@ def draw(s, g, pads):
     text("BOGUE", 122, 32, 57, GOLD)
     text(
         (
-            f"ROGUE    /    Threat {g.run.threat:,}"
+            f"ROGUE    /    {trials.threat_label(g.run)}"
             if g.run
             else "T H E    O L D    Q U A R R Y"
         ),
@@ -949,15 +1018,18 @@ def draw(s, g, pads):
     offset = pan = 0
     if g.run:
         m = g.run.map
-        if g.landscape is None:
-            g.landscape = dungeon.background(
-                g.floor, m.height + 1, m.left - 1, m.right + 1
-            )
+        if g.run.dimension:
+            s = pg.Surface((1260, 900))
         offset = round(g.run.top * 60)
         pan = round(g.run.left * 60)
-        s = g.landscape.subsurface(
-            (pan - (m.left - 1) * 60, offset, W * 60, g.run.view * 60)
-        ).copy()
+        if not g.run.dimension:
+            # Cache a small margin around the camera, independent of dungeon size.
+            view = pg.Rect(pan, offset, W * 60, g.run.view * 60)
+            if g.landscape is None or not g.scenery.contains(view):
+                x, y = pan // 60 - 5, offset // 60 - 5
+                g.landscape = dungeon.background(g.floor, g.run.view + 11, x, x + W + 11, y)
+                g.scenery = g.landscape.get_rect(topleft=(x * 60, y * 60))
+            s = g.landscape.subsurface(view.move(-g.scenery.x, -g.scenery.y)).copy()
     else:
         if g.landscape is None:
             g.landscape = landscape(g.floor)
@@ -966,6 +1038,10 @@ def draw(s, g, pads):
     def xy(z):
         return round(30 + 60 * z.real) - pan, round(30 + 60 * z.imag) - offset
 
+    if g.run:
+        advanced.ground(g.run, s, xy)
+        if not g.run.dimension:
+            trials.ground(g.run.map, s, xy)
     for z in g.crates:
         x, y = xy(z)
         variant = int(z.real + z.imag * W) % 17
@@ -1033,7 +1109,9 @@ def draw(s, g, pads):
     if g.run:
         # Keep the HUD sharp while quantizing the arena to a two-pixel art grid.
         dungeon.lights(g.run, s, xy)
-        g.run.map.paint(s, xy, font)
+        if not g.run.dimension:
+            g.run.map.paint(s, xy, font)
+            trials.overlay(g.run.map, s, xy, font)
         shake = g.run.shake * 8
         width = 882
         arena = pg.transform.smoothscale(s, (width, 630))
@@ -1068,8 +1146,17 @@ def draw(s, g, pads):
                 pg.draw.rect(s, col, (1151, y+10, round(84*p.hp/b.maxhp), 8))
             else:
                 text("OUT", 1194, y+14, 20, GOLD)
-            text(f"Lv {b.level}   Dash {p.dash_charges}/{p.dash_max}   {forge.control(g.seats[i])} {math.ceil(p.cool)}s" +
-                 (f"   Holy +{forge.bonus(g.run,b)}" if b.holy else ""), 1097, y+34, 19)
+            text(
+                f"Lv {b.level}   Dash {p.dash_charges}/{p.dash_max}   {forge.control(g.seats[i])} {math.ceil(p.cool)}s"
+                + (
+                    f"   {'Void' if b.void else 'Holy'} +{forge.bonus(g.run, b)}"
+                    if b.holy
+                    else ""
+                ),
+                1097,
+                y + 34,
+                19,
+            )
             for k, material in enumerate(forge.MATERIALS):
                 xx = 960 + k*59
                 forge.icon(s, material, xx, y+56, 21)
@@ -1087,7 +1174,7 @@ def draw(s, g, pads):
         name = g.seats[i] if i < len(g.seats) else "CPU"
         if g.run and p.alive and i < len(g.seats):
             if p.build.holy:
-                name += f"  Holy +{forge.bonus(g.run,p.build)}"
+                name += f"  {'Void' if p.build.void else 'Holy'} +{forge.bonus(g.run, p.build)}"
             text(name, 1090, h - 9, 18)
             status = f"Dash {p.dash_charges}/{p.dash_max}"
             if p.dash_recovery:
@@ -1132,27 +1219,6 @@ def draw(s, g, pads):
         text("Enter / Start", 1097, 492, 24)
     if g.run:
         text("Hold X / E / Right Ctrl for skills", 202, 710, 21)
-        routes = [
-            d for d in m.doors if m.exposed(d) and (m.pending(d) or not d.targets)
-        ]
-        if routes:
-            door = min(
-                routes,
-                key=lambda d: abs(d.center - complex(g.run.left + 10, g.run.top + 7)),
-            )
-            delta = door.center - complex(g.run.left + 10, g.run.top + 7)
-            direction = (
-                ("Left" if delta.real < 0 else "Right")
-                if abs(delta.real) > abs(delta.imag)
-                else ("Up" if delta.imag < 0 else "Down")
-            )
-            text(
-                f"{'Door' if door.targets else 'Exit'}  /  {direction}",
-                506,
-                710,
-                21,
-                GOLD,
-            )
     else:
         text("Drop controls", 1097, 534, 25, GOLD)
         for i, line in enumerate(
@@ -1208,12 +1274,24 @@ def direction(pad):
         return digital
     stick = complex(pad.get_axis(0), pad.get_axis(1)) / 32768
     magnitude = abs(stick)
-    if magnitude < 0.2:
+    # Short Joy-Con sticks can drift at rest and stop short of SDL's maximum.
+    joycon = "joycon" in (pad.name or "").lower().replace("-", "").replace(" ", "")
+    inner, outer = (0.27, 0.88) if joycon else (0.2, 1.0)
+    if magnitude <= inner:
         return 0
-    return stick / magnitude * min(1, (magnitude - 0.2) / 0.8)
+    return stick / magnitude * min(1, (magnitude - inner) / (outer - inner))
+
+
+def configure_controllers():
+    # SDL decides whether to combine Joy-Cons during joystick initialization.
+    os.environ.setdefault("SDL_JOYSTICK_HIDAPI_JOY_CONS", "1")
+    os.environ.setdefault("SDL_JOYSTICK_HIDAPI_COMBINE_JOY_CONS", "0")
+    os.environ.setdefault("SDL_JOYSTICK_HIDAPI_VERTICAL_JOY_CONS", "0")
+    os.environ.setdefault("SDL_GAMECONTROLLER_USE_BUTTON_LABELS", "0")
 
 
 def main():
+    configure_controllers()
     font.cache_clear()
     tone.cache_clear()
     pg.mixer.pre_init(44100, -16, 1)
@@ -1222,7 +1300,7 @@ def main():
         controller.init()
     except pg.error as exc:
         print("Controller support unavailable:", exc)
-    pg.display.set_caption("Bogue")
+    pg.display.set_caption("Bogue v0.4")
     desktop = pg.display.get_desktop_sizes()[0]
     screen = pg.Surface((1280, 720))
 

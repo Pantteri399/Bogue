@@ -8,18 +8,28 @@ from tactics import cell
 import encounters
 
 
-def toss(run, z, ruby=False):
+def chest_multiplier(threat, round_number):
+    return 1 + len(str(threat)) // 2 + int(round_number % 5 == 0)
+
+
+def toss(run, z, ruby=False, *, lapiz=False, bonus=1, golden=False):
     player = min((p for p in run.g.players if p.alive), key=lambda p: abs(p.pos-z))
     b = player.build
     ranks = b.ranks
-    multiplier = 2 if run.round % 5 == 0 else 1
-    coins = random.randint(20, 25) if ruby else random.randint(5, 10)
-    budget = (24 if ruby else 6) + len(str(run.threat)) * ranks["Threat scavenging"]
-    rewards = {"Coin": coins}
+    digits = len(str(run.threat))
+    multiplier = chest_multiplier(run.threat, run.round)
+    # Coin range, budget and material chances for each tier.
+    low, high, budget, artifact, blood, bone = (
+        (20, 25, 24, 12, 25, 60) if ruby else
+        (12, 17, 15, 7, 17, 42) if lapiz else
+        (5, 10, 6, 3, 10, 25)
+    )
+    budget += digits * ranks["Threat scavenging"]
+    rewards = {"Coin": random.randint(low, high)}
     rolls = [
-        ("Artifact", (12 if ruby else 3) + ranks["Relic sense"], 6),
-        ("Blood", (25 if ruby else 10) + 2 * ranks["Bloodhound"], 4),
-        ("Bone", (60 if ruby else 25) + 5 * ranks["Scavenger"], 3),
+        ("Artifact", artifact + ranks["Relic sense"], 6),
+        ("Blood", blood + 2 * ranks["Bloodhound"], 4),
+        ("Bone", bone + 5 * ranks["Scavenger"], 3),
     ]
     for item, chance, cost in rolls:
         if budget >= cost and random.randrange(100) < chance:
@@ -27,28 +37,31 @@ def toss(run, z, ruby=False):
             rewards[item] = min(count, budget // cost)
             budget -= cost * rewards[item]
     # Spend spare budget on core rewards, never on rare shop upgrades.
-    pool = [o[0] for o in forge.CORE if not ranks[o[0]]]
+    pool = [name for name, _, cap, _ in forge.CHEST_UPGRADES if ranks[name] < cap]
     random.shuffle(pool)
-    for _ in range(budget // 6):
-        name = pool.pop() if pool else "Point"
-        rewards[name] = rewards.get(name, 0) + 1
+    for name in pool[:budget // 6]:
+        rewards[name] = 1
     summary = []
     for name, count in rewards.items():
         amount = encounters.loot_count(count * multiplier, run.g.level)
         if name == "Coin":
-            amount = b.credit_coins(amount)
-        elif any(o[0] == name for o in forge.CORE):
+            amount = b.credit_coins(amount * bonus * (2 if golden else 1))
+        elif any(o[0] == name for o in forge.CHEST_UPGRADES):
             ranks[name] += 1
-            b.bag["Point"] += amount - 1
-            if amount > 1:
-                summary.append(f"+{amount - 1} Point")
             amount = 1
         else:
-            amount = b.credit_loot(name, amount)
+            amount = b.credit_loot(name, amount * bonus)
             if name == "Artifact":
-                b.bag["Coin"] += amount * ranks["Prospector"]
+                b.bag["Coin"] += math.ceil(amount * ranks["Prospector"])
+        # Share the actual payout once, retaining fractional materials.
+        if name in ("Coin", "Artifact", "Blood", "Bone"):
+            for ally in run.builds:
+                if ally is not b:
+                    ally.bag[name] += amount / 4
         summary.append(f"+{amount:g} {name}")
+    previous = b.maxhp
     b.apply(player)
+    player.hp = min(b.maxhp, player.hp + b.maxhp - previous)
     run.relics.append((z, z, "  ".join(summary), run.elapsed, ruby))
     run.g.sound("forge")
 
@@ -58,7 +71,7 @@ def collect(run, living):
 
 
 class Vault:
-    def __init__(self, m, enemy):
+    def __init__(self, m, enemy, host_room=None, merchant=False):
         self.r = m.run
         self.enemy = enemy
         self.state = "absent"
@@ -67,7 +80,8 @@ class Vault:
         self.inside = set()
         self.revealed = False
         self.trial = []
-        roll = random.random()
+        # Keep the original relative weights when a secret is guaranteed.
+        roll = random.random() * (.4 if host_room is not None else 1)
         self.kind = (
             "Vault"
             if roll < 0.15
@@ -77,32 +91,44 @@ class Vault:
                 else "None"
             )
         )
+        if merchant or (host_room is None and self.r.round == 1):
+            self.kind = "Merchant"
+            self.revealed = True
         if self.kind == "None":
             return
         self.state = "hidden"
-        room = m.rooms[1]
+        self.host = m
+        self.room = host_room or (m.last if self.r.round == 1 else 1)
+        room = m.rooms[self.room]
+        left = room.bounds.left
         y = room.bounds.top + 6
-        self.center = complex(3, y)
-        self.door = complex(7, y)
-        self.box = pg.Rect(0, y - 3, 8, 8)
-        self.inside = {complex(x, h) for x in range(1, 7) for h in range(y - 2, y + 4)}
+        self.center = complex(left + 3, y)
+        self.door = complex(left + 7, y)
+        self.box = pg.Rect(left, y - 3, 8, 8)
+        self.inside = {complex(left + x, h) for x in range(1, 7) for h in range(y - 2, y + 4)}
         for x in range(8):
             for h in range(y - 3, y + 5):
-                room.floor.discard(complex(x, h))
+                room.floor.discard(complex(left + x, h))
         room.lamps = [
             z for z in room.lamps if not self.box.collidepoint(z.real, z.imag)
         ]
         for h in range(y - 3, y + 5):
-            room.floor.add(complex(8, h))
+            room.floor.add(complex(left + 8, h))
         for h in (y - 4, y + 5):
-            room.floor.update(complex(x, h) for x in range(9))
+            room.floor.update(complex(left + x, h) for x in range(9))
+        if host_room is not None:
+            # Join the cracked brick to the altar without exposing the chamber.
+            approach = {self.door+step for step in (1, 2, 3)}
+            approach.update(self.door+3+j*1j for j in range(1, 5))
+            room.floor.update(approach)
+            room.boxes.difference_update(approach)
         room.boxes.intersection_update(room.floor)
         self.mimic = (
             self.kind == "Vault" and random.random() < (0.2, 0.35, 0.5, 0.5)[self.r.g.level]
         )
 
     def breach(self, z):
-        if self.state != "hidden" or z != self.door:
+        if self.state != "hidden" or z != self.door or not self.host.rooms[self.room].opened:
             return
         self.state = "open"
         g = self.r.g
@@ -164,8 +190,8 @@ class Vault:
                 b = p.build
                 if self.kind == "Trial":
                     # Trial guards stay outside. They never hold a door key.
-                    room = r.map.rooms[1]
-                    active = sum(e.room == 1 for e in r.foes)
+                    room = r.map.rooms[self.room]
+                    active = sum(e.room == self.room for e in r.foes)
                     sites = list(
                         room.floor
                         - r.g.crates
@@ -182,7 +208,7 @@ class Vault:
                             and all(3 < abs(z - p.pos) for p in living)
                             and abs(z - self.door) < 6
                         ):
-                            e = self.enemy("Demon", z, room=1)
+                            e = self.enemy("Demon", z, room=self.room)
                             e.reborn = True
                             self.trial.append(e)
                             r.foes.append(e)
@@ -336,19 +362,22 @@ class Vault:
             pg.draw.circle(s, "#434852", (x, y), 11)
             pg.draw.circle(s, "#eef5ff", (x, y), 9)
             pg.draw.circle(s, "#8d9daf", (x, y), 6, 2)
-        for a, b, name, start, ruby in self.r.relics:
-            t = min(1, (self.r.elapsed - start) / 0.48)
-            x, y = xy(a + (b - a) * t)
-            y -= round(50 * math.sin(math.pi * t))
-            color = "#ff6f94" if ruby else "#a5ebff"
-            pg.draw.polygon(
-                s, color, [(x, y - 18), (x + 13, y), (x, y + 18), (x - 13, y)]
-            )
-            label = font(32).render(name, True, color)
-            rect = label.get_rect(center=(x, y - 32)).clamp(s.get_rect())
-            if -20 < y < s.get_height() + 50:
-                pg.draw.rect(s, "#211d26", rect.inflate(8, 4))
-                s.blit(label, rect)
+
+
+def paint_rewards(run, s, xy, font):
+    for a, b, name, start, ruby in run.relics:
+        t = min(1, (run.elapsed - start) / 0.48)
+        x, y = xy(a + (b - a) * t)
+        y -= round(50 * math.sin(math.pi * t))
+        color = "#ff6f94" if ruby else "#a5ebff"
+        pg.draw.polygon(
+            s, color, [(x, y - 18), (x + 13, y), (x, y + 18), (x - 13, y)]
+        )
+        label = font(32).render(name, True, color)
+        rect = label.get_rect(center=(x, y - 32)).clamp(s.get_rect())
+        if -20 < y < s.get_height() + 50:
+            pg.draw.rect(s, "#211d26", rect.inflate(8, 4))
+            s.blit(label, rect)
 
 
 def chest(s, x, y, ruby=False):

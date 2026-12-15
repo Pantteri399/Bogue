@@ -25,7 +25,7 @@ class HolyTests(unittest.TestCase):
         self.b.holy = True
         self.target = Enemy("Big Demon", self.p.pos + 1, rarity="Blue")
         self.r.foes = [self.target]
-        self.r.round = 15
+        self.r.round = 8
         self.assertEqual(len(str(self.r.threat)), 3)
 
     def test_thresholds(self):
@@ -41,8 +41,8 @@ class HolyTests(unittest.TestCase):
             self.assertEqual(
                 {ritual.roll_rarity(threat) for _ in range(100)}, {base, upgrade}
             )
-        self.assertEqual(ritual.roll_rarity(100000), "Blue")
-        self.assertEqual(ritual.roll_rarity(900000), "Blue")
+        self.assertIn(ritual.roll_rarity(100000), ("Blue", "Purple"))
+        self.assertEqual(ritual.roll_rarity(900000), "Striped Purple")
 
     def test_bomb_damage_tracks_current_threat(self):
         for n in (1, 9, 15, 25, 30):
@@ -121,6 +121,38 @@ class HolyTests(unittest.TestCase):
         self.assertEqual(self.p.hp, self.b.maxhp)
         self.assertEqual((self.q.hp, self.q.guard), (3, 4))
 
+    def test_demolitionist_fuses_and_burst(self):
+        self.b.job = "Demolitionist"
+        for holy, void, scale in [(False, False, 1), (True, False, 1.2), (True, True, 1.3)]:
+            self.b.holy, self.b.void = holy, void
+            self.g.drop(0)
+            _, due, _ = self.g.bombs.pop(self.p.pos)
+            self.assertAlmostEqual(self.g.time - due, 2.1 * scale)
+        self.p.pos += .5
+        self.g.bombs = {7+10j: (1, 0, 1), 13+10j: (0, 0, 1), 14+11j: (0, 0, 1)}
+        self.use("Demolitionist")
+        self.assertEqual(set(self.g.bombs), {14+11j})
+        self.assertEqual(len(self.r.explosions), 2)
+
+    def test_aftershock(self):
+        base = self.use("Demolitionist")
+        bomb = forge.bomb_damage(self.r, self.b)
+        self.assertIn("Aftershock", forge.RARE)
+        self.assertIn("Aftershock", [o[0] for o in forge.available_stock(self.b)])
+        self.b.ranks["Aftershock"] = 1
+        self.assertEqual(self.use("Demolitionist"), 2 * base)
+        self.assertEqual(forge.bomb_damage(self.r, self.b), bomb)
+        self.assertNotIn("Aftershock", [o[0] for o in forge.available_stock(self.b)])
+
+    def test_stick(self):
+        self.b.holy = False
+        self.r.foes = [Enemy("Demon", self.p.pos + d) for d in (1, -1, 1.01j)]
+        for e in self.r.foes:
+            e.hp = 5
+        for dt, hp in [(0, 4), (2.5, 4), (.5, 3)]:
+            forge.action(self.r, self.p, dt, True)
+            self.assertEqual([e.hp for e in self.r.foes], [hp, hp, 5])
+
     def test_area_abilities(self):
         self.target.pos = self.p.pos + 3.3
         self.assertEqual(self.use("Demolitionist"), 5 * 1.75)
@@ -130,7 +162,7 @@ class HolyTests(unittest.TestCase):
         self.target.pos = self.p.pos + 1
         self.q.hp = 3
         self.assertEqual(self.use("Warden"), 0)
-        self.assertEqual((self.q.guard, self.q.hp), (3, 4.25))
+        self.assertEqual((self.q.guard, self.q.hp), (3, 4.3))
         self.p.guard = 0
         self.assertEqual(self.use("Scout"), 3)
         self.assertEqual((self.p.sprint, self.p.guard), (4, 1))

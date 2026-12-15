@@ -62,7 +62,11 @@ class Outfit:
         b, t = self.b, self.t
         a = b.ranks
         wave = math.sin(t * 5)
-        if b.holy:
+        if b.void:
+            for i in range(8):
+                angle = t * 2 + i * math.pi / 4
+                self.gem(34 * math.cos(angle), 34 * math.sin(angle), PURPLE, 4)
+        elif b.holy:
             self.s.blit(glow(self.k), self.pt(-45, -45))
             for i in range(4):
                 self.gem(
@@ -170,7 +174,7 @@ class Outfit:
             self.line(LIGHT, 3, (0, -26), (0, -15))
             if job == "Knight":
                 self.shape(RED, (-3, -27), (0, -34), (13, -32), (6, -30), (4, -26))
-                scale = 1.2 ** b.combo
+                scale = b.sword_scale
                 self.shape(m, (20, 9), (22 + 5*scale, 9 - 17*scale),
                            (22 + 9*scale, 9 - 21*scale), (22 + 9*scale, 9 - 15*scale), (24, 10))
                 if a["Enrage"]:
@@ -312,7 +316,7 @@ class Outfit:
             self.gem(-17, -9, "#ffa52c", 3)
         # One jewel per blessing on the brow band.
         for i, name in enumerate(sorted(b.blessings)):
-            self.gem(-12 + 8 * i, -14, BLESSING_COLORS[name], 2)
+            self.gem(-12 + 6 * (i % 5), -14 - 6 * (i // 5), BLESSING_COLORS[name], 2)
         self.insignia()
         for side in (-1, 1):
             foot = 21 - self.bounce + min(0, side * self.stride * 8)
@@ -320,7 +324,7 @@ class Outfit:
                 self.line(LEATHER, 2, (side * 7, foot + 3), (side * 16, foot + 3))
             if a["Quickstep"]:
                 self.gem(side * 19, foot - 2, ICE, 2)
-        if b.holy:
+        if b.holy and not b.void:
             self.line(GOLD, 2, (-7, 5), (0, 9), (7, 5))
             self.line(INK, 4, (0, 8), (0, 16))
             self.line(INK, 4, (-4, 11), (4, 11))
@@ -333,6 +337,17 @@ class Outfit:
                 (*self.pt(-15, top + math.sin(t * 3)), 30 * self.k, 6 * self.k),
                 2 * self.k,
             )
+
+        for i in range(a["Blast size"]):
+            self.gem(-12, 4 + 3*i, RED, 1)
+        for i in range(a["Capacity"]):
+            self.gem(12, 4 + 3*i, ICE, 1)
+        if a["Vitality"]:
+            self.gem(-7, 5, GREEN, 2)
+        if a["Resilience"]:
+            self.gem(7, 5, PURPLE, 2)
+        if a["Shop refill"]:
+            self.gem(0, 19, GOLD, 2)
 
     def insignia(self):
         # Permanent class fittings attach to the class silhouette.

@@ -16,6 +16,25 @@ def ring(s, point, radius, color):
     pg.draw.circle(s, color, point, radius, 4)
 
 
+def shockwave(s, center, radius, life, holy):
+    fade = max(0, min(1, life / 0.32))
+    wave = round(radius * (1 - 0.85 * fade**3))
+    layer = pg.Surface((2 * radius + 2,) * 2, pg.SRCALPHA)
+    c = radius + 1
+    heat = (255, 54, 24) if holy else (255, 145, 32)
+    pg.draw.circle(layer, (*heat, round(80 * fade)), (c, c), radius)
+    for width, alpha in ((26, 130), (14, 220)):
+        pg.draw.circle(layer, (*heat, round(alpha * fade)), (c, c), wave, width)
+    light = (255, 241, 172, round(255 * fade))
+    pg.draw.circle(layer, light, (c, c), wave, 5)
+    for i in range(32):
+        angle = math.tau * i / 32
+        direction = pg.Vector2(math.cos(angle), math.sin(angle))
+        tip = pg.Vector2(c, c) + direction * wave
+        pg.draw.line(layer, light, tip, tip - direction * wave * (0.1 + 0.1 * (i % 3)), 3)
+    s.blit(layer, layer.get_rect(center=center))
+
+
 def tells(r, s, xy):
     for f in r.fields:
         color = {
@@ -31,6 +50,9 @@ def tells(r, s, xy):
         }.get(f.kind, RED)
         x, y = xy(f.pos)
         rad = round(f.radius * 60)
+        if f.kind == "Skill" and f.source and f.source.build.job == "Demolitionist":
+            shockwave(s, (x, y), rad, f.life, f.source.build.holy)
+            color = RED if f.source.build.holy else GOLD
         ring(s, (x, y), rad, color if f.delay <= 0 else GOLD)
         if f.delay > 0:
             pg.draw.circle(
@@ -132,6 +154,17 @@ def creature(s, x, y, e, t):
         pg.draw.circle(s, INK, (x + dx, y + dy), r + 3)
         pg.draw.circle(s, color, (x + dx, y + dy), r)
 
+    if k == "Caterpillar":
+        for j in range(4):
+            disk(
+                j * 10 - 16,
+                round(4 * math.sin(5 * t + j)),
+                10,
+                c if j % 2 else "#85bb42",
+            )
+        for j in (-1, 1):
+            disk(15 + j * 5, -3, 2, IVORY)
+        return
     if k == "Mimicling" and not e.revealed:
         disk(0, 0, 12, "#d3983d")
         pg.draw.circle(s, GOLD, (x, y), 8, 2)
@@ -260,3 +293,13 @@ def tags(s, x, y, e):
         im = pg.font.Font(None, 17).render(msg, True, IVORY if i else GOLD, INK)
         rect = im.get_rect(center=(x, y - 10 - 13 * i)).clamp(s.get_rect())
         s.blit(im, rect)
+
+
+def stripes(canvas, e):
+    # Clip diagonal bands to the opaque sprite.
+    bands = pg.mask.from_surface(canvas).to_surface(
+        setcolor=enc.STRIPES[e.rarity], unsetcolor=(0, 0, 0, 0)
+    )
+    for x in range(-320, 320, 18):
+        pg.draw.line(bands, (0, 0, 0, 0), (x, 0), (x + 320, 320), 10)
+    canvas.blit(bands, (0, 0))

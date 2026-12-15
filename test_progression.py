@@ -18,7 +18,7 @@ class ProgressionTests(unittest.TestCase):
     def test_blessings_and_ready(self):
         g = start(2)
         a, b = g.run.builds
-        for number in range(1, 5):
+        for number in range(1, 11):
             g.mode = "Shop"
             for player in (a, b):
                 forge.begin(player, number)
@@ -36,6 +36,9 @@ class ProgressionTests(unittest.TestCase):
                 if number == 2:
                     self.assertEqual(player.stage, "Class")
                     self.assertTrue(player.buy(0))
+                if number in (5, 10):
+                    self.assertEqual(player.stage, "Shop")
+                    continue
                 self.assertEqual(player.stage, "Confirm")
                 self.assertFalse(player.buy(0))
             forge.shop_command(g, a, "done")
@@ -43,7 +46,7 @@ class ProgressionTests(unittest.TestCase):
             forge.shop_command(g, b, "done")
             self.assertEqual(g.run.round, number + 1)
         self.assertIsNot(a.blessings, b.blessings)
-        self.assertEqual(len(a.blessings), 4)
+        self.assertEqual(len(a.blessings), 10)
         self.assertEqual(a.job, "Demolitionist")
 
     def test_personal_income(self):
@@ -116,37 +119,99 @@ class ProgressionTests(unittest.TestCase):
         a, b = g.run.builds
         for player in (a, b):
             player.job = "Demolitionist"
-            forge.begin(player, 5)
+            forge.begin(player, 15)
         original = b.offers.copy()
         self.assertFalse(a.buy(0))
-        a.bag.update(Point=3, Coin=20, Bone=10, Blood=10)
-        loot = a.offers[3:]
-        for name in ("Blast size", "Capacity", "Speed"):
-            self.assertEqual(a.offers[0][0], name)
-            self.assertTrue(a.buy(0))
+        a.bag.update(Point=55, Coin=50, Bone=20, Blood=10)
+        loot = a.offers[-3:]
+        for name in ("Blast size", "Capacity"):
+            for rank in range(5):
+                self.assertEqual(a.offers[0][0], name)
+                self.assertTrue(a.buy(0))
+                self.assertEqual(a.ranks[name], rank + 1)
             self.assertNotIn(name, [o[0] for o in a.offers])
             self.assertEqual(a.offers[-3:], loot)
         self.assertEqual(a.bag["Point"], 0)
-        for number in (10, 15):
-            forge.begin(a, number)
-            old = a.offers.copy()
-            forge.shop_command(g, a, "reroll")
-            self.assertEqual(len(a.offers), 3)
-            self.assertFalse(any(o in old for o in a.offers))
-            self.assertTrue(all("Point" not in o[3] for o in a.offers))
-            bag = a.bag.copy()
-            bag.subtract(a.offers[0][3])
-            self.assertTrue(a.buy(0))
-            self.assertEqual(a.bag, bag)
+        self.assertFalse(a.buy(0))
+        forge.begin(a, 20)
+        self.assertEqual(a.offers[:-3], forge.CORE[2:])
+        a.bag.update(Artifact=10)
+        self.assertTrue(a.buy(len(a.offers)-1))
+        self.assertEqual(forge.price(a, "Speed", {"Point": 1}), {"Point": 12})
         self.assertEqual(b.offers, original)
         self.assertFalse(b.bag)
         self.assertEqual(b.ranks, {})
+
+    def test_upgrade_prices(self):
+        for name, _, _, cost in forge.BASE + sum(forge.EXTRA.values(), []):
+            with self.subTest(name=name):
+                self.assertGreater(cost["Coin"], 0)
+                self.assertTrue(cost.get("Blood", 0) or cost.get("Bone", 0))
+                self.assertEqual(cost.get("Artifact", 0), int(name in forge.RARE))
+        b = start().run
+        b.stage, b.job = "Shop", "Demolitionist"
+        b.offers = [next(o for o in forge.EXTRA[b.job] if o[0] == "Aftershock")]
+        b.bag.update(Coin=5, Bone=1)
+        self.assertFalse(b.buy(0))
+        self.assertEqual(b.bag["Coin"], 5)
+        b.bag["Artifact"] = 1
+        self.assertTrue(b.buy(0))
+        self.assertEqual(sum(b.bag.values()), 0)
+
+    def test_material_cost_compounds_per_item(self):
+        b = start().run
+        b.job = "Scout"
+        b.ranks["Capacity"] = 2
+        b.bag.update(Coin=16, Bone=5)
+        offer = next(o for o in forge.LOOT if o[0] == "Quick fuse")
+        for cost, bones in [(4, 1), (5, 2), (7, 2)]:
+            forge.begin(b, 15)
+            b.offers = [offer]
+            self.assertEqual(forge.price(b, offer[0], offer[3]), {"Coin": cost, "Bone": bones})
+            self.assertTrue(b.buy(0))
+        self.assertEqual(b.bag["Coin"], 0)
+        self.assertEqual(forge.price(b, "Speed", {"Point": 1}), {"Point": 6})
+
+    def test_room_budget_in_header(self):
+        import trials
+
+        g = start()
+        r = g.run
+        room = next(x for x in r.map.rooms.values() if not x.hall and not x.rules.done)
+        g.players[0].pos = next(iter(room.floor))
+        room.budget = 1234
+        self.assertEqual(trials.threat_label(r), f"Base threat {r.threat:,} (1 234)")
+        room.rules.done = True
+        self.assertEqual(trials.threat_label(r), f"Base threat {r.threat:,}")
+
+    def test_refill_and_preview(self):
+        g = start(2)
+        b = g.run.builds[0]
+        b.job = "Scout"
+        forge.begin(b, 15)
+        self.assertTrue(forge.PICKUP_UPGRADES.isdisjoint(o[0] for o in forge.available_stock(b)))
+        b.bag.update(Point=1, Coin=100, Blood=100, Bone=100, Artifact=100)
+        self.assertTrue(b.buy(next(i for i, o in enumerate(b.offers) if o[0] == "Shop refill")))
+        b.choice = len(b.offers)-1
+        with patch.object(forge.pg.time, "get_ticks", return_value=b.reveal_start):
+            self.assertIsNotNone(forge.preview_item(b, b.offers[-1][0]))
+            forge.shop_command(g, b, "buy")
+            self.assertEqual(sum(b.ranks.values()), 1)
+        for count in (3, 2):
+            for _ in range(count):
+                self.assertTrue(b.buy(len(b.offers)-1))
+            self.assertEqual(len(b.offers), len(forge.CORE)-1+2)
+            for name, _, _, cost in b.offers[-2:]:
+                self.assertNotIn(name, forge.RARE | forge.PICKUP_UPGRADES)
+                self.assertNotIn("Point", cost)
+        solo = start().run
+        self.assertTrue(all(forge.eligible(solo, name) for name in forge.PICKUP_UPGRADES))
 
     def test_mouse_ready_and_reroll(self):
         g = start(4)
         b = g.run.builds[3]
         b.job = "Demolitionist"
-        forge.begin(b, 5)
+        forge.begin(b, 15)
         pg = bogue.pg
 
         def click(y):
@@ -156,10 +221,11 @@ class ProgressionTests(unittest.TestCase):
 
         click(95)
         self.assertEqual(b.stage, "Shop")
-        old = b.offers[3:]
+        b.refresh = True
+        old = b.offers[-3:]
         click(330)
-        self.assertNotEqual(b.offers[3:], old)
-        click(95 + 6 * 33)
+        self.assertNotEqual(b.offers[-3:], old)
+        click(90 + len(b.offers) * forge.row_step(b))
         self.assertTrue(b.ready)
 
     def test_spawn_footprints_and_cap(self):

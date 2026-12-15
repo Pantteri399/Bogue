@@ -6,23 +6,36 @@ import math
 import random
 
 
+ROUND_30_THREAT = 6_666_666
+
+
+def grouped(value, precision=0):
+    return f"{value:,.{precision}f}".replace(",", " ") if precision else f"{value:,}".replace(",", " ")
+
+
 def threat(round_number, level=0):
-    return base_threat(round_number) + (0, 2, 4, 4)[level]
+    if level == 3 and round_number < 5:
+        return (10, 35, 85, 125)[round_number - 1]
+    if round_number < 5:
+        return (1, 3, 5)[level] + (0, 25, 60, 100)[round_number - 1]
+    if round_number <= 10:
+        return (150, 225, 340, 500, 750, 1000)[round_number - 5]
+    if round_number <= 30:
+        return round(1000 * (ROUND_30_THREAT / 1000) ** ((round_number - 10) / 20))
+    return round(ROUND_30_THREAT * 100 ** ((round_number - 30) / 19))
 
 
 def base_threat(round_number):
-    value = 1
-    for _ in range(1, min(round_number, 5)):
-        value = math.ceil(value * 1.25)
-    x = round_number - 5
-    if x <= 0:
-        return value
-    if x == 25:
-        return 150_000
-    # Accelerate log growth gradually, then continue at the terminal rate.
-    curvature = (math.log(150_000 / value) - 25 * 0.24) / 625
-    growth = x**2 if x < 25 else 50 * x - 625
-    return math.ceil(value * math.exp(0.24 * x + curvature * growth))
+    return threat(round_number)
+
+
+def scale_boss(e, number, level):
+    if number > 5:
+        digits = len(str(threat(number, level)))
+        e.threat_bonus = 1 + digits / 5
+        # Preserve the existing HP curve before applying the shared bonus.
+        e.hp = e.maxhp = e.maxhp * (1 + digits) * e.threat_bonus
+        e.power *= e.threat_bonus
 
 
 BASE = {"Slime": 1, "Demon": 1, "Skeleton": 5, "Big Demon": 20}
@@ -30,6 +43,7 @@ BASE = {"Slime": 1, "Demon": 1, "Skeleton": 5, "Big Demon": 20}
 
 # Cost, base HP, speed and field guide.
 CREATURES = {
+    "Caterpillar": (3, 4, 1.3, "Blocks your path. Keep a lane open."),
     "Bat": (3, 1, 2.1, "Flies over crates. Step out of the dive line."),
     "Spider": (4, 2, 1.4, "Leaves slowing webs. Cross after the threads fade."),
     "Charger": (7, 3, 1.6, "Sidestep its rush. Wall impacts stun it."),
@@ -75,6 +89,7 @@ BOSSES = {
 
 VORGRIM = "The Enraged Demon"
 TITLES = {
+    "Orrin": ("Orrin, the Last Echo", "#ae8aff"),
     VORGRIM: ("Vorgrim the Enraged Demon", "#ef4056"),
     "Slime King": ("Gelmor the Slime Sovereign", "#97de50"),
     "Bone Emperor": ("Mordekhar the Bone Emperor", "#fff1cf"),
@@ -128,6 +143,13 @@ RARITIES = {
     "Yellow": Rarity("#ffe446", 125, 1.4, 30, 2.25, 8),
     "Blue": Rarity("#459aff", 1000, 1.5, 100, 2.5, 16),
     "Purple": Rarity("#bf65ff", 5000, 1.7, 500, 3.5, 32),
+    "Striped Blue": Rarity("#348dff", 25000, 1.8, 1000, 4, 64),
+    "Striped Purple": Rarity("#531581", 125000, 1.9, 2000, 5, 128),
+}
+
+STRIPES = {
+    "Striped Blue": "#08090f",
+    "Striped Purple": "#ff203b",
 }
 
 
@@ -199,7 +221,27 @@ def attack_rate(rarity):
     return 1 + tuple(RARITIES).index(rarity) / 10
 
 
-def plan(budget, number, style, defeated=(), level=0):
+def roster(budget, number, previous=()):
+    """Limit each room to 1–3 kinds while retaining an exact budget solution."""
+    pool = [k for k, cost in BASE.items() if cost <= budget and unlock_round(k) <= number]
+    if not pool:
+        return []
+    size = random.randint(1, min(3, len(pool), budget))
+    if size == 1:
+        valid = [k for k in pool if budget % BASE[k] == 0]
+        return [random.choice([k for k in valid if k not in previous] or valid)]
+    cheap = [k for k in pool if BASE[k] == 1]
+    result = [random.choice([k for k in cheap if k not in previous] or cheap)]
+    while len(result) < size:
+        valid = [k for k in pool if k not in result and
+                 BASE[k] + sum(BASE[j] for j in result) <= budget]
+        if not valid:
+            break
+        result.append(random.choice([k for k in valid if k not in previous] or valid))
+    return result
+
+
+def plan(budget, number, style, defeated=(), level=0, previous=(), limit=3):
     tiers = tuple(RARITIES) if level == 3 else tuple(RARITIES)[:-1]
 
     def palette(mod):
@@ -216,14 +258,14 @@ def plan(budget, number, style, defeated=(), level=0):
         mods.append("Champion")
     if number >= 16:
         mods += ["+".join(pair) for pair in combinations(mods[1:], 2)]
-    if defeated and random.random() < 0.12:
+    if defeated and (style == "Rematch" or random.random() < 0.12):
         echoes = [
             Spawn(k, rarity, m)
             for k, (debut, *_) in BOSSES.items()
             if k in defeated and number > debut
             for m in mods
             for rarity in palette(m)
-            if "+" not in m
+            if "+" not in m and (rarity != "Gray" or budget < Spawn(k, "Red").cost)
         ]
         echoes = [s for s in echoes if s.cost <= budget]
         if echoes:
@@ -231,9 +273,15 @@ def plan(budget, number, style, defeated=(), level=0):
             pick = random.choice([s for s in echoes if s.cost >= floor])
             group.append(pick)
             budget -= pick.cost
+    kinds = roster(budget, number, previous)[:limit-len(group)]
+    if style == "Champion" and budget >= 5 and not group:
+        # Keep five points available for a promoted opener.
+        kinds = [random.choice(("Demon", "Slime"))] + [
+            k for k in kinds if BASE[k] > 1 and BASE[k] <= (budget-5)//2
+        ][:limit-1]
     choices = [
         Spawn(k, rarity, m)
-        for k in BASE
+        for k in kinds
         if number >= unlock_round(k)
         for m in mods
         for rarity in palette(m)
@@ -241,10 +289,21 @@ def plan(budget, number, style, defeated=(), level=0):
     prices = [(s, s.cost) for s in choices if s.cost <= budget]
     share = {"Swarm": 18, "Waves": 12, "Elites": 1, "Champion": 1}.get(style, 5)
     target = budget / share
+    # Reserve one affordable spawn per selected kind, then spend the remainder.
+    required = sorted(kinds, key=BASE.get, reverse=True)
+    if style == "Champion" and not group and budget >= 5:
+        required = kinds.copy()
     while budget:
         pool = [(s, c) for s, c in prices if c <= budget]
+        if required:
+            kind = required.pop(0)
+            limit = budget - sum(BASE[k] for k in required)
+            pool = [(s,c) for s,c in pool if s.kind == kind and c <= limit]
         if style == "Champion" and not group:
             pool = [p for p in pool if "Champion" in p[0].modifier] or pool
+        elif style == "Elites":
+            best = max(tiers.index(s.rarity) for s,c in pool)
+            pool = [(s,c) for s,c in pool if tiers.index(s.rarity) == best]
         elif style == "Siege":
             pool = [
                 p for p in pool if p[0].kind in ("Skeleton", "Wisp", "Bombardier")

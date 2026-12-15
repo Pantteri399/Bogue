@@ -32,7 +32,9 @@ echo Installing pygame-ce. This step needs internet access.
 if errorlevel 1 goto fail
 :play
 echo Opening game window...
-"%gamepy%" -u -X faulthandler bogue.py
+set "entry=bogue.py"
+if /i "%~1"=="simulator" set "entry=simulator.py"
+"%gamepy%" -u -X faulthandler "%entry%"
 if not "%errorlevel%"=="0" goto fail
 exit /b 0
 :missing

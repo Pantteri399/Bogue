@@ -93,7 +93,7 @@ class Arena(unittest.TestCase):
             self.assertIn(kind, self.r.defeated)
         self.assertEqual(enc.Spawn("Bat", "Blue", "Champion+Armored").cost, 45000)
         e = self.foe("Bat", rarity="Blue", modifier="Champion+Armored")
-        self.assertEqual((e.hp, e.drops), (32, 16))
+        self.assertEqual((e.hp, e.drops), (500, 160))
         for n in (1, 5, 6, 10, 16, 30):
             random.seed(n)
             a = enc.plan(enc.threat(n), n, "Champion", self.r.defeated)
@@ -198,7 +198,7 @@ class Arena(unittest.TestCase):
     def test_boss_sequences(self):
         for k, first in [
             ("Slime King", "Leap"),
-            ("Bone Emperor", "Bones CCW"),
+            ("Bone Emperor", "Bones CW"),
             ("The Forgotten Knight", "Charge"),
             ("Dungeon Heart", "Vents"),
             ("The Abyss Lord", "Leap"),
@@ -210,26 +210,37 @@ class Arena(unittest.TestCase):
             self.assertEqual(e.cast, first)
             self.assertGreater(e.phase, 1)
             if k == "The Abyss Lord":
-                self.assertEqual(e.combo, ["Charge", "Bones CCW", "Vents", "Swing"])
+                self.assertEqual(
+                    e.combo,
+                    [
+                        "Bone fan",
+                        "Charge",
+                        "Vents",
+                        "Bones CCW",
+                        "Swing",
+                        "Vents",
+                        "Leap",
+                    ],
+                )
             tactics.release(self.r, e)
             if k == "Slime King":
-                self.assertEqual(e.combo, ["Leap"])
+                self.assertEqual(e.combo, ["Leap"] * 3 + ["Pulse"])
             if k == "Dungeon Heart":
                 self.assertEqual(e.pos, 9.5 + 4.5j)
-                self.assertLessEqual(len(self.r.fields), 7)
+                self.assertLessEqual(len(self.r.fields), 11)
 
     def test_synergies(self):
         b = self.r
-        self.assertEqual(len({o[0] for pool in forge.EXTRA.values() for o in pool}), 33)
+        self.assertEqual(len({o[0] for pool in forge.EXTRA.values() for o in pool}), 45)
         b.job = "Engineer"
-        forge.begin(b, 5)
-        b.bag["Coin"] = 20
+        forge.begin(b, 15)
+        b.bag.update(Coin=20, Bone=1)
         self.assertFalse(forge.eligible(b, "Cold coil"))
         b.ranks.update(Frostbite=1, Afterglow=1, Shock=1, Permafrost=1)
         self.assertTrue(forge.eligible(b, "Cold coil"))
-        b.offers = [forge.EXTRA["Engineer"][-1]]
+        b.offers = [next(o for o in forge.EXTRA["Engineer"] if o[0] == "Cold coil")]
         self.assertTrue(b.buy(0))
-        b.offers = [forge.EXTRA["Engineer"][-1]]
+        b.offers = [next(o for o in forge.EXTRA["Engineer"] if o[0] == "Cold coil")]
         self.assertFalse(b.buy(0))
         e = self.foe("Charger")
         f = self.foe("Demon", e.pos + 1)
@@ -249,9 +260,9 @@ class Arena(unittest.TestCase):
         p.build.ranks.update(Mending=1, Bastion=1)
         q.hp = 3
         forge.action(r, p, 0.02, True)
-        self.assertEqual((q.hp, q.guard), (4.25, 3))
+        self.assertEqual((q.hp, q.guard), (4.3, 3))
         r.hurt(q)
-        self.assertEqual(q.hp, 4.25)
+        self.assertEqual(q.hp, 4.3)
         q.build.job = "Alchemist"
         q.build.ranks.update(Catalyst=1)
         e = self.foe("Charger", q.pos + 1)
@@ -291,10 +302,11 @@ class Arena(unittest.TestCase):
             with patch("vault.random.random", return_value=0.1):
                 self.r.next_round()
             v = self.r.map.vault
+            self.r.map.open_room(v.room)
             v.kind = kind
             v.mimic = False
             v.breach(v.door)
-            self.p.pos = v.center - (0 if kind == "Vault" else 1.5j)
+            self.p.pos = v.center - (1j if len(v.options()) == 2 else 0)
             self.r.foes.clear()
             v.tick([self.p], 0.01)
             if kind == "Trial":

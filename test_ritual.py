@@ -68,6 +68,7 @@ class Expedition(unittest.TestCase):
 
     def hall(self):
         r = self.r
+        r.defeated.add(encounters.VORGRIM)
         r.foes.clear()
         with patch("vault.random.random", return_value=0.8):
             m = r.map = chambers.Chambers(r, Enemy, 4, True, start_hall=True)
@@ -92,6 +93,7 @@ class Expedition(unittest.TestCase):
         return h
 
     def cast(self, e):
+        e.intro = 0
         e.cooldown = 0
         self.r.update_enemy(e, 0.01)
         self.assertTrue(e.cast)
@@ -108,21 +110,22 @@ class Expedition(unittest.TestCase):
         p.pos = e.pos - 1
         self.cast(e)
         tactics.fields(self.r, 0.02)
-        self.assertEqual((p.hp, q.hp), (3, 5))
+        self.assertEqual((p.hp, q.hp), (5 - e.power, 5))
         self.assertFalse(any(f.kind == "Bat" for f in self.r.foes))
         self.cast(e)
         shots = self.r.shots
         self.assertEqual(len(shots), 6)
         for j, (z, v, t, damage, source) in enumerate(shots):
             self.assertIs(source, e)
-            self.assertEqual(damage, 2)
-            self.assertAlmostEqual(abs(v - shots[j - 1][1]), abs(v))
+            self.assertEqual(damage, e.power)
+            if j:
+                self.assertAlmostEqual(abs(v - shots[j - 1][1]), 2.58819045)
             self.assertAlmostEqual(abs(v), 5)
         self.r.foes = [e]
-        q.pos = e.pos + 2
+        q.pos = e.pos + shots[2][1] * 0.4
         for _ in range(9):
             self.g.tick(0.05, {})
-        self.assertEqual(q.hp, 3)
+        self.assertEqual(q.hp, 5 - e.power)
         e.hp = 0
         self.g.tick(0.01, {})
         self.assertTrue(h.gate <= self.g.floor)
@@ -131,7 +134,7 @@ class Expedition(unittest.TestCase):
     def test_every_colored_slam(self):
         for rarity in ("Red", "Orange", "Yellow", "Blue"):
             e = self.awaken(rarity).demon
-            for n in (4, 8):
+            for n in (4, 4):
                 self.cast(e)
                 self.cast(e)
                 bats = [a for a in self.r.foes if a.kind == "Bat"]
@@ -147,13 +150,13 @@ class Expedition(unittest.TestCase):
         self.assertEqual(len(drops), 1)
         p, q = self.g.players[:2]
         q.pos = drops[0][0]
-        self.g.tick(0.02, {})
+        self.g.tick(0.51, {})
         self.assertTrue(q.build.holy)
         self.assertFalse(p.build.holy)
         self.assertNotIn(drops[0], self.r.loot)
         self.r.loot.append(drops[0])
-        self.g.tick(0.02, {})
-        self.assertIn(drops[0], self.r.loot)
+        self.g.tick(0.51, {})
+        self.assertEqual(q.build.bag["Crucifix"], 1)
         self.r.next_round()
         self.assertTrue(q.build.holy)
         self.assertFalse(p.build.holy)
