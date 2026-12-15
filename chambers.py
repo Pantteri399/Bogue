@@ -164,7 +164,7 @@ def populate(room, enemy, number, boss, defeated=(), level=0, previous=()):
         room.style = "Rematch"
     if boss:
         kind = encounters.milestone(number)
-        rarity = "Gray"
+        rarity = {5: "Red", 10: "Orange"}.get(number, "Gray")
         if number > encounters.BOSSES[kind][0]:
             for rarity in reversed(encounters.RARITIES):
                 if encounters.Spawn(kind, rarity).cost <= encounters.threat(number, level):
