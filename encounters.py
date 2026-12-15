@@ -134,23 +134,19 @@ class Rarity:
     loot: int
 
 
-def rarity_damage(tier):
-    """Reach 5x at Yellow, then grow more slowly as player HP is limited."""
-    multiplier = 5 ** (tier / 3) if tier <= 3 else 5 * 1.25 ** (tier - 3)
-    return round(multiplier, 1)
-
-
+# Even damage steps around the 1x baseline and 5x Yellow milestone.
+# Above Yellow, approximate 25% compound growth with whole multipliers.
 RARITIES = {
-    "Gray": Rarity("#a0a1a1", 1, 1, 1, rarity_damage(0), 1),
-    "Red": Rarity("#ef4841", 5, 1.25, 3, rarity_damage(1), 2),
-    "Orange": Rarity("#ff922c", 25, 1.35, 10, rarity_damage(2), 4),
-    "Yellow": Rarity("#ffe446", 125, 1.4, 30, rarity_damage(3), 8),
-    "Blue": Rarity("#459aff", 1000, 1.5, 100, rarity_damage(4), 16),
-    "Purple": Rarity("#bf65ff", 5000, 1.7, 500, rarity_damage(5), 32),
-    "Striped Blue": Rarity("#348dff", 25000, 1.8, 1000, rarity_damage(6), 64),
-    "Striped Purple": Rarity("#531581", 125000, 1.9, 2000, rarity_damage(7), 128),
-    "Dark": Rarity("#27243d", 625000, 2, 4000, rarity_damage(8), 256),
-    "Demonic": Rarity("#c41659", 3125000, 2.1, 8000, rarity_damage(9), 512),
+    "Gray": Rarity("#a0a1a1", 1, 1, 1, 1, 1),
+    "Red": Rarity("#ef4841", 5, 1.25, 3, 2, 2),
+    "Orange": Rarity("#ff922c", 25, 1.35, 10, 4, 4),
+    "Yellow": Rarity("#ffe446", 125, 1.4, 30, 5, 8),
+    "Blue": Rarity("#459aff", 1000, 1.5, 100, 6, 16),
+    "Purple": Rarity("#bf65ff", 5000, 1.7, 500, 8, 32),
+    "Striped Blue": Rarity("#348dff", 25000, 1.8, 1000, 10, 64),
+    "Striped Purple": Rarity("#531581", 125000, 1.9, 2000, 12, 128),
+    "Dark": Rarity("#27243d", 625000, 2, 4000, 16, 256),
+    "Demonic": Rarity("#c41659", 3125000, 2.1, 8000, 20, 512),
 }
 # The Abyss Lord's palette is exclusive to its debut, outside normal promotions.
 TIERS = tuple(RARITIES)
