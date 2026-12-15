@@ -21,6 +21,17 @@ class AscentTests(unittest.TestCase):
         self.addCleanup(random.setstate, random.getstate())
         random.seed(514)
 
+    def finish_combat(self, r):
+        """Skip every wave in tests focused on party and shop transitions."""
+        r.foes.clear()
+        for room in r.map.rooms.values():
+            room.pending.clear()
+            room.reserve = 0
+            room.rules.extra.clear()
+            room.rules.waves.clear()
+            room.rules.done = True
+            room.rules.elapsed = 30
+
     def complete_choices(self, g):
         self.assertEqual(g.mode, "Shop")
         for b in g.run.builds:
@@ -103,6 +114,7 @@ class AscentTests(unittest.TestCase):
         m = r.map
         for n in m.rooms:
             m.open_room(n)
+        self.finish_combat(r)
         m.keys = 1
         for p in g.players:
             p.pos = m.exit.center + 1j
@@ -126,7 +138,7 @@ class AscentTests(unittest.TestCase):
         r.builds[1].bag.update(Point=2, Coin=3, Bone=1)  # Includes the starting Blast guard rank.
         self.assertTrue(r.builds[1].buy(1))
         self.assertEqual(r.builds[1].ranks["Capacity"], 1)
-        self.assertIn("Capacity", [o[0] for o in r.builds[1].offers])
+        self.assertNotIn("Capacity", [o[0] for o in r.builds[1].offers])
         self.assertIn("Capacity", [o[0] for o in r.builds[3].offers])
         for b in r.builds:
             self.assertEqual(g.mode, "Shop")
@@ -202,7 +214,7 @@ class AscentTests(unittest.TestCase):
         self.assertEqual(r.top, y - 6)
         for k in r.map.rooms:
             r.map.open_room(k)
-        r.foes.clear()
+        self.finish_combat(r)
         r.map.keys = 1
         g.players[0].pos = r.map.exit.tiles[1] + 1j
         g.players[1].pos = r.map.exit.tiles[1] + 6j
@@ -386,11 +398,7 @@ class AscentTests(unittest.TestCase):
             self.assertEqual(r.round, n)
             for num in r.map.rooms:
                 r.map.open_room(num)
-            r.foes.clear()
-            # This test skips combat to exercise the round transition.
-            final = r.map.rooms[r.map.last]
-            final.pending.clear()
-            final.rules.done = True
+            self.finish_combat(r)
             g.players[0].pos = r.map.exit.tiles[1] + 1j
             g.tick(0.01, {})
             self.assertEqual(g.mode, "Playing")
@@ -425,10 +433,14 @@ class AscentTests(unittest.TestCase):
         self.assertTrue(r.buy(n))
         self.assertNotIn(first, r.offers)
         self.assertEqual(others, r.offers[n:])
-        for name, _, cap, _ in forge.CORE:
-            for _ in range(cap):
-                self.assertTrue(r.buy(0))
-            self.assertEqual(r.ranks[name], cap)
+        for visit in range(5):
+            if visit:
+                forge.begin(r, 10 + visit)
+            for name, _, cap, _ in forge.CORE:
+                if r.ranks[name] < cap:
+                    self.assertTrue(r.buy(0))
+                self.assertNotIn(name, [item[0] for item in r.offers])
+                self.assertEqual(r.ranks[name], min(visit+1, cap))
         r.next_round()
         p = g.players[0]
         self.assertEqual((p.radius, p.capacity), (2.75, 6))
@@ -456,7 +468,9 @@ class AscentTests(unittest.TestCase):
             if job == "Engineer":
                 self.assertEqual(len(r.devices), 1)
             elif job == "Warden":
-                self.assertEqual(p.guard, 2)
+                self.assertEqual(p.guard, 3)
+            elif job == "Alchemist":
+                self.assertEqual(r.antidotes, [(.5, 4)])
             elif job == "Scout":
                 self.assertEqual(p.sprint, 3)
             else:

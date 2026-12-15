@@ -123,18 +123,20 @@ class ProgressionTests(unittest.TestCase):
         original = b.offers.copy()
         self.assertFalse(a.buy(0))
         a.bag.update(Point=55, Coin=50, Bone=20, Blood=10)
-        loot = a.offers[-3:]
-        for name in ("Blast size", "Capacity"):
-            for rank in range(5):
+        for rank in range(5):
+            forge.begin(a, 15+rank)
+            loot = a.offers[-3:]
+            for name in ("Blast size", "Capacity"):
                 self.assertEqual(a.offers[0][0], name)
                 self.assertTrue(a.buy(0))
                 self.assertEqual(a.ranks[name], rank + 1)
-            self.assertNotIn(name, [o[0] for o in a.offers])
+                self.assertNotIn(name, [o[0] for o in a.offers])
             self.assertEqual(a.offers[-3:], loot)
         self.assertEqual(a.bag["Point"], 0)
         self.assertFalse(a.buy(0))
         forge.begin(a, 20)
-        self.assertEqual(a.offers[:-3], forge.CORE[2:])
+        self.assertEqual(a.offers[:len(forge.CORE)-2], forge.CORE[2:])
+        self.assertEqual(len(a.offers), len(forge.CORE)+3)
         a.bag.update(Artifact=10)
         self.assertTrue(a.buy(len(a.offers)-1))
         self.assertEqual(forge.price(a, "Speed", {"Point": 1}), {"Point": 12})
@@ -197,13 +199,17 @@ class ProgressionTests(unittest.TestCase):
             self.assertIsNotNone(forge.preview_item(b, b.offers[-1][0]))
             forge.shop_command(g, b, "buy")
             self.assertEqual(sum(b.ranks.values()), 1)
-        for count in (3, 2):
-            for _ in range(count):
-                self.assertTrue(b.buy(len(b.offers)-1))
-            self.assertEqual(len(b.offers), len(forge.CORE)-1+2)
-            for name, _, _, cost in b.offers[-2:]:
-                self.assertNotIn(name, forge.RARE | forge.PICKUP_UPGRADES)
-                self.assertNotIn("Point", cost)
+        for _ in range(3):
+            self.assertTrue(b.buy(len(b.offers)-1))
+        self.assertEqual(len(b.offers), len(forge.CORE)-1+2)
+        before = b.bag.copy()
+        for _ in range(2):
+            name, _, _, cost = b.offers[-1]
+            self.assertNotIn(name, forge.RARE | forge.PICKUP_UPGRADES)
+            self.assertNotIn("Point", cost)
+            self.assertTrue(b.buy(len(b.offers)-1))
+        self.assertEqual(b.bag, before)
+        self.assertEqual(len(b.offers), len(forge.CORE)-1)
         solo = start().run
         self.assertTrue(all(forge.eligible(solo, name) for name in forge.PICKUP_UPGRADES))
 

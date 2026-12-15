@@ -3,6 +3,7 @@
 import math
 import cmath
 import forge
+import alchemy
 import advanced
 import echo
 import chambers
@@ -82,6 +83,7 @@ class Enemy:
     boss: bool = False
 
     def __post_init__(self):
+        self.pool_speed = 1
         self.spawn_rarity = self.rarity
         tiers = encounters.TIERS
         if "Champion" in self.modifier and self.rarity in tiers[:-1]:
@@ -161,6 +163,7 @@ class Build:
         self.merchant = False
         self.free_items = set()
         self.refill_used = False
+        self.bought_core = set()
         self.kills = 0
         self.axis = 0
 
@@ -307,6 +310,8 @@ class Ascent(Build):
         self.dimension = self.locked = None
         self.flood = set()
         self.portals = {}
+        self.pools = []
+        self.antidotes = []
         self.foes = []
         self.map = chambers.Chambers(self, Enemy)
         self.left = 0
@@ -341,6 +346,8 @@ class Ascent(Build):
                 else 3 + b.pending_hp
             )
             p.cool = p.charge = p.slash = p.stride = p.immune = 0
+            p.pool_buffs = set()
+            p.pool_fraction = 0
             p.regen_remainder = 0
             p.build.tempo = 0
             p.build.power = 1
@@ -421,6 +428,8 @@ class Ascent(Build):
             if source and "Vampiric" in source.mods and source.hp > 0:
                 source.hp = min(source.maxhp, source.hp + min(1, source.maxhp * 0.15))
                 source.heal = 0.55
+            if "Vapor" in p.pool_buffs:
+                amount *= .8
             if p.build.power == 2:
                 amount *= .25
             if (source and p.build.job == "Knight" and p.build.ranks["Close guard"]
@@ -507,12 +516,8 @@ class Ascent(Build):
                 if m not in seen and m in room.floor and self.clear(m):
                     seen.add(m)
                     q.append(m)
-        # Prefer off-camera tiles. A sealed summit still needs real floor.
-        sites = sorted(
-            q,
-            key=lambda z: self.top - 1.6 <= z.imag <= self.top + self.view + 0.6
-            and self.left - 1.6 <= z.real <= self.left + 21.6,
-        )
+        # Reserve waves must enter outside the camera.
+        sites = [z for z in q if chambers.offscreen(self, z)]
         if room.add == "Slime":
             sites.sort(key=lambda z: abs(z - boss.pos))
         for z in sites:
@@ -551,6 +556,10 @@ class Ascent(Build):
         sites = [z + 0.5 + 0.5j for z in room.floor]
         random.shuffle(sites)
         for pos in sites:
+            if sum(e.room == boss.room for e in self.foes) >= room.cap:
+                break
+            if not chambers.offscreen(self, pos, 1.5):
+                continue
             tiles = {pos + dx + dy for dx in (-0.5, 0.5) for dy in (-0.5j, 0.5j)}
             if not tiles <= room.floor or any(
                 not self.clear(z) or z in self.g.fire or z in self.g.bombs
@@ -695,7 +704,7 @@ class Ascent(Build):
                     self.g.sound(370)
             if not e.big and distance < 0.91:
                 if e.cooldown <= 0:
-                    self.hurt(target, e.power, e)
+                    self.hurt(target, 1.5 * e.power, e)
                     e.flash = 0.24
                     e.cooldown = 1.2
                 return
@@ -740,7 +749,7 @@ class Ascent(Build):
             * e.stats.speed
             * (1.2 if "Enraged" in e.mods else 1)
             * dt
-            * (0.55 if e.slow > 0 else 1)
+            * min(e.pool_speed, 0.55 if e.slow > 0 else 1)
             * (0.85, 1, 1.15, 1.15)[self.g.level]
             * (1.3 if e.kind == encounters.VORGRIM and e.phase >= 2 else 1)
         )
@@ -818,6 +827,7 @@ class Ascent(Build):
                 ally = min((q for q in living if q is not warden),
                            key=lambda q: abs(q.pos - warden.pos), default=warden)
                 ally.build.power = 2
+        alchemy.update(self, dt)
         forge.devices(self, dt)
         self.popups = [(z, n, t - dt) for z, n, t in self.popups if t > dt]
         self.hint_time -= dt
@@ -842,8 +852,13 @@ class Ascent(Build):
                 i,
                 d,
                 dt,
-                (1.35 if p.build.power == 2 else 1) * (1.55 if p.sprint > 0 else 1) * (0.5 if p.chill > 0 else 1),
+                (1.2 if "Quickening" in p.pool_buffs else 1) * (1.35 if p.build.power == 2 else 1) * (1.55 if p.sprint > 0 else 1) * (0.5 if p.chill > 0 else 1),
             )
+            for e in self.foes:
+                if (e.hp > 0 and e.cast not in ("Dig", "Leap", "Merge")
+                        and abs(p.pos - e.pos) <= e.radius + .32):
+                    self.hurt(p, 1.5 * e.power, e)
+                    break
             travel = p.pos - old
             if travel:
                 p.facing = unit(travel)
@@ -872,7 +887,7 @@ class Ascent(Build):
                     continue
                 if e.kind == echo.BOSS:
                     self.loot.append((e.pos, echo.SHARD))
-                    self.hint, self.hint_time = "Collect the Void Shard to return", 6
+                    self.hint, self.hint_time = "Clear guards and collect the Void Shard", 6
                     self.shots.clear()
                     self.fields.clear()
                     self.gain(e)
@@ -1004,6 +1019,9 @@ class Ascent(Build):
                 continue
             b = picker.build
             if item == echo.SHARD:
+                if any(e.hp > 0 for e in self.foes):
+                    self.loot.append((z, item))
+                    continue
                 b.void = b.holy = True
                 b.apply(picker)
                 self.hint, self.hint_time = "Void Shard / double Crucifix bonus", 3
@@ -1036,8 +1054,8 @@ class Ascent(Build):
             g.sound(145)
         else:
             if not self.dimension:
+                self.follow_party()
                 self.map.process(living)
-            self.follow_party()
 
     def visible_loot(self):
         yield from self.loot

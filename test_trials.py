@@ -3,6 +3,7 @@ import unittest
 
 import pygame as pg
 import encounters
+import chambers
 import simulator
 import tactics
 import trials
@@ -71,6 +72,8 @@ class RoomTests(unittest.TestCase):
         rules = self.room.rules = trials.Rules(kind="Survival")
         self.room.pending = [encounters.Spawn("Demon")]
         rules.prepare(self.room)
+        self.room.guards.clear()
+        chambers.schedule(self.room)
         self.room.pending.clear()
         self.step(6)
         self.assertEqual(len(self.room.pending), 2)
@@ -78,11 +81,17 @@ class RoomTests(unittest.TestCase):
         self.step(23.9)
         self.assertFalse(rules.done)
         self.step(.1)
+        self.assertEqual(self.m.sealed, 1)
+        self.assertEqual(self.r.foes, [self.e])
+        self.assertEqual(sum(s.keys for s in self.room.pending), self.room.key_count)
+        self.room.pending.clear()
+        self.r.foes.clear()
+        self.step(.1)
         self.assertIsNone(self.m.sealed)
         self.assertTrue(rules.done)
         self.assertFalse(self.room.pending or self.r.foes)
         self.step(1)
-        self.assertEqual(self.m.keys, 1)
+        self.assertEqual(self.m.keys, 0)  # No free key for waiting out the timer.
 
     def test_seal_and_release(self):
         self.room.rules.kind = "Arena"

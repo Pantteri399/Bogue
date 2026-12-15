@@ -112,6 +112,8 @@ class Shrine:
 
 def summon(r, e, kind, rarity, count):
     for j in range(count):
+        if sum(f.room == e.room for f in r.foes) >= 12:
+            break
         offset = complex((-1 if j % 2 else 1) * 2.5, -3 if j < 2 else 3)
         add = r.map.enemy(
             kind, e.pos + offset, room=e.room, rarity=rarity, cooldown=1, wait=0.6
@@ -121,7 +123,7 @@ def summon(r, e, kind, rarity, count):
 
 
 def attack(r, e, dt):
-    if e.phase >= 3 and not hasattr(e, "guard"):
+    if e.phase >= 3 and not hasattr(e, "guard") and sum(f.room == e.room for f in r.foes) < 12:
         sites = [z for z in r.map.rooms[e.room].floor
                  if r.clear(z) and 1.5 < abs(z - e.pos) < 4 and r.line(e.pos, z)
                  and all(abs(z - p.pos) > 1 for p in r.alive())]

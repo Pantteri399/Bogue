@@ -20,7 +20,7 @@ class Dimension:
         for obj, names in (
             (
                 r,
-                "foes loot orbits devices throws beams firebolts shots fields effects waves explosions cracked graves torches popups portals",
+                "foes loot orbits pools antidotes devices throws beams firebolts shots fields effects waves explosions cracked graves torches popups portals",
             ),
             (r.g, "floor crates bombs fire"),
         ):

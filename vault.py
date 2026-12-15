@@ -167,8 +167,6 @@ class Vault:
                     self.owner.credit_coins(15)
                     r.hint = "Trial won! +15 coins"
                 else:
-                    for e in self.trial:
-                        r.foes.remove(e)
                     r.hint = "Trial expired"
                 self.state = "empty"
                 r.hint_time = 2
@@ -257,11 +255,13 @@ class Vault:
                 if abs(p.pos - self.center) > 0.86:
                     continue
                 if self.state == "open" and self.mimic:
+                    if sum(e.room == self.room for e in r.foes) >= self.host.rooms[self.room].cap:
+                        return
                     self.state = "fight"
                     r.g.floor.discard(self.door)
                     r.g.landscape = None
                     self.boss = self.enemy(
-                        "Mimic", self.center - 1j, cooldown=1.1, flash=0.4
+                        "Mimic", self.center - 1j, room=self.room, cooldown=1.1, flash=0.4
                     )
                     r.foes.append(self.boss)
                     for i, q in enumerate(living):

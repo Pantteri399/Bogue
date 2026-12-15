@@ -1,5 +1,7 @@
 import os
 import saves
+import alchemy
+import chambers
 import attire, character
 import forge, dungeon
 import rogue, advanced, echo
@@ -294,8 +296,7 @@ class Game:
         return 0
 
     def walk(self, p, delta):
-        # Resolve one axis at a time for wall sliding. A robot can exit
-        # a bomb already underfoot but cannot walk back through it.
+        # Resolve one axis at a time for wall sliding.
         count = max(1, math.ceil(abs(delta) / 0.07))
         for _ in range(count):
             for step in (delta.real / count, 1j * delta.imag / count):
@@ -303,12 +304,6 @@ class Game:
                     continue
                 dest = p.pos + step
                 if self.run and not self.run.fits_camera(p, dest):
-                    continue
-                if self.run and any(
-                    abs(dest - e.pos) < min(abs(p.pos - e.pos), e.radius + 0.32)
-                    for e in self.run.foes
-                    if e.hp > 0 and e.cast not in ("Dig", "Leap", "Merge")
-                ):
                     continue
                 center = cell(dest)
                 blocked = False
@@ -318,7 +313,6 @@ class Game:
                         z not in self.floor
                         or (self.run and not self.run.dimension and z in self.run.map.ice)
                         or z in self.crates
-                        or (z in self.bombs and not overlaps(p.pos, z))
                     ):
                         blocked = True
                         break
@@ -400,6 +394,8 @@ class Game:
                 build = self.run.builds[owner]
                 duration += 0.15 * build.ranks["Afterglow"]
                 cells = self.run.blast(z, radius, owner)
+                if build.job == "Alchemist":
+                    alchemy.spill(self.run, build, z, radius)
                 self.run.explosions.append(rogue.Explosion(build, z, cells, self.time - duration))
             else:
                 cells = self.reach(z, radius)
@@ -474,17 +470,15 @@ def font(size):
 
 GUIDE = forge.guide_pages()
 GUIDE["Rooms"] = [
-    ("Cursed", "Move 30% slower until you clear the room.", "Movement", ""),
     ("Blood", "Wounded foes deal up to double damage.", "Combat", ""),
     ("Inferno", "Leave outlined tiles before the flames erupt.", "Fire", ""),
     ("Frozen", "Slide on ice. Blue blocks melt after 2.5 seconds.", "Ice", ""),
     ("Toxic", "Poison spreads from the marked tiles every 3 seconds.", "Poison", ""),
-    ("Darkness", "Each player lights a small area around them.", "Vision", ""),
     ("Golden", "Fight 25% more threat for double chest coins.", "Reward", ""),
     ("Arena", "Doors seal until all waves are defeated.", "Sealed", ""),
     ("Graveyard", "Regular enemies rise once at half health.", "Revival", ""),
     ("Elite", "The room favors fewer, higher-rarity enemies.", "Rarity", ""),
-    ("Survival", "Survive 30 seconds. New waves arrive every 6 seconds.", "Sealed", ""),
+    ("Survival", "Survive 30 seconds and defeat every wave.", "Sealed", ""),
     ("Sacrifice", "After looting, press Bomb at the altar to trade 1 HP.", "Extra chest", ""),
     ("Frenzy", "Enemies attack 25% faster.", "Modifier", ""),
     ("Armored", "Room enemies take 20% less damage from all sides.", "Modifier", ""),
@@ -510,15 +504,17 @@ def guide_vertical(page):
 
 def sections(title):
     if title in forge.CLASSES:
-        result = {"Upgrades": GUIDE[title][:5],
-                  "Ability": [("Skill", forge.CLASSES[title], "Free", "-"), GUIDE[title][5]]}
+        count = len(forge.EXTRA[title]) - (len(forge.SCOUT_DASH) if title == "Scout" else 0)
+        result = {f"Gear {i//6+1}": GUIDE[title][i:min(i+6,count)] for i in range(0,count,6)}
+        result["Ability"] = [("Skill", forge.CLASSES[title], "Free", "-"), GUIDE[title][count],
+                             ("Mastery", forge.MASTERY[title], "Blessing", "2")]
         if title == "Scout":
             result["Dash"] = GUIDE[title][6:9]
             result["Projectiles"] = GUIDE[title][9:]
         return result
     if title == "Rooms":
-        return {"Rooms 1": GUIDE[title][:6], "Rooms 2": GUIDE[title][6:12],
-                "Modifiers": GUIDE[title][12:]}
+        return {"Rooms 1": GUIDE[title][:6], "Rooms 2": GUIDE[title][6:10],
+                "Modifiers": GUIDE[title][10:]}
     if title in ("Loot", "Rarity"):
         return {f"{i+1} - {min(i+6,len(GUIDE[title]))}": GUIDE[title][i:i+6]
                 for i in range(0,len(GUIDE[title]),6)}
@@ -573,13 +569,15 @@ def draw_guide(s, g, text):
     title = list(GUIDE)[g.page]
     text("FIELD GUIDE", 560, 31, 51, GOLD)
     note = {
-        "Classes": "Round 2 / passive and active skill. Hold E, Right Ctrl or controller X.",
+        "Classes": "Round 2 / E, Right Ctrl or X. Engineers tap to overcharge and hold to build.",
         "Auras": "Multiply rarity and aura costs. One aura from round 6, two from 16. Champion rooms may start earlier.",
         "Rarity": "All multipliers apply to the gray base stats and drops.",
         "Bosses": "Thamiel drops a Sacred Crucifix. Holy Ascension adds +1 bomb and skill damage per threat digit. See class tabs.",
         "Scout": "Dash throws a stone. Crucifix grants a javelin with +35% range and +50% damage.",
         "Loot": "Chest loot gains +100% per pair of threat digits and another +100% every fifth round.",
-        "Rooms": "Deeper rooms raise threat. Dead ends have a 45% Lapiz and 20% Ruby chance.",
+        "Rooms": "Clear every wave to unlock doors. Gold arrows track the last three foes. Red arrows track bosses.",
+        "Alchemist": "Pools last 4s. Skill heals allies for 4s. Bosses and champions resist the slow. Potency doubles base DPS.",
+        "Engineer": "Hold 0.65s to build. Tap within 3 tiles (5 with Relay) to keep turrets powered while away.",
         "Classic": "Break crates to find pickups for this round.",
     }
     text(
@@ -1056,6 +1054,7 @@ def draw(s, g, pads):
 
     if g.run:
         advanced.ground(g.run, s, xy)
+        alchemy.paint(g.run, s, xy)
         if not g.run.dimension:
             trials.ground(g.run.map, s, xy)
     for z in g.crates:
@@ -1077,7 +1076,12 @@ def draw(s, g, pads):
             text(g.items[z], x, y, 25, INK)
         if z in g.bombs:
             if g.run:
-                left = g.time - g.bombs[z][1]
+                owner, due, _ = g.bombs[z]
+                left = g.time - due
+                build = g.run.builds[owner]
+                if build.job == "Alchemist":
+                    alchemy.flask(s, x, y, build, left)
+                    continue
                 pulse = round(3 * math.sin(40 * left))
                 dot("#db6e35" if left < 0.7 else "#b39262", x, y + 4, 28 + pulse)
             dot(INK, x, y + 4, 27 if g.run else 22)
@@ -1138,6 +1142,7 @@ def draw(s, g, pads):
             return round(x * width / 1260), round(y * factor)
 
         rogue.bars(arena, g, screen, COLORS, factor)
+        chambers.pointers(g.run, arena, screen)
         window.blit(
             arena,
             (
@@ -1234,7 +1239,9 @@ def draw(s, g, pads):
     if not g.run:
         text("Enter / Start", 1097, 492, 24)
     if g.run:
-        text("Hold X / E / Right Ctrl for skills", 202, 710, 21)
+        engineer = any(b.job == "Engineer" for b in g.run.builds)
+        controls = "X / E / R Ctrl   Tap to charge, hold to build" if engineer else "Hold X / E / Right Ctrl for skills"
+        text(controls, 202, 710, 21)
     else:
         text("Drop controls", 1097, 534, 25, GOLD)
         for i, line in enumerate(

@@ -82,7 +82,12 @@ def restore(run, data):
             b.blessings = b.blessings.copy()
             b.bag.update(saved["bag"])
             b.ranks.update(saved["ranks"])
+            if b.job == "Alchemist":
+                for old, new in (("Deep freeze", "Stabilizer"), ("Frost ring", "Spillover")):
+                    if old in b.ranks:
+                        b.ranks[new] = max(b.ranks[new], b.ranks.pop(old))
             b.refresh = saved["refresh"]
+            forge.grant_mastery(b)
         else:
             b.blessings = ["Mastery"] * min(2, missed)
             while len(b.blessings) < missed:

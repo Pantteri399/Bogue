@@ -7,23 +7,24 @@ import random
 import pygame as pg
 
 import tactics
+import alchemy
 import encounters as enc
 
 CLASSES = {
     "Demolitionist": "Blast guard / +0.5 reach / burst for 2 (6s)",
-    "Engineer": "+1 bomb / turret active within 3 tiles (7s)",
+    "Engineer": "Hold to build (3.5s) / tap to power nearby turrets for 10s (7s)",
     "Knight": "+10% speed / dash and slash for 2 (1.2s)",
-    "Alchemist": "Bombs slow 1s / frost nova for 1, slow 3s (6s)",
-    "Warden": "+1 HP / heal 15% max HP and shield party 2s (9s)",
+    "Alchemist": "Flask 3 DPS, 30% slow / heal for 50% DPS for 4s (10s)",
+    "Warden": "+1 HP / heal 15% max HP and shield party 3s (9s)",
     "Scout": "3 dashes / throw stones and sprint to reveal secrets (8s)",
 }
 
 HOLY_TRAITS = {
     "Demolitionist": "2x bombs, +20% fuse (+30% Void), burst detonates bombs",
-    "Engineer": "Fire turret shoots every 0.8s for 2 base damage",
+    "Engineer": "102 base fire damage every 0.8s. Overcharge 20s / Void 30s",
     "Knight": "Radiant sword reaches 30% farther",
-    "Alchemist": "Nova reaches 1 tile farther and slows for 2s longer",
-    "Warden": "Shields last 1s longer and heal another 0.5 HP",
+    "Alchemist": "75% radius, 50% slow, full healing. Void adds 50% passive healing",
+    "Warden": "Shield lasts 4s and heals another 0.5 HP",
     "Scout": "Javelin on dash / sprint 4s with 1s protection",
 }
 
@@ -53,13 +54,6 @@ TRAITS = {
         ("Hold fast", "Slash hit near 2+ foes within 2 tiles heals 0.5 HP"),
         ("Footwork", "Slash cooldown falls to 0.9s"),
     ],
-    "Alchemist": [
-        ("Transmute", "+1 blood each round"),
-        ("Distill", "Heal +1 HP each round"),
-        ("Catalyst", "+1 bomb damage vs slowed foes"),
-        ("Deep freeze", "+2s nova slow"),
-        ("Frost ring", "+1 nova radius"),
-    ],
     "Warden": [
         ("Sanctuary", "+2 shield radius"),
         ("Mending", "Shield heals an extra 0.5 HP"),
@@ -79,6 +73,7 @@ EXTRA = {
     job: [(name, desc, 1, {"Coin": 5}) for name, desc in rows]
     for job, rows in TRAITS.items()
 }
+EXTRA["Alchemist"] = alchemy.GEAR
 EXTRA["Engineer"].extend([
     ("Relay", "Power turrets within 5 tiles", 1, {"Coin": 5}),
     ("Double barrel", "Hold skill by turret to double fire rate", 1, {"Coin": 5}),
@@ -189,9 +184,9 @@ BLESSINGS = {
 MASTERY = {
     "Engineer": "+1 active turret slot",
     "Scout": "+1 follow-up volley per dash, 0.15s apart",
-    "Knight": "Wide swing / second swing from the other side",
+    "Knight": "Gain Cleave / second swing from the other side",
     "Warden": "Heal 20% / 25% max HP, +25% radius per stack",
-    "Alchemist": "+2s frost nova slow",
+    "Alchemist": "Pools last 1 second longer",
     "Demolitionist": "+1 burst radius",
 }
 
@@ -209,6 +204,7 @@ LAST_BLESSING = 10
 def begin(b, number, *, merchant=False):
     b.merchant = merchant
     b.refill_used = False
+    b.bought_core = set()
     b.reward_round = number
     b.ready = False
     b.choice = b.axis = 0
@@ -236,7 +232,7 @@ def roll(b):
         b.message = "Choose your class / passive and active skill"
     elif b.stage == "Shop":
         b.free_items = set()
-        core = [o for o in CORE if b.ranks[o[0]] < o[2]]
+        core = [o for o in CORE if b.ranks[o[0]] < o[2] and o[0] not in b.bought_core]
         pool = available_stock(b)
         common = [o for o in pool if o[0] not in RARE]
         rare = [o for o in pool if o[0] in RARE]
@@ -245,10 +241,12 @@ def roll(b):
         if special:
             common.remove(special)
             common.insert(0, special)
+        random.shuffle(rare)
         if rare and random.random() < 0.15:
-            common.insert(1, random.choice(rare))
+            common.insert(1, rare.pop())
+        common.extend(rare)
         b.offers = core
-        add_stock(b, common[:3], pool)
+        add_stock(b, common[:len(CORE) + 3 - len(core)], pool)
         b.message = "Ready to resume this round" if b.merchant else "Limited stock  /  New offers next round"
     b.choice = min(b.choice, len(b.offers))
 
@@ -304,8 +302,9 @@ def buy(b, i):
             return False
         b.bag.subtract(cost)
         b.ranks[name] += 1
-        if "Point" not in cost or b.ranks[name] >= cap:
-            b.offers.pop(i)
+        if "Point" in cost:
+            b.bought_core.add(name)
+        b.offers.pop(i)
         b.free_items.discard(name)
         if (b.ranks["Shop refill"] and not b.refill_used
                 and all("Point" in o[3] for o in b.offers)):
@@ -341,9 +340,15 @@ def buy(b, i):
         if name == "Demolitionist":
             b.ranks["Blast guard"] = 1
         b.stage = "Confirm" if b.reward_round == 2 or getattr(b.g.run, "choosing_classes", False) else "Shop"
+    grant_mastery(b)
     b.message = name + " unlocked"
     roll(b)
     return True
+
+
+def grant_mastery(b):
+    if b.job == "Knight" and b.mastery:
+        b.ranks["Cleave"] = 1
 
 
 def attack_bonus(r, b):
@@ -363,6 +368,7 @@ class Device:
     aim: complex = -1j
     flash: float = 0
     twin: bool = False
+    overcharge: float = 0
     side: int = 1
 
 
@@ -397,22 +403,22 @@ def skill_damage(r, b):
     if b.job == "Knight":
         return hit_damage(r, b, 2 + b.ranks["Tempered edge"]) * (1 + .15 * b.combo)
     if b.job == "Engineer":
-        return hit_damage(r, b, 1 + b.holy)
+        return hit_damage(r, b, 1 + b.holy) + 100
     if not b.job:
         return 1
     if b.job == "Demolitionist":
         return hit_damage(r, b, 2) * (1 + b.ranks["Aftershock"])
     if b.job == "Warden":
         return 0
-    return hit_damage(r, b, {"Scout": 0, "Alchemist": 1}[b.job])
+    return 0 if b.job == "Alchemist" else hit_damage(r, b, 0)
 
 
 def bomb_hit(r, b, e, origin):
     k = b.ranks
     if not player_hit(b, e, bomb_damage(r, b, e.slow > 0), origin):
         return False
-    slow = max(int(b.job == "Alchemist"), 2 * k["Frostbite"], k["Glue"] * 1.5)
-    if slow:
+    slow = max(2 * k["Frostbite"], k["Glue"] * 1.5)
+    if slow and not alchemy.immune(e):
         e.slow = max(e.slow, slow + k["Permafrost"] + k["Afterglow"] * 0.5)
     if k["Shock"]:
         near = [
@@ -477,9 +483,17 @@ def action(r, p, dt, down):
     b.combo_time = max(0, b.combo_time - dt)
     if not b.combo_time:
         b.combo = 0
+    recovery = 1.25 if "Accelerant" in p.pool_buffs else 1
     p.cool = max(
-        0, p.cool - dt * (2 if b.tempo > 0 else 1) * (1 + b.attack_bonus + 0.12 * k["Tempo"])
+        0, p.cool - dt * recovery * (2 if b.tempo > 0 else 1) * (1 + b.attack_bonus + 0.12 * k["Tempo"])
     )
+    if b.job == "Engineer" and not down and p.charge and p.alive and not p.stunned:
+        nearby = [d for d in r.devices if not d.mine and d.owner is p and in_range(d)]
+        if nearby:
+            for d in nearby:
+                d.overcharge = 30 if b.void else 20 if b.holy else 10
+            p.cool = 7
+            r.g.sound("forge")
     if not down or p.cool or not p.alive or (p.slash and b.job == "Knight" and b.mastery == 2):
         p.charge = 0
         return
@@ -503,7 +517,7 @@ def action(r, p, dt, down):
             if len(own) >= (3 if mine else 1 + k["Twin rigs"] + b.mastery):
                 r.devices.remove(own[0])
             r.devices.append(Device(p, p.pos, bool(mine)))
-        p.cool = 7 / (1 + k["Clockwork"])
+        p.cool = 3.5 / (1 + k["Clockwork"])
         r.g.sound("forge")
         return
     near = nearby_targets(r, p)
@@ -533,7 +547,7 @@ def action(r, p, dt, down):
         flat_heal = 0.5 * (k["Mending"] + b.holy)
         for q in r.alive():
             if abs(q.pos - p.pos) <= radius:
-                q.guard = max(q.guard, 2 + k["Bastion"] + b.holy)
+                q.guard = max(q.guard, 3 + int(bool(k["Bastion"] or b.holy)))
                 q.hp = min(q.build.maxhp, q.hp + q.build.maxhp * heal_fraction + flat_heal)
                 if k["Battle tempo"]:
                     q.build.tempo = 3
@@ -549,8 +563,10 @@ def action(r, p, dt, down):
             r.hint, r.hint_time = f"{v.kind} / left wall, room {v.room}", 3
         radius = 3
     elif b.job == "Alchemist":
-        p.cool = 6
-        radius = 3 + k["Frost ring"] + b.holy
+        p.cool = 10 - 2 * k["Reflux"]
+        alchemy.activate(r, b)
+        r.g.sound(850)
+        return
     else:
         p.cool = 5 if b.holy else 6
         radius = (2.5 + b.mastery + k["Wide burst"]) * (1.4 if b.holy else 1)
@@ -561,9 +577,7 @@ def action(r, p, dt, down):
         if abs(e.pos - p.pos) <= radius:
             if damage:
                 tactics.hit(e, damage, p.pos)
-            if b.job == "Alchemist":
-                e.slow = max(e.slow, 3 + 2 * (k["Deep freeze"] + b.holy + b.mastery))
-            if k["Tripwire"]:
+            if k["Tripwire"] and not alchemy.immune(e):
                 e.slow = max(e.slow, 2)
     if b.job != "Scout":
         r.fields.append(tactics.Field("Skill", p.pos, radius, 0, 0.32, p))
@@ -636,6 +650,10 @@ def on_dash(r, p):
 
 
 def powered(device):
+    return device.overcharge > 0 or in_range(device)
+
+
+def in_range(device):
     owner = device.owner
     return owner.alive and abs(owner.pos - device.pos) <= (5 if owner.build.ranks["Relay"] else 3)
 
@@ -655,6 +673,7 @@ def devices(r, dt):
             active.append((pos + tactics.unit(delta) * dt * 13, target, device))
     r.firebolts = active
     for device in r.devices[:]:
+        device.overcharge = max(0, device.overcharge - dt)
         b, z = device.owner.build, device.pos
         if not device.mine and not powered(device):
             device.flash = 0
@@ -702,7 +721,8 @@ def devices(r, dt):
 
 def turret_hit(r, device, target, base):
     b = device.owner.build
-    if tactics.hit(target, hit_damage(r, b, base), device.pos) and b.ranks["Cold coil"]:
+    if (tactics.hit(target, hit_damage(r, b, base) + 100, device.pos)
+            and b.ranks["Cold coil"] and not alchemy.immune(target)):
         target.slow = max(target.slow, 2)
 
 
@@ -735,6 +755,8 @@ def paint(r, s, xy):
             pg.draw.circle(s, "#ff6553", (x, y), 6)
             continue
         color = "#ffe56b" if device.owner.build.holy else "#76ffe5"
+        if device.overcharge:
+            pg.draw.circle(s, "#ffbd46", (x, y), 24, 3)
         if not powered(device):
             color = "#57525c"
         for side in ((-1, 1) if device.twin else (0,)):
@@ -966,7 +988,9 @@ for group, glyphs in [
     ),
     (
         EXTRA["Alchemist"],
-        "1c080814222a1c 1c080814223e1c 1c0808143e2a1c 2a1c2a7f2a1c2a 1c22414941221c",
+        "1c080814222a1c 1c080814223e1c 1c0808143e2a1c 2a1c2a7f2a1c2a "
+        "081c3e081c3e08 081c087f081c08 3e41410741713e 1c22495d49221c "
+        "1c22495d49221c 7f414949492214 0106123f180c08 41221408142241",
     ),
     (
         EXTRA["Warden"],

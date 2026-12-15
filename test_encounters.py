@@ -53,13 +53,15 @@ class EncounterTests(unittest.TestCase):
     def test_cost_and_stats(self):
         for name, cost, speed, hp, damage, loot in [
             ("Gray", 1, 1, 1, 1, 1),
-            ("Red", 5, 1.25, 3, 1.5, 2),
-            ("Orange", 25, 1.35, 10, 2, 4),
-            ("Yellow", 125, 1.4, 30, 2.25, 8),
-            ("Blue", 1000, 1.5, 100, 2.5, 16),
-            ("Purple", 5000, 1.7, 500, 3.5, 32),
-            ("Striped Blue", 25000, 1.8, 1000, 4, 64),
-            ("Striped Purple", 125000, 1.9, 2000, 5, 128),
+            ("Red", 7, 1.25, 3, 2, 2),
+            ("Orange", 34, 1.35, 10, 4, 4),
+            ("Yellow", 169, 1.4, 30, 5, 8),
+            ("Blue", 1350, 1.5, 100, 6, 16),
+            ("Purple", 6750, 1.7, 500, 8, 32),
+            ("Striped Blue", 33750, 1.8, 1000, 10, 64),
+            ("Striped Purple", 168750, 1.9, 2000, 12, 128),
+            ("Dark", 843750, 2, 4000, 16, 256),
+            ("Demonic", 4218750, 2.1, 8000, 20, 512),
         ]:
             for kind, base in zip(
                 ("Slime", "Demon", "Skeleton", "Big Demon"), (1, 1, 5, 20)
@@ -70,7 +72,7 @@ class EncounterTests(unittest.TestCase):
                 (e.stats.speed, e.hp, e.stats.damage, e.drops),
                 (speed, hp, damage, loot),
             )
-        self.assertEqual(enc.Spawn("Demon", "Red", "Champion").cost, 25)
+        self.assertEqual(enc.Spawn("Demon", "Red", "Champion").cost, 35)
         e = Enemy("Demon", 0, rarity="Red", modifier="Champion")
         self.assertEqual((e.hp, e.drops), (10, 20))
 
@@ -113,7 +115,8 @@ class EncounterTests(unittest.TestCase):
                 r.map.open_room(num)
                 if room.hall:
                     continue
-                total = room.reserve + sum(s.cost for s in room.pending)
+                queue = room.pending + room.rules.extra + sum(room.rules.waves, [])
+                total = room.reserve + sum(s.cost for s in queue)
                 total += sum(
                     enc.Spawn(e.kind, e.spawn_rarity, e.modifier).cost
                     for e in room.guards
@@ -122,26 +125,23 @@ class EncounterTests(unittest.TestCase):
                 self.assertEqual(total, room.budget)
                 self.assertGreaterEqual(room.budget, enc.threat(number, g.level))
                 if room.rules.kind == "Survival":
-                    # Simulate the full timer, including its guaranteed key.
+                    # Queue all the timed waves, then defeat their key carriers.
                     room.rules.started = True
                     room.rules.elapsed = 30
                 self.assertLessEqual(len(room.guards), room.cap)
             boss = next(e for e in r.foes if e.boss and e.room == r.map.last)
             self.assertEqual(boss.kind, enc.milestone(number))
-            digits = 0 if number == 5 else len(str(r.threat))
-            multiplier = (1 + digits) * (1 + digits / 5)
-            self.assertAlmostEqual(
-                boss.hp, 75 * (number // 5) * multiplier * (2 if number == 10 else 1)
-            )
+            self.assertEqual(boss.hp, 225 * 4 ** (number // 5 - 1))
             g.players[0].pos = complex(10, r.map.height - 3)
             # Larger budgets can require more than 100 waves at the room cap.
             max_queue = max(len(room.pending) for room in r.map.rooms.values())
             for _ in range(100 + max_queue):
+                previous = {id(e) for e in r.foes}
                 for e in r.foes:
                     e.hp = 0
                 r.tick(0.01, {})
                 if r.foes:
-                    self.assertTrue(all(e.returned for e in r.foes))
+                    self.assertTrue(all(e.returned for e in r.foes if id(e) in previous))
                     continue
                 if not any(room.pending for room in r.map.rooms.values()):
                     break
@@ -151,5 +151,5 @@ class EncounterTests(unittest.TestCase):
                     self.assertLessEqual(sum(e.room == num for e in r.foes), room.cap)
             else:
                 self.fail("reinforcements stalled")
-            keys = r.map.keys + sum(item == "Key" for _, item in r.loot)
-            self.assertEqual(keys, sum(not room.hall for room in r.map.rooms.values()))
+            keys = r.map.keys + sum(item == "Key" for _, item in r.visible_loot())
+            self.assertEqual(keys, sum(not room.hall for room in r.map.rooms.values()) + 2)

@@ -7,7 +7,7 @@ import pygame as pg
 import encounters
 from tactics import cell
 
-TYPES = ("Cursed", "Blood", "Inferno", "Frozen", "Toxic", "Darkness",
+TYPES = ("Blood", "Inferno", "Frozen", "Toxic",
          "Golden", "Arena", "Graveyard", "Elite", "Survival", "Sacrifice")
 MODS = ("Frenzy", "Armored", "Explosive", "Regeneration", "Swarm",
         "Gravity", "Reinforcements")
@@ -16,7 +16,7 @@ BRANCH = (100, 110, 125, 145, 170)
 LOOT = (100, 115, 135, 160, 200)
 ODDS = ((95, 5, 0), (85, 14, 1), (75, 22, 3), (65, 30, 5), (55, 35, 10))
 DANGER = {"Normal": "#70ef98", "Dangerous": "#ffed67", "Severe": "#ff993f",
-          "Deadly": "#ff5158", "Cursed": "#d68aff", "Boss": "#fff4db"}
+          "Deadly": "#ff5158", "Boss": "#fff4db"}
 
 
 @dataclass
@@ -63,8 +63,6 @@ class Rules:
     def danger(self):
         if self.boss:
             return "Boss"
-        if self.kind == "Cursed":
-            return "Cursed"
         score = self.scale + .25*len(self.mods) + .25*(self.kind != "Standard")
         return ("Normal" if score < 1.5 else "Dangerous" if score < 2 else
                 "Severe" if score < 3 else "Deadly")
@@ -97,14 +95,14 @@ class Rules:
             swarm = [random.choice(regular) for _ in range(math.ceil(len(regular)*.5))]
             self.swarm_cost = sum(s.cost for s in swarm)
             group.extend(swarm)
-        self.total = len(group)
+        self.total = sum(spec.kind in encounters.BASE for spec in group)
         if "Reinforcements" in self.mods:
             self.extra = [random.choice(regular) for _ in range(max(1, self.total//3))]
         if self.kind == "Survival":
             self.waves = [[random.choice(regular) for _ in range(i)] for i in range(2, 6)]
 
     def waiting(self):
-        return self.extra or (self.kind == "Survival" and not self.done)
+        return self.extra or (self.kind == "Survival" and (self.elapsed < 30 or self.waves))
 
 
 def configure(m):
@@ -152,7 +150,7 @@ def motion(m, p, d, dt):
         p.slide = getattr(p, "slide", 0) + (d-getattr(p, "slide", 0)) * (1-math.exp(-5*dt))
         return p.slide
     p.slide = 0
-    return d / max(1, abs(d)) * .7 if rules and rules.kind == "Cursed" else d
+    return d
 
 
 def sacrifice(m, p):
@@ -243,18 +241,11 @@ def tick(m, living):
             continue
         rules.elapsed += dt
         if rules.kind == "Survival":
-            if rules.elapsed >= 30:
-                r.foes[:] = [e for e in r.foes if e.room != num]
-                foes.clear()
-                room.pending.clear()
-                rules.extra.clear()
-                rules.waves.clear()
-                m.keys += room.key_count
-                rules.done = True
-            elif rules.waves and rules.elapsed >= 6*(5-len(rules.waves)):
+            while rules.waves and rules.elapsed >= 6*(5-len(rules.waves)):
                 room.pending.extend(rules.waves.pop(0))
                 room.delay = 0
-            r.hint, r.hint_time = f"{max(0, math.ceil(30-rules.elapsed))}s", .2
+            if rules.elapsed < 30:
+                r.hint, r.hint_time = f"{math.ceil(30-rules.elapsed)}s", .2
         if not foes and not room.pending and not room.reserve and not rules.waiting():
             rules.done = True
             m.ice.difference_update(rules.marks)
@@ -304,7 +295,6 @@ def threat_label(run):
 
 
 def overlay(m, s, xy, font):
-    party = m.run.alive()
     for z in m.bars:
         x, y = xy(z)
         for dx in (-20, 0, 20):
@@ -319,10 +309,3 @@ def overlay(m, s, xy, font):
                 pg.draw.circle(s, "#ff577a", (x,y), 38, 4)
                 im = font(23).render("Bomb   /   Pay 1 HP for a chest", True, "#ffb8cb", "#261526")
                 s.blit(im, im.get_rect(center=(x,y-52)))
-    rooms = [m.tiles.get(cell(p.pos)) for p in party]
-    if any(room and room.rules.kind == "Darkness" and not room.rules.done for room in rooms):
-        shade = pg.Surface(s.get_size(), pg.SRCALPHA)
-        shade.fill((5, 4, 17, 235))
-        for p in party:
-            pg.draw.circle(shade, (0,0,0,0), xy(p.pos), 200)
-        s.blit(shade, (0,0))

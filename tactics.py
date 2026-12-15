@@ -434,7 +434,7 @@ def think(r, e, p, dt):
         e.stun -= dt
         return True
     if e.rush > 0:
-        step = min(e.rush, dt * (9 + e.phase - 1))
+        step = min(e.rush, dt * e.pool_speed * (9 + e.phase - 1))
         z = e.pos + e.facing * step
         if not free(r, e, z, False):
             e.rush = 0
@@ -512,7 +512,7 @@ def think(r, e, p, dt):
         if e.cast:
             return True
     if k == "Pack Howler" and dist < 3 and not e.rally:
-        away = e.pos - unit(d) * dt * e.stats.speed * 1.5 * (0.55 if e.slow > 0 else 1)
+        away = e.pos - unit(d) * dt * e.stats.speed * 1.5 * min(e.pool_speed, 0.55 if e.slow > 0 else 1)
         if free(r, e, away):
             e.pos = away
         return True

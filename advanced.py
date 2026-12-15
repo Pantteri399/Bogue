@@ -104,6 +104,8 @@ def transition(r, e, old):
     room = r.map.rooms[e.room]
     if old < 3 <= e.phase:
         for parent in group[:]:
+            if sum(f.room == e.room for f in r.foes) >= room.cap:
+                break
             child = copy(parent)
             child.combo = []
             child.key = False

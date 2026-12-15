@@ -2,6 +2,7 @@
 
 import pygame as pg
 import forge
+import alchemy
 
 GOLD = "#ffda79"
 MUTED = "#c6bda8"
@@ -13,9 +14,13 @@ ROWS = 8
 
 def attacks(run, b):
     skill = {"Knight": "Slash", "Engineer": "Turret shot", "Scout": "Sprint",
-             "Alchemist": "Frost nova", "Demolitionist": "Burst", "Warden": "Sanctuary"}
+             "Demolitionist": "Burst", "Warden": "Sanctuary"}
     yield "Bomb", forge.bomb_damage(run, b)
-    yield "Ability / " + skill.get(b.job, "Stick"), forge.skill_damage(run, b)
+    if b.job == "Alchemist":
+        yield "Poison per tick", alchemy.damage(run, b)
+        yield "Poison DPS", alchemy.damage(run, b) * alchemy.ticks(b)
+    else:
+        yield "Ability / " + skill.get(b.job, "Stick"), forge.skill_damage(run, b)
     yield "Dash throw" if b.job == "Scout" else "Dash", forge.dash_damage(run, b)
     if b.ranks["Catalyst"]:
         yield "Bomb vs slowed", forge.bomb_damage(run, b, True)
@@ -35,7 +40,9 @@ def inventory(run, b):
         )
     ]
     for name, value in attacks(run, b):
-        rows.append(("Damage", name, f"{round(value, 2):g}", "Per hit before enemy defenses. Includes current buffs."))
+        desc = (f"{alchemy.ticks(b)} ticks per second per pool, before defenses."
+                if name.startswith("Poison") else "Per hit before enemy defenses. Includes current buffs.")
+        rows.append(("Damage", name, f"{round(value, 2):g}", desc))
     if b.holy:
         rows.append(
             (

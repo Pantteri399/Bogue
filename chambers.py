@@ -1,6 +1,6 @@
 """Generate connected room groups from the entrance to the final door."""
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import math
 import random
 
@@ -36,7 +36,6 @@ class Room:
     add: str = "Demon"
     opened: bool = False
     key_count: int = 1
-    keys_assigned: bool = False
     seal_at: float | None = None
     hall: bool = False
     layout: str = "Arena"
@@ -104,7 +103,12 @@ def make_room(room, boss):
                 room.boxes.discard(complex(x, y))
 
 
-def deploy(room, enemy, active, blocked, players, others=()):
+def offscreen(run, pos, margin=1):
+    return not (run.left - .5 - margin <= pos.real <= run.left + 20.5 + margin
+                and run.top - .5 - margin <= pos.imag <= run.top + run.view - .5 + margin)
+
+
+def deploy(room, enemy, active, blocked, players, others=(), run=None):
     """Place one batch on free tiles, keeping unplaced purchases for a retry."""
     # Leave space for the next scripted summon until its reserve is spent.
     slots = room.cap - len(active) - min(2, room.reserve // encounters.BASE[room.add])
@@ -124,6 +128,8 @@ def deploy(room, enemy, active, blocked, players, others=()):
             if big and not all(z + d in free for d in (1, 1j, 1 + 1j)):
                 return False
             pos = z + (0.5 + 0.5j if big else 0)
+            if run and not offscreen(run, pos, 1.5 if big else 1):
+                return False
             return all(abs(pos - p) >= 3 for p in players) and all(
                 abs(pos - e.pos) >= 1 + e.radius for e in [*active, *others, *batch]
             )
@@ -140,6 +146,7 @@ def deploy(room, enemy, active, blocked, players, others=()):
         )
         if e.echo:
             encounters.scale_boss(e, room.round_number, room.level)
+        e.key = spec.keys
         room.rules.adjust(e)
         batch.append(e)
         room.pending.pop(0)
@@ -154,7 +161,7 @@ def populate(room, enemy, number, boss, defeated=(), level=0, previous=()):
     room.budget = math.ceil(encounters.threat(number, level) * rules.scale)
     if rules.kind == "Golden":
         room.budget = math.ceil(room.budget * 1.25)
-    room.cap = min(12, max(5, room.bounds.w * room.bounds.h // 40))
+    room.cap = 30 if room.bounds.h >= 30 else 12
     room.style = random.choice(encounters.STYLES)
     if (
         defeated
@@ -167,7 +174,7 @@ def populate(room, enemy, number, boss, defeated=(), level=0, previous=()):
         room.style = "Rematch"
     if boss:
         kind = encounters.milestone(number)
-        fixed = {5: "Red", 10: "Orange", 20: "Blue", 25: "Purple", 30: "Abyss"}
+        fixed = {5: "Red", 10: "Orange", 15: "Yellow", 20: "Blue", 25: "Purple", 30: "Abyss"}
         if number in fixed:
             rarity = fixed[number]
         else:
@@ -220,27 +227,37 @@ def populate(room, enemy, number, boss, defeated=(), level=0, previous=()):
         for e in room.guards:
             room.boxes.difference_update({z for z in room.boxes if abs(z - e.pos) < 2})
     rules.prepare(room)
-    room.budget += rules.swarm_cost
+    # Account for the full schedule before sorting it into deployment batches.
+    room.budget += rules.swarm_cost + sum(spec.cost for spec in rules.extra)
+    room.budget += sum(spec.cost for wave in rules.waves for spec in wave)
+    schedule(room)
     starts = (
         [complex(x, room.bounds.bottom - 3) for x in (6, 8, 10, 12)]
         if room.number == 1
         else []
     )
     room.guards.extend(deploy(room, enemy, room.guards, room.boxes, starts))
-    assign_keys(room, room.guards)
 
 
-def assign_keys(room, enemies):
-    """Allocate the room's entire payout once, even when more waves follow."""
-    if room.keys_assigned or room.rules.kind == "Survival":
-        return
-    carriers = [e for e in enemies if not hasattr(e, "family") or e is e.family[0]]
-    if not carriers:
-        return
-    for i in range(room.key_count):
-        carrier = carriers[i % len(carriers)]
-        carrier.key = getattr(carrier, "key", 0) + 1
-    room.keys_assigned = True
+def schedule(room):
+    """Sort the full roster before splitting out the reinforcement wave."""
+    batches = [room.pending, room.rules.extra, *room.rules.waves]
+    roster = sorted((s for batch in batches for s in batch), key=lambda spec: spec.cost)
+    # A shared boss counts as one carrier. The most expensive queued enemies
+    # keep their keys through deployment, even when held for later waves.
+    remaining = room.key_count
+    if room.guards:
+        room.guards[0].key = 1 if roster else remaining
+        remaining -= room.guards[0].key
+    for i in range(remaining):
+        index = -1 - i % len(roster)
+        spec = roster[index]
+        roster[index] = replace(spec, keys=spec.keys+1)
+    start = 0
+    for batch in batches:
+        end = start + len(batch)
+        batch[:] = roster[start:end]
+        start = end
 
 
 def shape(room):
@@ -335,15 +352,23 @@ def carve(room):
         lanes.update(center+j*1j for j in range(11))
     for z in room.thresholds:
         x, y = int((z-center).real), int((z-center).imag)
-        if abs(y) == 10:
+        half = room.bounds.h // 2
+        if abs(y) == half:
             # Turn across the rim before entering the room.
-            rim = 9 if y > 0 else -9
+            rim = half-1 if y > 0 else 1-half
             lanes.update(center+i+rim*1j for i in range(min(0,x), max(0,x)+1))
             lanes.update(center+i*1j for i in range(min(0,rim), max(0,rim)+1))
             lanes.add(z)
         else:
             lanes.update(center+i+y*1j for i in range(min(0,x), max(0,x)+1))
             lanes.update(center+i*1j for i in range(0, y+1))
+    # Opposite landing sites keep even a 2x2 reinforcement outside a
+    # centered 15-tile viewport. Leave the secret wall on the left intact.
+    mid = room.bounds.centerx
+    for edge, sign in ((room.bounds.top, 1), (room.bounds.bottom-1, -1)):
+        lanes.update(complex(x, edge+sign*j) for j in (0,1) for x in range(mid,mid+6))
+        lanes.update(complex(mid, y) for y in range(min(edge,room.bounds.centery),
+                                                   max(edge,room.bounds.centery)+1))
     room.floor.update(lanes)
     room.boxes.difference_update(lanes)
     # Trimming around pillars can leave isolated pockets. Never deploy into them.
@@ -398,14 +423,18 @@ class Chambers:
         self.shortest = depth
         turn = random.randint(0, min(2, depth-3))
         rows = depth-turn
-        self.height = 22 * (rows + 1)
+        # Rooms on the same row share a height so side doors stay aligned.
+        tall = random.sample(range(1, rows), max(1, rows//2))
+        heights = [33 if y in tall else 21 for y in range(rows+1)]
+        tops = [1 + sum(h+1 for h in heights[y+1:]) for y in range(rows+1)]
+        self.height = tops[0] + heights[0]
         cells = {}
         ids.append(1)
 
         def place(x, y):
             num = ids.pop()
             cells[x, y] = num
-            bounds = pg.Rect(22*x, 1 + 22*(rows-y), 21, 21)
+            bounds = pg.Rect(22*x, tops[y], 21, heights[y])
             self.rooms[num] = Room(num, y, bounds)
             return x, y
 
@@ -546,6 +575,7 @@ class Chambers:
                 continue
             if (
                 room.layer > 0
+                and room.bounds.h == 21
                 and room.key_count == 1
                 # A corridor auto-opens its next room, bypassing the red door.
                 and not (r.round % 5 == 0 and any(
@@ -560,7 +590,7 @@ class Chambers:
                 corridor(room)
             else:
                 shape(room)
-                if self.ends:
+                if self.ends and room.bounds.h == 21:
                     contour(room)
         if self.ends:
             trials.configure(self)
@@ -716,6 +746,7 @@ class Chambers:
             room.delay -= r.delta
             if room.delay > 0:
                 continue
+            room.pending.sort(key=lambda spec: spec.cost)
             blocked = r.g.crates | set(r.g.bombs) | set(r.g.fire) | set(self.chests)
             batch = deploy(
                 room,
@@ -723,12 +754,15 @@ class Chambers:
                 active,
                 blocked,
                 [p.pos for p in living],
-                [e for e in r.foes if e.room != num],
+                [e for e in r.foes if e.room != num], run=r,
             )
             if batch:
-                assign_keys(room, batch)
                 r.foes.extend(batch)
                 r.hint, r.hint_time = "Reinforcements!", 1.5
+            else:
+                room.delay = .25
+                if not active and r.hint_time <= 0:
+                    r.hint, r.hint_time = "Move to draw out the next wave", 1
 
     def exposed(self, door):
         if door.side:
@@ -742,13 +776,19 @@ class Chambers:
     def pending(self, door):
         return [i for i in door.targets if not self.rooms[i].opened]
 
-    def boss_alive(self):
-        return any(e.boss and e.room == self.last for e in self.run.foes)
+    def cleared(self, num):
+        room = self.rooms[num]
+        return not (room.pending or room.reserve or room.rules.waiting()
+                    or any(e.room == num and e.hp > 0 for e in self.run.foes))
+
+    def blocked_by_foes(self, door):
+        if door is self.exit:
+            return any(not self.cleared(num) for num in self.order)
+        return any(not self.cleared(i) for i in door.targets if self.rooms[i].opened) or any(
+            not self.cleared(i) for i in door.requires if self.rooms[i].opened)
 
     def ready(self, door):
-        if door is self.exit and self.boss_alive():
-            return False
-        return self.keys > 0 and door.requires.issubset(self.order)
+        return self.keys > 0 and door.requires.issubset(self.order) and not self.blocked_by_foes(door)
 
     def spawn_chest(self, room):
         z = complex(*room.bounds.center)
@@ -810,7 +850,9 @@ class Chambers:
             pending = self.pending(door)
             if not pending and door.targets:
                 continue
-            if door is self.exit and self.boss_alive():
+            if self.blocked_by_foes(door):
+                if r.hint_time <= 0:
+                    r.hint, r.hint_time = "Defeat all enemies", .6
                 return
             if not self.ready(door):
                 r.hint = (
@@ -962,3 +1004,43 @@ def key_icon(s, x, y):
         pg.draw.line(s, color, (x - 4, y), (x + 18, y), width)
         pg.draw.line(s, color, (x + 14, y), (x + 14, y + 8), width)
         pg.draw.circle(s, color, (x - 9, y), 11, width)
+
+
+def tracking_targets(run):
+    """Track active bosses and the last few living opponents in each open fight."""
+    by_room = {}
+    for e in run.foes:
+        if e.hp > 0 and not getattr(e, "retired", False):
+            by_room.setdefault(e.room, []).append(e)
+    for group in by_room.values():
+        for e in group:
+            boss = e.boss or e.kind == ritual.KIND
+            if boss and (e.awake or run.locked == e.room or run.dimension):
+                yield e, True
+            elif len(group) <= 3:
+                yield e, False
+
+
+def pointers(run, arena, screen):
+    # Anchor to the nearest corner and point from that corner to the target.
+    w, h = arena.get_size()
+    used = {}
+    for enemy, boss in sorted(tracking_targets(run), key=lambda pair: not pair[1]):
+        dest = pg.Vector2(screen(enemy.pos))
+        right, bottom = dest.x > w / 2, dest.y > h / 2
+        corner = right, bottom
+        slot = used.get(corner, 0)
+        used[corner] = slot + 1
+        inset = 24 + 36 * slot
+        origin = pg.Vector2(w-inset if right else inset, h-26 if bottom else 26)
+        ray = dest-origin
+        if ray.length_squared() < 1:
+            ray = pg.Vector2(0, -1)
+        ray = ray.normalize()
+        cross = pg.Vector2(-ray.y, ray.x)
+        color = "#ff4858" if boss else "#ffdd71"
+        pg.draw.circle(arena, "#21151f", origin, 18)
+        if boss:
+            pg.draw.circle(arena, "#ffe4c2", origin, 18, 2)
+        pg.draw.polygon(arena, color, [origin+ray*14, origin-ray*10+cross*10,
+                                       origin-ray*5, origin-ray*10-cross*10])

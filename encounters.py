@@ -143,19 +143,24 @@ class Rarity:
     loot: int
 
 
+def rarity_price(cost):
+    # Gray is the unit of currency, so any leftover budget is spendable.
+    return (135 * cost + 50) // 100
+
+
 # Even damage steps around the 1x baseline and 5x Yellow milestone.
 # Above Yellow, approximate 25% compound growth with whole multipliers.
 RARITIES = {
-    "Gray": Rarity("#a0a1a1", 1, 1, 1, 1, 1),
-    "Red": Rarity("#ef4841", 5, 1.25, 3, 2, 2),
-    "Orange": Rarity("#ff922c", 25, 1.35, 10, 4, 4),
-    "Yellow": Rarity("#ffe446", 125, 1.4, 30, 5, 8),
-    "Blue": Rarity("#459aff", 1000, 1.5, 100, 6, 16),
-    "Purple": Rarity("#bf65ff", 5000, 1.7, 500, 8, 32),
-    "Striped Blue": Rarity("#348dff", 25000, 1.8, 1000, 10, 64),
-    "Striped Purple": Rarity("#531581", 125000, 1.9, 2000, 12, 128),
-    "Dark": Rarity("#27243d", 625000, 2, 4000, 16, 256),
-    "Demonic": Rarity("#c41659", 3125000, 2.1, 8000, 20, 512),
+    "Gray": Rarity("#a0a1a1", rarity_price(1), 1, 1, 1, 1),
+    "Red": Rarity("#ef4841", rarity_price(5), 1.25, 3, 2, 2),
+    "Orange": Rarity("#ff922c", rarity_price(25), 1.35, 10, 4, 4),
+    "Yellow": Rarity("#ffe446", rarity_price(125), 1.4, 30, 5, 8),
+    "Blue": Rarity("#459aff", rarity_price(1000), 1.5, 100, 6, 16),
+    "Purple": Rarity("#bf65ff", rarity_price(5000), 1.7, 500, 8, 32),
+    "Striped Blue": Rarity("#348dff", rarity_price(25000), 1.8, 1000, 10, 64),
+    "Striped Purple": Rarity("#531581", rarity_price(125000), 1.9, 2000, 12, 128),
+    "Dark": Rarity("#27243d", rarity_price(625000), 2, 4000, 16, 256),
+    "Demonic": Rarity("#c41659", rarity_price(3125000), 2.1, 8000, 20, 512),
 }
 # The Abyss Lord's palette is exclusive to its debut, outside normal promotions.
 TIERS = tuple(RARITIES)
@@ -212,6 +217,7 @@ class Spawn:
     kind: str
     rarity: str = "Gray"
     modifier: str = ""
+    keys: int = 0
 
     @property
     def cost(self):
