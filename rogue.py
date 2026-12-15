@@ -197,7 +197,8 @@ class Build:
 
     def credit_loot(self, item, amount):
         if item == "Point":
-            return 0  # Only level-ups grant points.
+            self.bag[item] += amount
+            return amount  # Points bypass material bonuses.
         gained = amount * (1 + .25 * self.blessings.count("Prosperity"))
         if item == "Coin":
             gained = math.ceil(gained)
@@ -217,8 +218,6 @@ class Build:
             + self.ranks["Vitality"]
             + 3 * self.blessings.count("Vigor")
         )
-        points = self.level - 1  # Earned points, including those already spent.
-        self.maxhp = math.ceil(self.maxhp * (10 + points)) / 10
         charges = (3 if self.job == "Scout" else 1) + self.ranks["Dash charge"]
         p.dash_charges += charges - p.dash_max
         p.dash_max = charges
@@ -272,12 +271,8 @@ class Ascent(Build):
             b.xp += round(reward * (1 + 0.25 * b.ranks["Scholar"]))
             while b.xp >= b.threshold:
                 b.xp -= b.threshold
-                previous = b.maxhp
                 b.level += 1
                 b.bag["Point"] += 1
-                b.apply(p)
-                if p.alive:
-                    p.hp = min(b.maxhp, p.hp + (b.maxhp - previous))
                 self.hint = f"P{i + 1} level {b.level}   +1 point"
                 self.hint_time = 1.5
                 self.g.sound(1050)
