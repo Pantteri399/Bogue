@@ -15,9 +15,9 @@ def grouped(value, precision=0):
 
 def threat(round_number, level=0):
     if level == 3 and round_number < 5:
-        return (10, 35, 85, 125)[round_number - 1]
+        return (10, 26, 65, 125)[round_number - 1]
     if round_number < 5:
-        return (1, 3, 5)[level] + (0, 25, 60, 100)[round_number - 1]
+        return (1, 3, 5)[level] + (0, 18, 45, 100)[round_number - 1]
     if round_number <= 10:
         return (150, 225, 340, 500, 750, 1000)[round_number - 5]
     if round_number <= 30:
