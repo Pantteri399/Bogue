@@ -93,7 +93,11 @@ def restore(run, data):
 def resume(run, data):
     g = run.g
     for i, p in enumerate(g.players):
-        p.hp = (data["players"][i]["hp"] or 3) if i < len(data["players"]) else p.build.maxhp
+        if i < len(data["players"]):
+            # Older saves may include the retired level-based HP bonus.
+            p.hp = min(p.build.maxhp, data["players"][i]["hp"] or 3)
+        else:
+            p.hp = p.build.maxhp
     if run.round > 2 and any(not b.job for b in run.builds):
         g.mode = "Shop"
         run.choosing_classes = True
