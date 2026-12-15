@@ -1076,9 +1076,9 @@ def workshop(g, text, box, surface):
         if b.stage in ("Blessing", "Confirm") and b.blessings:
             text("Your blessings", x, y + 230, 22, tint)
             names = sorted(set(b.blessings))
-            for i in range(0, len(names), 4):
-                line = "   /   ".join(f"{n} x{b.blessings.count(n)}" for n in names[i:i+4])
-                text(line, x, y + 257 + 5*i, 21)
+            for offset in range(0, len(names), 4):
+                line = "   /   ".join(f"{n} x{b.blessings.count(n)}" for n in names[offset:offset+4])
+                text(line, x, y + 257 + 5*offset, 21)
         controls = {
             "WASD": ("W/S   Space", "R"),
             "Arrows": ("Arrows   Right Shift", "/"),
