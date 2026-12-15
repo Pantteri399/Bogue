@@ -134,6 +134,25 @@ class HolyTests(unittest.TestCase):
         self.assertEqual(set(self.g.bombs), {14+11j})
         self.assertEqual(len(self.r.explosions), 2)
 
+    def test_aftershock(self):
+        base = self.use("Demolitionist")
+        bomb = forge.bomb_damage(self.r, self.b)
+        self.assertIn("Aftershock", forge.RARE)
+        self.assertIn("Aftershock", [o[0] for o in forge.available_stock(self.b)])
+        self.b.ranks["Aftershock"] = 1
+        self.assertEqual(self.use("Demolitionist"), 2 * base)
+        self.assertEqual(forge.bomb_damage(self.r, self.b), bomb)
+        self.assertNotIn("Aftershock", [o[0] for o in forge.available_stock(self.b)])
+
+    def test_stick(self):
+        self.b.holy = False
+        self.r.foes = [Enemy("Demon", self.p.pos + d) for d in (1, -1, 1.01j)]
+        for e in self.r.foes:
+            e.hp = 5
+        for dt, hp in [(0, 4), (2.5, 4), (.5, 3)]:
+            forge.action(self.r, self.p, dt, True)
+            self.assertEqual([e.hp for e in self.r.foes], [hp, hp, 5])
+
     def test_area_abilities(self):
         self.target.pos = self.p.pos + 3.3
         self.assertEqual(self.use("Demolitionist"), 5 * 1.75)

@@ -15,7 +15,7 @@ def attacks(run, b):
     skill = {"Knight": "Slash", "Engineer": "Turret shot", "Scout": "Sprint",
              "Alchemist": "Frost nova", "Demolitionist": "Burst", "Warden": "Sanctuary"}
     yield "Bomb", forge.bomb_damage(run, b)
-    yield "Ability / " + skill.get(b.job, "Unbound"), forge.skill_damage(run, b)
+    yield "Ability / " + skill.get(b.job, "Stick"), forge.skill_damage(run, b)
     yield "Dash throw" if b.job == "Scout" else "Dash", forge.dash_damage(run, b)
     if b.ranks["Catalyst"]:
         yield "Bomb vs slowed", forge.bomb_damage(run, b, True)

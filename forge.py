@@ -34,6 +34,7 @@ TRAITS = {
         ("Overcharge", "+1 bomb damage"),
         ("Excavator", "10% bone from blasted crates"),
         ("Wide burst", "+1 burst radius"),
+        ("Aftershock", "Rare / Double Burst damage"),
     ],
     "Engineer": [
         ("Clockwork", "Halve construction cooldown"),
@@ -47,7 +48,7 @@ TRAITS = {
         ("Lunge", "+0.6 dash distance"),
         ("Cleave", "Sweep all in front, full circle with Mastery"),
         ("Parry", "Invulnerable for 0.3s on slash"),
-        ("Enrage", "Per kill: +10% size, +15% damage, 5 stacks, 5s"),
+        ("Enrage", "Per kill: +10% size, +15% damage, 5 stacks, 3s"),
         ("Close guard", "Take 30% less damage from foes within 2 tiles"),
         ("Hold fast", "Slash hit near 2+ foes within 2 tiles heals 0.5 HP"),
         ("Footwork", "Slash cooldown falls to 0.9s"),
@@ -162,7 +163,7 @@ LOOT += [
     ("Threat scavenging", "+1 loot budget per threat digit", 5, {"Bone": 1}),
     ("Restock", "Gain one full shop refresh", 1, {"Artifact": 1, "Blood": 2}),
 ]
-RARE = {"Fighting Spirit", "Blast guard", "Siphon", "Restock"}
+RARE = {"Aftershock", "Fighting Spirit", "Blast guard", "Siphon", "Restock"}
 BASE = CORE + LOOT
 BLESSING_LIMITS = {"Resolve": 1, "Mastery": 2}
 
@@ -347,12 +348,15 @@ class Device:
     side: int = 1
 
 
+ENRAGE_TIME = 3
+
+
 def player_hit(b, e, damage, origin):
     if e.hp <= 0 or not tactics.hit(e, damage, origin):
         return False
     if e.hp <= 0 and b.job == "Knight" and b.ranks["Enrage"]:
         b.combo = min(5, b.combo + 1)
-        b.combo_time = 5
+        b.combo_time = ENRAGE_TIME
     return True
 
 
@@ -376,9 +380,13 @@ def skill_damage(r, b):
         return hit_damage(r, b, 2 + b.ranks["Tempered edge"]) * (1 + .15 * b.combo)
     if b.job == "Engineer":
         return hit_damage(r, b, 1 + b.holy)
-    if b.job == "Warden" or not b.job:
+    if not b.job:
+        return 1
+    if b.job == "Demolitionist":
+        return hit_damage(r, b, 2) * (1 + b.ranks["Aftershock"])
+    if b.job == "Warden":
         return 0
-    return hit_damage(r, b, {"Scout": 0, "Alchemist": 1, "Demolitionist": 2}[b.job])
+    return hit_damage(r, b, {"Scout": 0, "Alchemist": 1}[b.job])
 
 
 def bomb_hit(r, b, e, origin):
@@ -454,7 +462,7 @@ def action(r, p, dt, down):
     p.cool = max(
         0, p.cool - dt * (2 if b.tempo > 0 else 1) * (1 + b.attack_bonus + 0.12 * k["Tempo"])
     )
-    if not down or p.cool or not p.alive or not b.job or (p.slash and b.job == "Knight" and b.mastery == 2):
+    if not down or p.cool or not p.alive or (p.slash and b.job == "Knight" and b.mastery == 2):
         p.charge = 0
         return
     if b.job == "Engineer":
@@ -481,6 +489,15 @@ def action(r, p, dt, down):
         r.g.sound("forge")
         return
     near = nearby_targets(r, p)
+    if not b.job:
+        p.cool = 3
+        p.slash = SWING_TIME
+        p.aim = tactics.unit(p.facing)
+        for e in near:
+            if abs(e.pos - p.pos) <= 1:
+                player_hit(b, e, skill_damage(r, b), p.pos)
+        r.g.sound(850)
+        return
     if b.job == "Knight":
         p.cool = 1.2 - 0.3 * k["Footwork"]
         p.aim = tactics.unit(near[0].pos - p.pos if near else p.facing)
@@ -726,8 +743,18 @@ def paint(r, s, xy):
             for i in range(5):
                 color = "#ff712e" if i < p.build.combo else "#492b32"
                 pg.draw.rect(s, color, (x - 17 + 7*i, y - 34, 6, 5))
-            pg.draw.rect(s, "#ffd98c", (x - 17, y - 27, round(34*p.build.combo_time/5), 2))
-        if p.slash:
+            pg.draw.rect(s, "#ffd98c", (x - 17, y - 27, round(34 * p.build.combo_time / ENRAGE_TIME), 2))
+        if p.slash and not p.build.job:
+            angle = math.tau * (1 - p.slash / SWING_TIME)
+            d = p.aim * complex(math.cos(angle), math.sin(angle))
+            trail = [xy(p.pos + d * complex(math.cos(i * .1), -math.sin(i * .1)))
+                     for i in range(14)]
+            pg.draw.lines(s, "#ffe4a3", False, trail, 3)
+            grip, tip = xy(p.pos + .25 * d), xy(p.pos + d)
+            pg.draw.line(s, "#36222a", grip, tip, 10)
+            pg.draw.line(s, "#bf7943", grip, tip, 6)
+            pg.draw.circle(s, "#fcd691", tip, 4)
+        elif p.slash:
             cleave = bool(p.build.ranks["Cleave"])
             sweep = cleave or p.build.mastery
             arc = math.tau if cleave and p.build.mastery else math.pi
@@ -896,7 +923,7 @@ for group, glyphs in [
     ),
     (
         EXTRA["Demolitionist"],
-        "08087f08087f08 085d3e7f3e5d08 3e22087f08223e 3e490808081c1c 412a1c7f1c2a41",
+        "08087f08087f08 085d3e7f3e5d08 3e22087f08223e 3e490808081c1c 412a1c7f1c2a41 1c225d555d221c",
     ),
     (
         EXTRA["Engineer"],

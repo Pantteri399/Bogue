@@ -60,7 +60,7 @@ In Rogue, open **My Character** from pause or the shop to check damage per hit b
 
 ![Choose a locked wing in Rogue](doors.png)
 
-Every party starts unbound. Choose a class after round 2 and shop after round 5. Left and Right set difficulty. Bring one to four local players. There are no bot teammates.
+Every party starts unbound. Press Ability to swing a stick every 3 seconds, dealing 1 damage to all visible enemies within 1 tile. Choose a class after round 2 and shop after round 5. Left and Right set difficulty. Bring one to four local players. There are no bot teammates.
 
 Rounds contain 12 to 20 rooms. In round one, reaching a side branch’s dead end opens the Merchant there. Spokes and Orchard layouts add diagonal barricades and regularly spaced cover. Players cannot walk or dash through enemies. The route can go left, up or right. Blast through barricades and defeat the enemy marked with a gold key in each guarded room. Narrow halls are three tiles wide and automatically open a connected room. At a hallway fork, one wing opens at random. Walk over the key and approach a door to unlock it automatically. Closed rooms stay dark until opened. Keys are shared.
 
@@ -382,6 +382,7 @@ Each upgrade in the table costs **5 coins**, caps at **one rank** and requires t
 | Demolitionist | Starburst | Add diagonal blast arms |
 | Demolitionist | Overcharge | +1 bomb damage |
 | Demolitionist | Excavator | 10% bone from blasted crates |
+| Demolitionist | Aftershock | Rare, 5 coins. Doubles final Burst damage only. |
 | Demolitionist | Wide burst | +1 burst radius |
 | Engineer | Clockwork | Halve construction cooldown |
 | Engineer | Relay | Increase power radius to five tiles |
@@ -394,7 +395,7 @@ Each upgrade in the table costs **5 coins**, caps at **one rank** and requires t
 | Knight | Lunge | +0.6 dash distance |
 | Knight | Cleave | Slash all in front. With Mastery, each swing covers a full circle. |
 | Knight | Parry | Invulnerable for 0.3s on slash |
-| Knight | Enrage | Each personal kill adds 10% of base sword size and 15% of base damage from the next swing. Kills refresh the 5-second timer. Five stacks give +50% size and +75% damage. Resets each round. |
+| Knight | Enrage | Each personal kill adds 10% of base sword size and 15% of base damage from the next swing. Kills refresh the 3-second timer. Five stacks give +50% size and +75% damage. Resets each round. |
 | Knight | Close guard | Take 30% less damage from enemies within two tiles. |
 | Knight | Hold fast | Land a slash with at least two foes within two tiles to heal 0.5 HP once per swing. |
 | Knight | Footwork | Slash cooldown falls to 0.9s |

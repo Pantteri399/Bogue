@@ -231,7 +231,7 @@ class Arena(unittest.TestCase):
 
     def test_synergies(self):
         b = self.r
-        self.assertEqual(len({o[0] for pool in forge.EXTRA.values() for o in pool}), 44)
+        self.assertEqual(len({o[0] for pool in forge.EXTRA.values() for o in pool}), 45)
         b.job = "Engineer"
         forge.begin(b, 15)
         b.bag["Coin"] = 20
