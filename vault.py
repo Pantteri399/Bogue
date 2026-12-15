@@ -66,7 +66,7 @@ def collect(run, living):
 
 
 class Vault:
-    def __init__(self, m, enemy):
+    def __init__(self, m, enemy, host_room=None, merchant=False):
         self.r = m.run
         self.enemy = enemy
         self.state = "absent"
@@ -75,7 +75,8 @@ class Vault:
         self.inside = set()
         self.revealed = False
         self.trial = []
-        roll = random.random()
+        # Keep the original relative weights when a secret is guaranteed.
+        roll = random.random() * (.4 if host_room is not None else 1)
         self.kind = (
             "Vault"
             if roll < 0.15
@@ -85,14 +86,14 @@ class Vault:
                 else "None"
             )
         )
-        if self.r.round == 1:
+        if merchant or (host_room is None and self.r.round == 1):
             self.kind = "Merchant"
             self.revealed = True
         if self.kind == "None":
             return
         self.state = "hidden"
         self.host = m
-        self.room = m.last if self.r.round == 1 else 1
+        self.room = host_room or (m.last if self.r.round == 1 else 1)
         room = m.rooms[self.room]
         left = room.bounds.left
         y = room.bounds.top + 6
@@ -110,6 +111,12 @@ class Vault:
             room.floor.add(complex(left + 8, h))
         for h in (y - 4, y + 5):
             room.floor.update(complex(left + x, h) for x in range(9))
+        if host_room is not None:
+            # Join the cracked brick to the altar without exposing the chamber.
+            approach = {self.door+step for step in (1, 2, 3)}
+            approach.update(self.door+3+j*1j for j in range(1, 5))
+            room.floor.update(approach)
+            room.boxes.difference_update(approach)
         room.boxes.intersection_update(room.floor)
         self.mimic = (
             self.kind == "Vault" and random.random() < (0.2, 0.35, 0.5, 0.5)[self.r.g.level]
@@ -178,8 +185,8 @@ class Vault:
                 b = p.build
                 if self.kind == "Trial":
                     # Trial guards stay outside. They never hold a door key.
-                    room = r.map.rooms[1]
-                    active = sum(e.room == 1 for e in r.foes)
+                    room = r.map.rooms[self.room]
+                    active = sum(e.room == self.room for e in r.foes)
                     sites = list(
                         room.floor
                         - r.g.crates
@@ -196,7 +203,7 @@ class Vault:
                             and all(3 < abs(z - p.pos) for p in living)
                             and abs(z - self.door) < 6
                         ):
-                            e = self.enemy("Demon", z, room=1)
+                            e = self.enemy("Demon", z, room=self.room)
                             e.reborn = True
                             self.trial.append(e)
                             r.foes.append(e)
@@ -350,19 +357,22 @@ class Vault:
             pg.draw.circle(s, "#434852", (x, y), 11)
             pg.draw.circle(s, "#eef5ff", (x, y), 9)
             pg.draw.circle(s, "#8d9daf", (x, y), 6, 2)
-        for a, b, name, start, ruby in self.r.relics:
-            t = min(1, (self.r.elapsed - start) / 0.48)
-            x, y = xy(a + (b - a) * t)
-            y -= round(50 * math.sin(math.pi * t))
-            color = "#ff6f94" if ruby else "#a5ebff"
-            pg.draw.polygon(
-                s, color, [(x, y - 18), (x + 13, y), (x, y + 18), (x - 13, y)]
-            )
-            label = font(32).render(name, True, color)
-            rect = label.get_rect(center=(x, y - 32)).clamp(s.get_rect())
-            if -20 < y < s.get_height() + 50:
-                pg.draw.rect(s, "#211d26", rect.inflate(8, 4))
-                s.blit(label, rect)
+
+
+def paint_rewards(run, s, xy, font):
+    for a, b, name, start, ruby in run.relics:
+        t = min(1, (run.elapsed - start) / 0.48)
+        x, y = xy(a + (b - a) * t)
+        y -= round(50 * math.sin(math.pi * t))
+        color = "#ff6f94" if ruby else "#a5ebff"
+        pg.draw.polygon(
+            s, color, [(x, y - 18), (x + 13, y), (x, y + 18), (x - 13, y)]
+        )
+        label = font(32).render(name, True, color)
+        rect = label.get_rect(center=(x, y - 32)).clamp(s.get_rect())
+        if -20 < y < s.get_height() + 50:
+            pg.draw.rect(s, "#211d26", rect.inflate(8, 4))
+            s.blit(label, rect)
 
 
 def chest(s, x, y, ruby=False):

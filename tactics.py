@@ -236,7 +236,7 @@ def release(r, e):
     if name == "Dig":
         if (
             free(r, e, e.mark)
-            and e.mark not in r.map.vault.inside
+            and e.mark not in r.map.secret_tiles
             and all(cell(p.pos) != e.mark for p in r.alive())
         ):
             e.pos = e.mark

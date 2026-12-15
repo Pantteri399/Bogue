@@ -36,6 +36,7 @@ class Room:
     opened: bool = False
     hall: bool = False
     layout: str = "Arena"
+    profile: str = "Arena"
     ritual_start: float | None = None
     rewarded: bool = False
     shrine: ritual.Shrine | None = None
@@ -271,6 +272,62 @@ def shape(room):
             room.boxes.add(z)
 
 
+def contour(room):
+    """Cut the footprint down to a stepped silhouette before carving entrances."""
+    center = complex(*room.bounds.center)
+    profile = random.choice(("Diamond", "Oval", "Cross", "Hourglass", "Terraces"))
+    room.profile = profile
+    flip = random.choice((-1, 1))
+    for z in room.floor.copy():
+        x, y = abs((z-center).real), (z-center).imag * flip
+        if profile == "Diamond":
+            keep = x + abs(y) <= 13
+        elif profile == "Oval":
+            keep = (x/10)**2 + (y/9)**2 <= 1
+        elif profile == "Cross":
+            keep = min(x, abs(y)) <= 4
+        elif profile == "Hourglass":
+            keep = x <= 4 + abs(y) * .75 and abs(y) <= 9
+        else:
+            keep = x <= 4 + (y+10)//5*2 and abs(y) <= 9
+        if not keep:
+            room.floor.remove(z)
+
+
+def carve(room):
+    """Tunnel inward from each door, keeping clear of the secret's upper-left wall."""
+    center = complex(*room.bounds.center)
+    lanes = {center}
+    if room.number == 1:
+        lanes.update(center+i+8j for i in range(-4, 3))
+        lanes.update(center+j*1j for j in range(11))
+    for z in room.thresholds:
+        x, y = int((z-center).real), int((z-center).imag)
+        if abs(y) == 10:
+            # Turn across the rim before entering the room.
+            rim = 9 if y > 0 else -9
+            lanes.update(center+i+rim*1j for i in range(min(0,x), max(0,x)+1))
+            lanes.update(center+i*1j for i in range(min(0,rim), max(0,rim)+1))
+            lanes.add(z)
+        else:
+            lanes.update(center+i+y*1j for i in range(min(0,x), max(0,x)+1))
+            lanes.update(center+i*1j for i in range(0, y+1))
+    room.floor.update(lanes)
+    room.boxes.difference_update(lanes)
+    # Trimming around pillars can leave isolated pockets. Never deploy into them.
+    queue = [center]
+    seen = {center}
+    for z in queue:
+        for d in (1, -1, 1j, -1j):
+            if z+d in room.floor and z+d not in seen:
+                queue.append(z+d)
+                seen.add(z+d)
+    room.floor = seen
+    room.boxes.intersection_update(seen)
+    room.lamps = [z for z in room.lamps if z not in lanes and
+                  any(z+d in seen for d in (1, -1, 1j, -1j))]
+
+
 def corridor(room):
     room.hall = True
     room.layout = "Hall"
@@ -304,7 +361,7 @@ def route(n):
 
 class Chambers:
     def layout(self, ids):
-        """A short central route with full-sized loops on either flank."""
+        """A short central route with short, independent side branches."""
         depth = random.randint(4, 9)
         self.shortest = depth
         turn = random.randint(0, min(2, depth-3))
@@ -325,7 +382,8 @@ class Chambers:
             dx, dy = b[0]-a[0], b[1]-a[1]
             if dx:
                 x = rect.right if dx > 0 else rect.left-1
-                tiles = [complex(x, rect.bottom-j) for j in (2, 3)]
+                y = rect.bottom-random.randint(3, 5)
+                tiles = [complex(x, y), complex(x, y+1)]
             else:
                 x = rect.left + random.choice((4, 10, 16))
                 tiles = [complex(x+j, rect.top-1) for j in (-1, 0, 1)]
@@ -337,29 +395,39 @@ class Chambers:
         for a, b in zip(spine, spine[1:]):
             connect(a, b)
         self.last = cells[spine[-1]]
-        # Each detour uses two horizontal runs and a vertical link.
-        # Reserve the final room for the boss, with just one entrance.
+        # Each horizontal ray belongs to one junction. Never connect adjacent rays.
+        slots = [(y, side) for y in range(rows) for side in (-1, 1)]
         extra = len(ids)
-        sizes = [extra]
-        if extra >= 4:
-            cut = random.randint(2, extra-2)
-            sizes = [cut, extra-cut]
-        side = random.choice((-1, 1))
-        for size in sizes:
-            rise = random.choice([h for h in range(1, min(rows, size)) if (size-h) % 2])
-            width = (size-rise+1)//2
-            start = random.randrange(rows-rise)
-            end = start+rise
-            path = [spine[start]]
-            path.extend(place(side*x, start) for x in range(1, width+1))
-            path.extend(place(side*width, y) for y in range(start+1, end+1))
-            path.extend(place(side*x, end) for x in range(width-1, 0, -1))
-            path.append(spine[end])
-            for a, b in zip(path, path[1:]):
-                connect(a, b)
-            side *= -1
+        minimum = max(2, math.ceil(extra / 4))
+        count = random.randint(minimum, min(len(slots), extra, minimum+2))
+        self.ends = set()
+        junctions = random.sample(slots, count)
+        for y, side in junctions:
+            count -= 1
+            length = random.randint(max(1, len(ids)-4*count), min(4, len(ids)-count))
+            previous = spine[y]
+            for x in range(1, length+1):
+                # A tip can turn north if it cannot block a later branch.
+                bend = (x == length and x > 1 and (y+1, side) not in junctions
+                        and (previous[0], y+1) not in cells and random.random() < .5)
+                node = place(previous[0], y+1) if bend else place(side*x, y)
+                connect(previous, node)
+                previous = node
+            self.ends.add(cells[previous])
         for room in self.rooms.values():
             make_room(room, room.number == self.last and self.run.round % 5 == 0)
+
+    def secrets(self, enemy):
+        candidates = [i for i, room in self.rooms.items() if not room.hall and i != self.last]
+        selected = []
+        for index in range(random.randint(1, 3)):
+            ends = [i for i in candidates if i in self.ends]
+            merchant = self.run.round == 1 and index == 0
+            pool = ends if ends and (merchant or random.random() < .8) else candidates
+            num = random.choice(pool)
+            candidates.remove(num)
+            selected.append(vault.Vault(self, enemy, num, merchant))
+        return selected
 
     def __init__(self, r, enemy, count=None, branch=None, start_hall=None):
         self.run = r
@@ -369,6 +437,7 @@ class Chambers:
         self.doors = []
         self.lapiz = set()
         self.pairs = {}
+        self.ends = set()
         n = count or random.randint(12, 20)
         ids = list(range(2, n + 1))
         random.shuffle(ids)
@@ -435,6 +504,7 @@ class Chambers:
             if (
                 room.layer > 0
                 and room.number != self.last
+                and room.number not in self.ends
                 and room.bounds.w == 21
                 and not any(other.hall for other in self.rooms.values())
                 and random.random() < 0.45
@@ -442,7 +512,11 @@ class Chambers:
                 corridor(room)
             else:
                 shape(room)
-        self.vault = vault.Vault(self, enemy)
+                if self.ends:
+                    contour(room)
+        self.vaults = self.secrets(enemy) if self.ends else [vault.Vault(self, enemy)]
+        self.vault = self.vaults[0]
+        self.secret_tiles = set().union(*(v.inside for v in self.vaults))
         if (
             split
             and not any(room.hall for room in self.rooms.values())
@@ -464,6 +538,11 @@ class Chambers:
                             room.thresholds.add(m)
                             room.floor.add(m)
                             room.boxes.discard(m)
+            if room.hall:
+                # Side entrances meet the open lower aisle below the shrine.
+                for z in room.thresholds:
+                    if z.real in (room.bounds.left, room.bounds.right-1) and z.imag > room.bounds.centery:
+                        room.floor.update(complex(z.real, y) for y in range(int(z.imag), room.bounds.bottom))
         spawn = self.rooms[1]
         for x in (6, 8, 10, 12):
             z = complex(x, self.height - 3)
@@ -481,6 +560,8 @@ class Chambers:
                 altar = {center+x+y*1j for x in (-1, 0, 1) for y in (-1, 0, 1)}
                 room.floor.update(altar)
                 room.boxes.difference_update(altar)
+                if self.ends:
+                    carve(room)
         # Pair existing adjacent cells without blocking any extra paths.
         for room in self.rooms.values():
             for z in sorted(room.boxes, key=lambda z: (z.imag, z.real)):
@@ -493,11 +574,15 @@ class Chambers:
                     self.pairs[z + 1] = z
         # A shrine, a mimic or a returning boss uses the round's mini-boss slot.
         available = r.defeated
-        if any(room.hall for room in self.rooms.values()):
-            self.vault.mimic = False
+        used = any(room.hall for room in self.rooms.values())
+        if used:
             available = ()
-        elif getattr(self.vault, "mimic", False):
-            available = ()
+        for secret in self.vaults:
+            if used:
+                secret.mimic = False
+            elif getattr(secret, "mimic", False):
+                used = True
+                available = ()
         self.enemy = enemy
         for room in self.rooms.values():
             if not room.hall:
@@ -536,7 +621,7 @@ class Chambers:
         r.g.crates.update(room.boxes)
         r.torches.extend(room.lamps)
         r.foes.extend(room.guards)
-        if r.round == 1 and num == self.last:
+        if r.round == 1 and num == self.vault.room:
             self.vault.breach(self.vault.door)
         for door in self.doors:
             if door.targets and self.exposed(door) and not self.pending(door):
@@ -557,7 +642,7 @@ class Chambers:
             if options:
                 self.open_room(self.pending(random.choice(options))[0])
             elif num != 1:
-                # A loop can reach a hall after both its neighbors are open.
+                # A terminal hall has no guard to drop a replacement key.
                 self.keys += 1
 
     def reinforce(self, living):
@@ -629,11 +714,12 @@ class Chambers:
 
     def process(self, living):
         r = self.run
-        self.vault.tick(living, r.delta)
-        if r.g.mode == "Shop":
-            return
+        for secret in self.vaults:
+            secret.tick(living, r.delta)
+            if r.g.mode == "Shop":
+                return
         vault.collect(r, living)
-        if self.vault.state == "fight":
+        if any(v.state == "fight" for v in self.vaults):
             return
         for num in self.order:
             shrine = self.rooms[num].shrine
@@ -759,7 +845,10 @@ class Chambers:
                 border_radius=5,
             )
             s.blit(im, im.get_rect(center=(x, y)))
-        self.vault.paint(s, xy, font)
+        for secret in self.vaults:
+            if secret.state != "absent" and self.rooms[secret.room].opened:
+                secret.paint(s, xy, font)
+        vault.paint_rewards(self.run, s, xy, font)
         for e in r.foes:
             if getattr(e, "key", False):
                 key_icon(s, *xy(e.pos - (2.1j if e.big else 1.08j)))

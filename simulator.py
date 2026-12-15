@@ -108,7 +108,8 @@ class Lab:
             label("Blue    Hall", 863, 254, "#8bc4ff")
             label("Tan      Crates", 863, 287, "#dfae79")
             label("Lilac   Secret", 863, 320, "#d5a5ff")
-            label(self.map.vault.kind, 863, 347, MUTED)
+            for i, secret in enumerate(self.map.vaults):
+                label(f"{secret.room}   {secret.kind}", 863, 345+i*19, MUTED, 19)
             label("Room details", 863, 410, GOLD)
             rect = self.image.get_rect(center=(428, 380))
             x, y = pg.mouse.get_pos()
@@ -119,6 +120,9 @@ class Lab:
                     label(f"Room {room.number}", 863, 442)
                     label("Hall" if room.hall else room.style, 863, 474, MINT)
                     label(room.layout, 863, 570, GOLD)
+                    label(room.profile, 863, 602, MUTED)
+                    if room.number in self.map.ends:
+                        label("Dead end", 863, 634, MINT)
                     label(f"Threat   {room.budget}", 863, 506, MUTED)
                     label(f"Enemies   {len(room.guards)+len(room.pending)}", 863, 538, MUTED)
                     break
@@ -181,7 +185,7 @@ def overview(m):
         color = MINT if i == 1 else "#ff8585" if i == m.last else "#8bc4ff" if room.hall else "#62637a"
         paint(room.floor, color)
         paint(room.boxes, "#dfae79")
-    paint(m.vault.inside, "#d5a5ff")
+    paint(m.secret_tiles, "#d5a5ff")
     for door in m.doors:
         paint(door.tiles, GOLD)
     return image

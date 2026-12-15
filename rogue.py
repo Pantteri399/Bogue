@@ -363,7 +363,8 @@ class Ascent(Build):
                 m = z + d * j
                 if m not in self.g.floor:
                     if j <= r and not self.dimension:
-                        self.map.vault.breach(m)
+                        for secret in self.map.vaults:
+                            secret.breach(m)
                     break
                 limit = r + ranks["Pierce"] - left
                 if j > limit:
@@ -572,7 +573,7 @@ class Ascent(Build):
         distance = abs(diff)
         if e.rally and (e.rally.hp <= 0 or abs(e.rally.pos - e.pos) < 2.3):
             e.rally = None
-        if not self.dimension and self.map.vault.state == "fight" and e.kind != "Mimic":
+        if not self.dimension and any(v.state == "fight" for v in self.map.vaults) and e.kind != "Mimic":
             return
         if (
             not (
@@ -610,7 +611,9 @@ class Ascent(Build):
         if self.dimension and e.kind == echo.GUARD:
             return echo.sentry(self, e, target, dt)
         if e.kind == "Mimic":
-            self.map.vault.attack(e, diff, dt)
+            for secret in self.map.vaults:
+                if secret.boss is e:
+                    secret.attack(e, diff, dt)
             return
         if e.kind == ritual.KIND:
             ritual.attack(self, e, dt)
@@ -847,7 +850,7 @@ class Ascent(Build):
                     and self.round == encounters.BOSSES[e.kind][0]
                 ):
                     self.defeated.add(e.kind)
-                if e.kind in ("Shield Skeleton", "Skeleton") and not e.reborn and cell(e.pos) not in self.map.vault.inside:
+                if e.kind in ("Shield Skeleton", "Skeleton") and not e.reborn and cell(e.pos) not in self.map.secret_tiles:
                     self.graves.add(cell(e.pos))
                 if e.reborn:
                     continue

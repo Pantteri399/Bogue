@@ -461,10 +461,11 @@ def action(r, p, dt, down):
         p.sprint = 3 + b.holy
         if b.holy:
             p.guard = max(p.guard, 1)
-        v = r.map.vault
-        if v.state == "hidden":
+        hidden = [v for v in r.map.vaults if v.state == "hidden"]
+        if hidden:
+            v = min(hidden, key=lambda secret: abs(secret.door-p.pos))
             v.revealed = True
-            r.hint, r.hint_time = f"{v.kind} / left wall, first room", 3
+            r.hint, r.hint_time = f"{v.kind} / left wall, room {v.room}", 3
         radius = 3
     elif b.job == "Alchemist":
         p.cool = 6

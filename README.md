@@ -50,7 +50,7 @@ Bogue starts fullscreen with a 16:9 layout. Press F11 to toggle windowed mode. O
 
 ## Test Lab
 
-Double-click **Test Lab.bat** on Windows or run `python simulator.py` with the game dependencies installed. Pick a round (1–30) and difficulty, then press **Generate map**. Hover over rooms to inspect encounters. The preview assumes previous milestone bosses were defeated.
+Double-click **Test Lab.bat** on Windows or run `python simulator.py` with the game dependencies installed. Pick a round (1–30) and difficulty, then press **Generate map**. Hover over rooms to inspect encounters, shapes and dead ends. Lilac marks each secret and the legend lists its room number. The preview assumes previous milestone bosses were defeated.
 
 Select **Shop & stats** to preview merchant stock at any round. Pick a class, level and ascension. Click upgrades to increase their ranks or right-click to decrease them. Switching class keeps shared upgrades. **Generate shop** rerolls stock without changing the build. The lab runs separately from your game.
 
@@ -62,9 +62,9 @@ In Rogue, open **My Character** from pause or the shop to check damage per hit b
 
 Every party starts unbound. Choose a class after round 2 and shop after round 5. Left and Right set difficulty. Bring one to four local players. There are no bot teammates.
 
-Rounds contain 12 to 20 rooms. Round one always opens with a Merchant in the final room. Spokes and Orchard layouts add diagonal barricades and regularly spaced cover. Players cannot walk or dash through enemies. The route can go left, up or right. Blast through barricades and defeat the enemy marked with a gold key in each guarded room. Narrow halls are three tiles wide and automatically open a connected room. At a hallway fork, one wing opens at random. Walk over the key and approach a door to unlock it automatically. Closed rooms stay dark until opened. Keys are shared.
+Rounds contain 12 to 20 rooms. In round one, reaching a side branch’s dead end opens the Merchant there. Spokes and Orchard layouts add diagonal barricades and regularly spaced cover. Players cannot walk or dash through enemies. The route can go left, up or right. Blast through barricades and defeat the enemy marked with a gold key in each guarded room. Narrow halls are three tiles wide and automatically open a connected room. At a hallway fork, one wing opens at random. Walk over the key and approach a door to unlock it automatically. Closed rooms stay dark until opened. Keys are shared.
 
-The shortest route visits 4–9 rooms before the final room, including the starting room. One or two full-size side routes loop back to the main route. Explore them in either direction for more rewards. Crown, Crossroads, Labyrinth and Sanctum add new cover patterns. Gather all survivors at the final door with the last key to finish the round. The first four exits grant blessings. Every fifth exit opens the Forge.
+The shortest route visits 4–9 rooms before the final room, including the starting room. Side paths split off for 1–4 rooms and end without reconnecting. Backtrack through open doors to return. Oval, cross, diamond, hourglass and terraced rooms have passages carved from the doors to the center. Crown, Crossroads, Labyrinth and Sanctum add new cover patterns. Gather all survivors at the final door with the last key to finish the round. The first four exits grant blessings. Every fifth exit opens the Forge.
 
 ### Chest rewards
 
@@ -224,7 +224,7 @@ Wide timber crates occupy two adjacent tiles. A blast on either half breaks the 
 
 Galleries add lamps and lighter cover, nests have denser crates and cloisters have recessed edges. Webs and vents come from enemy attacks. Leave the warning ring before the attack lands.
 
-A cracked brick with a gold glint on the first room’s left wall marks a secret. Blast it open. The Scout can highlight it. After round one, a round rolls a 15% chance of the original vault and a further 25% chance of one of six optional rooms. Outside the Merchant, walk onto a labeled ring to claim a reward for your player. The first choice spends that room. None requires a key.
+Each round contains 1–3 secrets in separate rooms. Dead ends get priority and the final room never hosts a secret. Look for a cracked brick along the left wall and blast it open. The Scout highlights the nearest hidden entrance and identifies its room number. Outside the Merchant, walk onto a labeled ring to claim a reward for your player. The first choice spends that room. None requires a key.
 
 | Room | Reward or challenge |
 | --- | --- |
@@ -237,7 +237,7 @@ A cracked brick with a gold glint on the first room’s left wall marks a secret
 
 ### Original vault and Mimic
 
-Each round has a 15% chance of hiding a vault. Look for a cracked brick and blast it open. Safe chests use normal loot. The chance of a Mimic is 20% on Easy, 35% on Medium and 50% on Hard.
+A secret can contain a vault. Safe chests use normal loot. The chance of a Mimic is 20% on Easy, 35% on Medium and 50% on Hard.
 
 The Mimic pulls all surviving players into the vault and seals the entrance. Dodge the fan of damaging silver coins. Defeating it reopens the vault and awards 40 XP. Open the ruby chest for ruby rewards.
 

@@ -51,16 +51,35 @@ class Update(unittest.TestCase):
         m = self.r.map
         self.assertEqual(m.vault.state, "hidden")
         self.assertFalse(m.vault.inside & self.g.floor)
-        m.open_room(m.last)
+        self.assertIn(m.vault.room, m.ends)
+        m.open_room(m.vault.room)
         self.assertEqual(m.vault.state, "open")
         self.assertTrue(m.vault.inside <= self.g.floor)
-        self.assertFalse(m.vault.inside & m.rooms[m.last].floor)
+        self.assertFalse(m.vault.inside & m.rooms[m.vault.room].floor)
         self.assertTrue(self.r.fits(Enemy("Slime", 0), m.vault.center))
         self.assertEqual([encounters.threat(i, 3) for i in range(1, 6)], [10, 35, 85, 125, 150])
         for _ in range(10):
             group = encounters.plan(225, 6, "Rematch", [encounters.VORGRIM])
             self.assertEqual(group[0].kind, encounters.VORGRIM)
             self.assertNotEqual(group[0].rarity, "Gray")
+
+    def test_multiple_secrets(self):
+        r = self.r
+        for _ in range(10):
+            r.next_round()
+            if len(r.map.vaults) == 3:
+                break
+        self.assertEqual(len(r.map.vaults), 3)
+        r.job = "Scout"
+        for secret in r.map.vaults:
+            r.map.open_room(secret.room)
+            self.p.pos = secret.door+1
+            self.p.cool = 0
+            forge.action(r, self.p, .01, True)
+            self.assertTrue(secret.revealed)
+            r.blast(self.p.pos, 1)
+            self.assertEqual(secret.state, "open")
+            self.assertTrue(secret.inside <= self.g.floor)
 
     def test_foyer(self):
         from unittest.mock import patch
@@ -114,9 +133,9 @@ class Update(unittest.TestCase):
             r.round = 10
             r.next_round()
             m = r.map
-            count = int(getattr(m.vault, "mimic", False))
+            count = sum(v.mimic for v in m.vaults)
             for room in m.rooms.values():
-                self.assertFalse(room.floor & m.vault.inside)
+                self.assertFalse(room.floor & m.secret_tiles)
                 count += int(room.hall)
                 count += sum(e.kind in encounters.BOSSES and
                              (not hasattr(e, "family") or e is e.family[0])

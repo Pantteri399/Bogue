@@ -302,10 +302,11 @@ class Arena(unittest.TestCase):
             with patch("vault.random.random", return_value=0.1):
                 self.r.next_round()
             v = self.r.map.vault
+            self.r.map.open_room(v.room)
             v.kind = kind
             v.mimic = False
             v.breach(v.door)
-            self.p.pos = v.center - (0 if kind == "Vault" else 1.5j)
+            self.p.pos = v.center - (1j if len(v.options()) == 2 else 0)
             self.r.foes.clear()
             v.tick([self.p], 0.01)
             if kind == "Trial":

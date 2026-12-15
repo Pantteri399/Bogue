@@ -140,9 +140,12 @@ class AscentTests(unittest.TestCase):
         with patch("vault.random.random", return_value=0.1):
             r.next_round()
         v = r.map.vault
+        r.map.open_room(v.room)
+        v.mimic = True
         r.foes = []
         r.map.chests.clear()
         g.crates.discard(v.door + 1)
+        g.crates.discard(r.map.gate)
         p, q = g.players
         p.pos = v.door + 1
         g.drop(0)
@@ -163,8 +166,8 @@ class AscentTests(unittest.TestCase):
         self.assertEqual(v.state, "ruby")
         q.pos = v.center
         g.tick(0.02, {})
-        self.assertEqual(q.build.bag["Coin"], 20)
-        self.assertEqual(p.build.bag["Coin"], 0)
+        self.assertIn(q.build.bag["Coin"], range(20, 26))
+        self.assertEqual(p.build.bag["Coin"], q.build.bag["Coin"] / 4)
         self.assertTrue(r.relics[0][-1])
 
     def test_enemy_spacing(self):
