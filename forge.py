@@ -105,7 +105,12 @@ REQUIRES = {
 }
 
 
+PICKUP_UPGRADES = {"Compass", "Loot Magnet", "Far sight"}
+
+
 def eligible(b, name):
+    if name in PICKUP_UPGRADES and len(getattr(b.g, "players", ())) >= 2:
+        return False
     return name not in REQUIRES or b.ranks[REQUIRES[name]] > 0
 
 
@@ -113,10 +118,15 @@ def control(seat):
     return {"WASD": "E", "Arrows": "R Ctrl"}.get(seat, "X")
 
 
-CORE = [
-    ("Blast size", "+25% of base reach", 1, {"Point": 1}),
-    ("Capacity", "+1 active bomb", 1, {"Point": 1}),
+CHEST_UPGRADES = [
+    ("Blast size", "+25% of base reach", 5, {"Point": 1}),
+    ("Capacity", "+1 active bomb", 5, {"Point": 1}),
     ("Speed", "+10% movement speed", 1, {"Point": 1}),
+]
+CORE = CHEST_UPGRADES + [
+    ("Vitality", "+1 maximum HP", 1, {"Point": 1}),
+    ("Resilience", "+0.3s immunity after damage", 1, {"Point": 1}),
+    ("Shop refill", "Sold out? Add 2 common items", 1, {"Point": 1}),
 ]
 LOOT = [
     ("Blast guard", "Ignore player bomb damage", 1, {"Coin": 8, "Artifact": 1}),
@@ -208,10 +218,8 @@ def roll(b):
         b.offers = [(k, d, 1, {}) for k, d in CLASSES.items()]
         b.message = "Choose your class / passive and active skill"
     elif b.stage == "Shop":
-        core = [o for o in CORE if not b.ranks[o[0]]]
-        pool = [
-            o for o in LOOT + EXTRA.get(b.job, []) if b.ranks[o[0]] < o[2] and eligible(b, o[0])
-        ]
+        core = [o for o in CORE if b.ranks[o[0]] < o[2]]
+        pool = available_stock(b)
         common = [o for o in pool if o[0] not in RARE]
         rare = [o for o in pool if o[0] in RARE]
         random.shuffle(common)
@@ -221,12 +229,37 @@ def roll(b):
             common.insert(0, special)
         if rare and random.random() < 0.15:
             common.insert(1, random.choice(rare))
-        b.offers = core + common[:3]
+        b.offers = core
+        add_stock(b, common[:3], pool)
         b.message = "Ready to resume this round" if b.merchant else "Limited stock  /  New offers next round"
     b.choice = min(b.choice, len(b.offers))
 
 
+def available_stock(b):
+    return [o for o in LOOT + EXTRA.get(b.job, [])
+            if b.ranks[o[0]] < o[2] and eligible(b, o[0])]
+
+
+def add_stock(b, stock, pool):
+    b.offers.extend(stock)
+    # Keep visual previews independent of gameplay randomness.
+    b.preview = random.Random().sample(pool, min(12, len(pool)))
+    b.reveal_start = pg.time.get_ticks()
+    b.reveal_order = {item[0]: i for i, item in enumerate(stock)}
+
+
+def preview_item(b, name):
+    index = b.reveal_order.get(name)
+    if index is None:
+        return None
+    frame = (pg.time.get_ticks() - b.reveal_start) // 65
+    if frame < 8 + 2 * index:
+        return b.preview[(frame + 3 * index) % len(b.preview)]
+
+
 def price(b, name, cost):
+    if "Point" in cost:
+        return {"Point": cost["Point"] + sum(b.ranks.values())}
     return {k: math.ceil(v * 1.25 ** b.ranks[name]) for k, v in cost.items()}
 
 
@@ -251,7 +284,11 @@ def buy(b, i):
             return False
         b.bag.subtract(cost)
         b.ranks[name] += 1
-        b.offers.pop(i)
+        if "Point" not in cost or b.ranks[name] >= cap:
+            b.offers.pop(i)
+        if b.ranks["Shop refill"] and all("Point" in o[3] for o in b.offers):
+            pool = [o for o in available_stock(b) if o[0] not in RARE]
+            add_stock(b, random.sample(pool, min(2, len(pool))), pool)
         if b.merchant:
             player = next(p for p in b.g.players if p.build is b)
             b.apply(player)
@@ -757,6 +794,9 @@ def shop_command(g, b, key):
             else:
                 g.run.next_round()
     elif key == "buy":
+        if b.stage == "Shop" and preview_item(b, b.offers[b.choice][0]):
+            b.reveal_order.clear()
+            return
         buy(b, b.choice)
 
 
@@ -769,6 +809,10 @@ def shop_axes(g, moves):
         b.axis = axis
 
 
+def row_step(b):
+    return min(33, 232 // max(1, len(rows(b))))
+
+
 def shop_event(g, e, pads):
     if e.type == pg.MOUSEBUTTONDOWN and e.button == 1:
         for b, rect in panels(g):
@@ -776,8 +820,8 @@ def shop_event(g, e, pads):
                 y = e.pos[1] - rect.centery + 175
                 if abs(e.pos[0] - rect.centerx) > min(rect.w - 12, 1040) // 2 - 12:
                     return
-                index, offset = divmod(y - 80, 33)
-                if 0 <= index < len(rows(b)) and offset < 30:
+                index, offset = divmod(y - 80, row_step(b))
+                if 0 <= index < len(rows(b)) and offset < row_step(b) - 2:
                     b.choice = index
                     shop_command(g, b, "buy")
                 elif 314 <= y < 349:
@@ -826,7 +870,7 @@ MATERIALS = {"Coin": "#ffce55", "Bone": "#ffeacf", "Blood": "#ff6767",
 # Seven rows of seven pixels per badge, in catalogue order.
 BADGES = {"Crucifix": bytes.fromhex("08087f08080808")}
 for group, glyphs in [
-    (CORE, "492a1c771c2a49 06143e6b6b3e00 2412097f091224"),
+    (CORE, "492a1c771c2a49 06143e6b6b3e00 2412097f091224 00367f7f3e1c08 7f494949412214 3e41410741713e"),
     (
         LOOT,
         """
@@ -943,25 +987,31 @@ def workshop(g, text, box, surface):
             text("Waiting for the others. Confirm to return.", x, y + 195, 22)
             continue
         text(("Merchant  /  " if b.merchant else "") + b.message, x, y + 63, 21, tint)
+        step = row_step(b)
         for j, (name, desc, cap, cost) in enumerate(rows(b)):
             active = j == b.choice
-            yy = y + 80 + 33 * j
+            yy = y + 80 + step * j
+            preview = preview_item(b, name) if b.stage == "Shop" else None
+            if preview:
+                name, desc, cap, cost = preview
+                desc = "Rolling…"
             col = "#211c16" if active else "#ffedcf"
-            box(tint if active else "#4c4035", x - w // 2 + 12, yy, w - 24, 30, 7)
+            box(tint if active else "#4c4035", x - w // 2 + 12, yy, w - 24, step - 2, 7)
+            mid = yy + (step - 2) // 2
             left = x - w // 2 + 31
             if cost:
-                icon(surface, name, left, yy+15, 28)
+                icon(surface, name, left, mid, min(28, step - 3))
                 for k, (material, amount) in enumerate(price(b, name, cost).items()):
                     xx = x + w//2 - 35 - k*54
-                    icon(surface, material, xx-23, yy+15, 24)
-                    text(amount, xx, yy+15, 21, col)
+                    icon(surface, material, xx-23, mid, min(24, step - 3))
+                    text(amount, xx, mid, 21, col)
                 name += f" {b.ranks[name]}/{cap}"
             line = f"{name}  /  {desc}"
-            size = 24
+            size = min(24, step - 2)
             free = w - 42 - (32 + 54*len(cost) if cost else 0)
             while pg.font.Font(None, size).size(line)[0] > free:
                 size -= 1
-            text(line, x + (16 - 27*len(cost) if cost else 0), yy + 15, size, col)
+            text(line, x + (16 - 27*len(cost) if cost else 0), mid, size, col)
         if b.stage in ("Blessing", "Confirm") and b.blessings:
             text("Your blessings", x, y + 230, 22, tint)
             text("   /   ".join(sorted(b.blessings)), x, y + 257, 21)
@@ -982,7 +1032,7 @@ def guide_pages():
             (
                 name,
                 desc + (" / needs " + REQUIRES[name] if name in REQUIRES else ""),
-                " + ".join(f"{n} {k}" for k, n in cost.items()),
+                "1 + owned ranks" if "Point" in cost else " + ".join(f"{n} {k}" for k, n in cost.items()),
                 str(cap),
             )
             for name, desc, cap, cost in pool

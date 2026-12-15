@@ -252,10 +252,10 @@ class Lab:
                    lambda n=name, c=cap: self.rank(n, c, -1))
         label("FORGE   /   CURRENT STOCK", 556, 150, GOLD)
         for i, (name, desc, _, cost) in enumerate(b.offers):
-            y = 185 + i*48
+            y = 180 + i*34
             label(name, 556, y)
             label(" + ".join(f"{v} {k}" for k, v in forge.price(b, name, cost).items()), 825, y, MINT, 20)
-            label(desc, 556, y+20, MUTED, 19)
+            label(desc, 556, y+16, MUTED, 18)
         p = bogue.Player(0)
         b.apply(p)
         run = SimpleNamespace(threat=encounters.threat(self.number, self.difficulty))

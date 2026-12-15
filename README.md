@@ -321,11 +321,14 @@ The Forge opens after rounds 5, 10, 15 and every fifth round thereafter. Each pl
 
 ### Core shop
 
-Spend one upgrade point per choice. Blast size adds 25% of base reach, Capacity adds one active bomb and Speed adds 10% movement speed. Each purchase removes that row for the rest of your run. Nothing replaces it. You can buy all three in one visit. Only these upgrades cost points, and chests can grant these upgrades directly.
+Point upgrades cost 1 point plus 1 per upgrade rank you own, including loot and chest upgrades. Blast size adds 25% of base reach per rank and Capacity adds one active bomb per rank. Both cap at five ranks. Speed adds 10% movement speed, Vitality adds 1 base HP and Resilience adds 0.3 seconds of hit immunity. Chests can still grant the first rank of Blast size, Capacity or Speed.
+
+Shop refill adds two random common offers whenever you buy the last rotating item, while stock lasts. Fixed point upgrades can remain unbought. New stock cycles through previews. Selecting a rolling item reveals the stock without spending anything. Far sight, Compass and Loot Magnet only appear in solo play.
+
 
 ### Loot shop
 
-Each player gets up to three offers plus available core upgrades. Bought slots stay empty until the next shop. Each shop has a 15% chance to include a rare offer if eligible.
+Each player gets up to three offers plus available core upgrades. Without Shop refill, bought loot slots stay empty until the next shop. Each shop has a 15% chance to include a rare offer if eligible.
 
 Restock grants one refresh. Use the reroll control or click the footer to spend it.
 

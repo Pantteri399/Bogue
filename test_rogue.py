@@ -120,9 +120,10 @@ class AscentTests(unittest.TestCase):
         )
         self.assertTrue(r.builds[3].job)
         self.assertIsNone(r.builds[2].job)
-        r.builds[1].bag["Point"] = 1
+        r.builds[1].bag["Point"] = 2  # Includes the starting Blast guard rank.
         self.assertTrue(r.builds[1].buy(1))
-        self.assertNotIn("Capacity", [o[0] for o in r.builds[1].offers])
+        self.assertEqual(r.builds[1].ranks["Capacity"], 1)
+        self.assertIn("Capacity", [o[0] for o in r.builds[1].offers])
         self.assertIn("Capacity", [o[0] for o in r.builds[3].offers])
         for b in r.builds:
             self.assertEqual(g.mode, "Shop")
@@ -412,25 +413,21 @@ class AscentTests(unittest.TestCase):
         forge.begin(r, 5)
         self.assertEqual(r.stage, "Shop")
         self.assertEqual(r.job, "Demolitionist")
-        r.bag.update(Point=100, Coin=500, Blood=100, Bone=100)
-        self.assertEqual(r.offers[:3], forge.CORE)
-        self.assertEqual(len(r.offers), 6)
-        first, *others = r.offers[3:]
-        self.assertTrue(r.buy(3))
-        self.assertNotEqual(first, r.offers[3])
-        self.assertEqual(others, r.offers[4:])
-        for i in range(100):
-            if not r.offers:
-                break
-            self.assertTrue(r.buy(0))
-        self.assertEqual(r.offers, [])
-        for name, _, cap, _ in forge.BASE:
+        r.bag.update(Point=200, Coin=500, Blood=100, Bone=100, Artifact=10)
+        n = len(forge.CORE)
+        self.assertEqual(r.offers[:n], forge.CORE)
+        self.assertEqual(len(r.offers), n + 3)
+        first, *others = r.offers[n:]
+        self.assertTrue(r.buy(n))
+        self.assertNotIn(first, r.offers)
+        self.assertEqual(others, r.offers[n:])
+        for name, _, cap, _ in forge.CORE:
+            for _ in range(cap):
+                self.assertTrue(r.buy(0))
             self.assertEqual(r.ranks[name], cap)
         r.next_round()
         p = g.players[0]
-        self.assertEqual(
-            (p.radius, p.capacity), (1.75, 2)
-        )
+        self.assertEqual((p.radius, p.capacity), (2.75, 6))
         hp = p.hp
         g.fire[p.pos] = 0.38
         g.tick(0.01, {})

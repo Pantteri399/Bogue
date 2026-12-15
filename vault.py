@@ -32,7 +32,7 @@ def toss(run, z, ruby=False, *, lapiz=False, bonus=1, golden=False):
             rewards[item] = min(count, budget // cost)
             budget -= cost * rewards[item]
     # Spend spare budget on core rewards, never on rare shop upgrades.
-    pool = [o[0] for o in forge.CORE if not ranks[o[0]]]
+    pool = [o[0] for o in forge.CHEST_UPGRADES if not ranks[o[0]]]
     random.shuffle(pool)
     for name in pool[:budget // 6]:
         rewards[name] = 1
@@ -41,7 +41,7 @@ def toss(run, z, ruby=False, *, lapiz=False, bonus=1, golden=False):
         amount = encounters.loot_count(count * multiplier, run.g.level)
         if name == "Coin":
             amount = b.credit_coins(amount * bonus * (2 if golden else 1))
-        elif any(o[0] == name for o in forge.CORE):
+        elif any(o[0] == name for o in forge.CHEST_UPGRADES):
             ranks[name] += 1
             amount = 1
         else:

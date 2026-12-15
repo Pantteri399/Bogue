@@ -298,6 +298,16 @@ def ground(m, s, xy):
         pg.draw.circle(s, "#ffe686", xy(z), round(99*(1-left)), 3)
 
 
+def threat_label(run):
+    label = f"Base threat {run.threat:,}"
+    if not run.dimension:
+        for p in run.alive():
+            room = run.map.tiles.get(cell(p.pos))
+            if room and not room.hall and not room.rules.done:
+                return f"{label} ({room.budget:,})"
+    return label
+
+
 def overlay(m, s, xy, font):
     party = m.run.alive()
     for z in m.bars:
@@ -324,7 +334,7 @@ def overlay(m, s, xy, font):
     room = next((room for room in rooms if room and not room.hall and not room.rules.done), None)
     if room:
         rules = room.rules
-        parts = [f"Depth {rules.depth}", rules.kind, f"Threat {room.budget:,}", *rules.mods]
+        parts = [f"Depth {rules.depth}", *rules.mods]
         if rules.kind == "Survival":
             parts.append(f"{max(0,math.ceil(30-rules.elapsed))}s")
         im = font(23).render("   /   ".join(parts), True, DANGER[rules.danger], "#191521")

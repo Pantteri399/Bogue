@@ -207,6 +207,7 @@ class Build:
             + (self.job == "Warden")
             + self.ranks["Bulwark"]
             + self.ranks["Heart iron"]
+            + self.ranks["Vitality"]
             + 3 * self.blessings.count("Vigor")
         )
         points = self.level - 1  # Earned points, including those already spent.
@@ -416,7 +417,7 @@ class Ascent(Build):
                 p.revive = 0
             p.alive = p.hp > 0
             p.immune = (
-                1.35 + 0.5 * p.build.ranks["Grace"] + 0.25 * p.build.ranks["Plating"]
+                1.35 + 0.3 * p.build.ranks["Resilience"] + 0.5 * p.build.ranks["Grace"] + 0.25 * p.build.ranks["Plating"]
             )
             self.g.sound(165)
 

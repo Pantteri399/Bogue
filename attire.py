@@ -338,6 +338,17 @@ class Outfit:
                 2 * self.k,
             )
 
+        for i in range(a["Blast size"]):
+            self.gem(-12, 4 + 3*i, RED, 1)
+        for i in range(a["Capacity"]):
+            self.gem(12, 4 + 3*i, ICE, 1)
+        if a["Vitality"]:
+            self.gem(-7, 5, GREEN, 2)
+        if a["Resilience"]:
+            self.gem(7, 5, PURPLE, 2)
+        if a["Shop refill"]:
+            self.gem(0, 19, GOLD, 2)
+
     def insignia(self):
         # Permanent class fittings attach to the class silhouette.
         a = self.b.ranks

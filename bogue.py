@@ -993,7 +993,7 @@ def draw(s, g, pads):
     text("BOGUE", 122, 32, 57, GOLD)
     text(
         (
-            f"ROGUE    /    Base threat {g.run.threat:,}"
+            f"ROGUE    /    {trials.threat_label(g.run)}"
             if g.run
             else "T H E    O L D    Q U A R R Y"
         ),
