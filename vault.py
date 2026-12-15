@@ -59,6 +59,11 @@ def toss(run, z, ruby=False, *, lapiz=False, bonus=1, golden=False):
                 if ally is not b:
                     ally.bag[name] += amount / 4
         summary.append(f"+{amount:g} {name}")
+    # Independent bonus, one whole point regardless of loot multipliers.
+    point_chance = 30 if ruby else 20 if lapiz else 10
+    if random.randrange(100) < point_chance:
+        b.credit_loot("Point", 1)
+        summary.append("+1 Point")
     previous = b.maxhp
     b.apply(player)
     player.hp = min(b.maxhp, player.hp + b.maxhp - previous)
