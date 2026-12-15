@@ -519,7 +519,7 @@ def sections(title):
     if title == "Rooms":
         return {"Rooms 1": GUIDE[title][:6], "Rooms 2": GUIDE[title][6:12],
                 "Modifiers": GUIDE[title][12:]}
-    if title == "Loot":
+    if title in ("Loot", "Rarity"):
         return {f"{i+1} - {min(i+6,len(GUIDE[title]))}": GUIDE[title][i:i+6]
                 for i in range(0,len(GUIDE[title]),6)}
     return {title: GUIDE[title]}

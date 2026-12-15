@@ -91,7 +91,7 @@ class Vault:
             "Vault"
             if roll < 0.15
             else (
-                random.choice(("Treasury", "Shrine", "Cache", "Archive", "Trial", "Merchant"))
+                random.choice(("Treasury", "Shrine", "Cache", "Archive", "Trial"))
                 if roll < 0.4
                 else "None"
             )

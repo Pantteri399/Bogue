@@ -83,8 +83,8 @@ class Enemy:
 
     def __post_init__(self):
         self.spawn_rarity = self.rarity
-        tiers = tuple(encounters.RARITIES)
-        if "Champion" in self.modifier and self.rarity != tiers[-1]:
+        tiers = encounters.TIERS
+        if "Champion" in self.modifier and self.rarity in tiers[:-1]:
             self.rarity = tiers[tiers.index(self.rarity) + 1]
         self.attack_rate = encounters.attack_rate(self.rarity)
         self.stats = encounters.RARITIES[self.rarity]
@@ -1122,12 +1122,11 @@ class Ascent(Build):
                     s, "#dcffa5", xy(z - (0.28 + 0.28j) * rad / 60), rad // 5
                 )
                 continue
-            if source and source.kind == echo.BOSS:
-                pg.draw.circle(s, "#aa72f2", xy(z), 15)
-                pg.draw.circle(s, "#100923", xy(z), 11)
-                continue
-            if source and source.kind in (ritual.KIND, encounters.VORGRIM):
-                if source.kind == encounters.VORGRIM and source.phase >= 3:
+            kind = source.kind if source else None
+            if kind == "Skeleton":
+                bone(s, *xy(z), self.elapsed * 10)
+            elif kind == encounters.VORGRIM:
+                if source.phase >= 3:
                     pg.draw.circle(s, "#ea4026", xy(z), 19)
                 for offset, radius, col in (
                     (0.07, 8, "#cc462b"),
@@ -1135,10 +1134,8 @@ class Ascent(Build):
                     (0, 8, "#fff398"),
                 ):
                     pg.draw.circle(s, col, xy(z - offset * v), radius)
-            elif source and source.kind == "Wisp":
-                heraldry.ring(s, xy(z), 10, "#8af9ff")
             else:
-                bone(s, *xy(z), self.elapsed * 10)
+                heraldry.projectile(s, xy(z), kind, v)
 
         def arc(z, d, color, width):
             x, y = xy(z)
@@ -1383,6 +1380,9 @@ def boss_bars(s, run, font):
     ]
     for index, e in enumerate(active):
         title, color = encounters.TITLES[e.kind]
+        if e.kind in encounters.BOSSES:
+            color = e.stats.color
+            title += f"  /  {e.rarity}"
         y = 5 + index * 46
         now = run.elapsed
         last = e.phase == encounters.LAST_STAND

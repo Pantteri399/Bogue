@@ -1,6 +1,7 @@
 """Paint Rogue tells at the same world coordinates used for combat."""
 
 import math
+from functools import lru_cache
 import pygame as pg
 import encounters as enc
 import ritual
@@ -303,3 +304,52 @@ def stripes(canvas, e):
     for x in range(-320, 320, 18):
         pg.draw.line(bands, (0, 0, 0, 0), (x, 0), (x + 320, 320), 10)
     canvas.blit(bands, (0, 0))
+
+
+# Pixel art faces right. Each row uses shadow, body and highlight inks.
+SHOT_ART = {
+    "Bat": ("#b58aff", "..2...2../...2...2./.2..2...2/..3.3...3/..3.3...3/..3.3...3/.2..2...2/...2...2./..2...2.."),
+    "Spider": ("#b4ef41", "........./....222../.2.23332./..2232222/122222222/..2211222/...21112./....222../........."),
+    "Charger": ("#ffec48", "......22./.....232./....232../...232.../..2333322/.....232./....232../...232.../..22....."),
+    "Shield Skeleton": ("#83b1d3", "..33333../.3222223./.3213123./.3233323./.3213123./.3213123./..32223../...323.../....3...."),
+    "Necromancer": ("#54efaa", "..2...2../.232.232./.2233322./.2322232./.2112112./.2112112./..22222../..23132../..2.2.2.."),
+    "Pack Howler": ("#f3a268", ".22...22./.232.232./.2333332./.2212122./.2322232./..22122../..23132../...313.../....2...."),
+    "Big Demon": ("#ff573e", ".2......./..22.22../..222332./.12233332/222331132/.12233332/..222332./..22.22../.2......."),
+    "Bone Emperor": ("#f1cb83", ".2..3..2./.3233323./.2333332./.2222222./.2112112./.2112112./..22222../..31313../..2.2.2.."),
+    "The Forgotten Knight": ("#86ceff", "..2....../..3....../..3..22../.2323332./323333333/.2322222./..3..22../..3....../..2......"),
+    "Dungeon Heart": ("#ff416c", "........./.222.222./233222332/232222222/222323222/.2322232./..22222../...222.../....2...."),
+    "The Abyss Lord": ("#26fbd1", "....2..../...212.../..21112../.2133312./211313112/.2133312./..21112../...212.../....2...."),
+    "Thamiel": ("#ffcf55", "....3..../.2..3..2./..23332../..31213../333232333/..31213../..23332../.2..3..2./....3...."),
+    "Wisp": ("#73f6ff", "....3..../....3..../...232.../..23332../333333333/..23332../...232.../....3..../....3...."),
+    "Orrin": ("#e99aff", "...222.../..23332../.2311122./.321....2/2311....2/.321....2/.2311122./..23332../...222..."),
+    "Slime King": ("#87d345", "........./....222../...23332./..2332222/.22222222/122221212/.22222222/..111111./........."),
+    "Spark": ("#fff1c4", "........./........./....2..../...232.../..23332../...232.../....2..../........./........."),
+}
+
+
+@lru_cache(maxsize=512)
+def shot_sprite(kind, angle):
+    color, pattern = SHOT_ART[kind]
+    tile = pg.Surface((33, 33), pg.SRCALPHA)
+    palette = {"1": "#231530", "2": color, "3": "#fffbea"}
+    for y, row in enumerate(pattern.split("/")):
+        for x, ink in enumerate(row):
+            if ink != ".":
+                tile.fill(palette[ink], (3 + 3*x, 3 + 3*y, 3, 3))
+    edge = pg.mask.from_surface(tile).to_surface(
+        setcolor="#130f20", unsetcolor=(0, 0, 0, 0))
+    sprite = pg.Surface(tile.get_size(), pg.SRCALPHA)
+    for offset in ((-2, 0), (2, 0), (0, -2), (0, 2)):
+        sprite.blit(edge, offset)
+    sprite.blit(tile, (0, 0))
+    return pg.transform.rotate(sprite, angle)
+
+
+def projectile(s, center, kind, velocity):
+    if kind not in SHOT_ART:
+        kind = "Spark"
+    angle = 0
+    if kind in ("Bat", "Spider", "Big Demon", "The Forgotten Knight", "Orrin", "Slime King"):
+        angle = -15 * round(math.degrees(math.atan2(velocity.imag, velocity.real)) / 15)
+    sprite = shot_sprite(kind, angle)
+    s.blit(sprite, sprite.get_rect(center=center))

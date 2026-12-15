@@ -1,6 +1,6 @@
 """Rogue encounter pricing and composition. No rendering or map dependencies."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import combinations
 import math
 import random
@@ -145,9 +145,17 @@ RARITIES = {
     "Purple": Rarity("#bf65ff", 5000, 1.7, 500, 3.5, 32),
     "Striped Blue": Rarity("#348dff", 25000, 1.8, 1000, 4, 64),
     "Striped Purple": Rarity("#531581", 125000, 1.9, 2000, 5, 128),
+    "Dark": Rarity("#27243d", 625000, 2, 4000, 5.5, 256),
+    "Demonic": Rarity("#c41659", 3125000, 2.1, 8000, 6, 512),
 }
+# The Abyss Lord's palette is exclusive to its debut, outside normal promotions.
+TIERS = tuple(RARITIES)
+RARITIES["Abyss"] = replace(RARITIES["Striped Purple"], color="#074952")
 
 STRIPES = {
+    "Dark": "#acb4cf",
+    "Demonic": "#ffbb38",
+    "Abyss": "#31ffcd",
     "Striped Blue": "#08090f",
     "Striped Purple": "#ff203b",
 }
@@ -218,7 +226,8 @@ def first_round(kind, level):
 
 
 def attack_rate(rarity):
-    return 1 + tuple(RARITIES).index(rarity) / 10
+    tier = "Striped Purple" if rarity == "Abyss" else rarity
+    return 1 + TIERS.index(tier) / 10
 
 
 def roster(budget, number, previous=()):
@@ -242,7 +251,7 @@ def roster(budget, number, previous=()):
 
 
 def plan(budget, number, style, defeated=(), level=0, previous=(), limit=3):
-    tiers = tuple(RARITIES) if level == 3 else tuple(RARITIES)[:-1]
+    tiers = TIERS if level == 3 else TIERS[:-1]
 
     def palette(mod):
         # Champion pays its modifier cost on the original tier.

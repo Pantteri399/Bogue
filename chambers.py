@@ -164,10 +164,11 @@ def populate(room, enemy, number, boss, defeated=(), level=0, previous=()):
         room.style = "Rematch"
     if boss:
         kind = encounters.milestone(number)
-        if number == 5:
-            rarity = "Red"
+        fixed = {5: "Red", 10: "Orange", 20: "Blue", 25: "Purple", 30: "Abyss"}
+        if number in fixed:
+            rarity = fixed[number]
         else:
-            for rarity in reversed(encounters.RARITIES):
+            for rarity in reversed(encounters.TIERS):
                 if encounters.Spawn(kind, rarity).cost <= encounters.threat(number, level):
                     break
         boss_unit = enemy(
@@ -438,7 +439,7 @@ class Chambers:
         selected = []
         for index in range(random.randint(1, 3)):
             ends = [i for i in candidates if i in self.ends]
-            merchant = self.run.round == 1 and index == 0
+            merchant = index == 0
             pool = ends if ends and (merchant or random.random() < .8) else candidates
             num = random.choice(pool)
             candidates.remove(num)
@@ -537,7 +538,7 @@ class Chambers:
                     contour(room)
         if self.ends:
             trials.configure(self)
-        self.vaults = self.secrets(enemy) if self.ends else [vault.Vault(self, enemy)]
+        self.vaults = self.secrets(enemy) if self.ends else [vault.Vault(self, enemy, merchant=True)]
         self.vault = self.vaults[0]
         self.secret_tiles = set().union(*(v.inside for v in self.vaults))
         if (

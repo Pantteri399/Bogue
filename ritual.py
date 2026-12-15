@@ -28,6 +28,8 @@ def roll_rarity(threat):
         (200000, "Purple"),
         (400000, "Striped Blue"),
         (800000, "Striped Purple"),
+        (1600000, "Dark"),
+        (3200000, "Demonic"),
     )
     for (low, base), (high, better) in zip(tiers, tiers[1:]):
         if threat < high:
