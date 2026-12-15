@@ -29,7 +29,7 @@ class Rewards(unittest.TestCase):
         m.rewards()
         self.assertNotIn(z, m.chests)
         r.elapsed += .5
-        with patch("random.random", return_value=.05):
+        with patch("random.random", return_value=.04):
             m.rewards()
         self.assertIn(z, m.lapiz)
         self.assertEqual(m.chests[z], 1)

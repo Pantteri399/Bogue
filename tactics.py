@@ -46,7 +46,7 @@ def hit(e, damage, origin):
         e.cooldown = 2
     if e.cast == "Merge":
         return False
-    e.hp -= damage
+    e.hp -= damage * (.8 if getattr(e, "room_armor", False) else 1)
     if hasattr(e, "family"):
         for part in e.family:
             part.hp = e.hp

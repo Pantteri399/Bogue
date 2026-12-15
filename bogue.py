@@ -3,6 +3,7 @@ import attire, character
 import forge, dungeon
 import rogue, advanced, echo
 import encounters
+import trials
 import math
 import random
 from array import array
@@ -193,6 +194,8 @@ class Game:
         p = self.players[i]
         if self.run and (p.stunned or echo.enter(self.run, p)):
             return
+        if self.run and p.alive and not self.run.dimension and trials.sacrifice(self.run.map, p):
+            return
         active = sum(b[0] == i for b in self.bombs.values())
         if (
             p.alive
@@ -306,6 +309,7 @@ class Game:
                     z = center + off
                     if overlaps(dest, z) and (
                         z not in self.floor
+                        or (self.run and not self.run.dimension and z in self.run.map.ice)
                         or z in self.crates
                         or (z in self.bombs and not overlaps(p.pos, z))
                     ):
@@ -345,7 +349,8 @@ class Game:
 
         if p.dash_time:
             step = min(dt, p.dash_time)
-            self.walk(p, p.dash_direction * p.dash_range * step / DASH_DURATION)
+            distance = p.dash_range * (.65 if getattr(p, "gravity", False) else 1)
+            self.walk(p, p.dash_direction * distance * step / DASH_DURATION)
             p.dash_time -= step
             dt -= step
         if dt > 0:
@@ -458,6 +463,27 @@ def font(size):
 
 
 GUIDE = forge.guide_pages()
+GUIDE["Rooms"] = [
+    ("Cursed", "Move 30% slower until you clear the room.", "Movement", ""),
+    ("Blood", "Wounded foes deal up to double damage.", "Combat", ""),
+    ("Inferno", "Leave outlined tiles before the flames erupt.", "Fire", ""),
+    ("Frozen", "Slide on ice. Blue blocks melt after 2.5 seconds.", "Ice", ""),
+    ("Toxic", "Poison spreads from the marked tiles every 3 seconds.", "Poison", ""),
+    ("Darkness", "Each player lights a small area around them.", "Vision", ""),
+    ("Golden", "Fight 25% more threat for double chest coins.", "Reward", ""),
+    ("Arena", "Doors seal until all waves are defeated.", "Sealed", ""),
+    ("Graveyard", "Regular enemies rise once at half health.", "Revival", ""),
+    ("Elite", "The room favors fewer, higher-rarity enemies.", "Rarity", ""),
+    ("Survival", "Survive 30 seconds. New waves arrive every 6 seconds.", "Sealed", ""),
+    ("Sacrifice", "After looting, press Bomb at the altar to trade 1 HP.", "Extra chest", ""),
+    ("Frenzy", "Enemies attack 25% faster.", "Modifier", ""),
+    ("Armored", "Room enemies take 20% less damage from all sides.", "Modifier", ""),
+    ("Explosive", "Leave the red circle when an enemy falls.", "Modifier", ""),
+    ("Regeneration", "Enemies heal 1% of their maximum HP each second.", "Modifier", ""),
+    ("Swarm", "50% more enemies with 30% less health.", "Modifier", ""),
+    ("Gravity", "Dashes travel 35% less distance.", "Modifier", ""),
+    ("Reinforcements", "More enemies join halfway through the fight.", "Modifier", ""),
+]
 GUIDE_COLUMNS = 10
 TABS = [
     pg.Rect(26 + i % GUIDE_COLUMNS * 107, 99 + i // GUIDE_COLUMNS * 37, 102, 33)
@@ -480,6 +506,9 @@ def sections(title):
             result["Dash"] = GUIDE[title][6:9]
             result["Projectiles"] = GUIDE[title][9:]
         return result
+    if title == "Rooms":
+        return {"Rooms 1": GUIDE[title][:6], "Rooms 2": GUIDE[title][6:12],
+                "Modifiers": GUIDE[title][12:]}
     if title == "Loot":
         return {f"{i+1} - {min(i+6,len(GUIDE[title]))}": GUIDE[title][i:i+6]
                 for i in range(0,len(GUIDE[title]),6)}
@@ -540,6 +569,7 @@ def draw_guide(s, g, text):
         "Bosses": "Thamiel drops a Sacred Crucifix. Holy Ascension adds +1 bomb and skill damage per threat digit. See class tabs.",
         "Scout": "Dash throws a stone. Crucifix grants a javelin with +35% range and +50% damage.",
         "Loot": "Chests always give coins. Artifacts: 3% normal, 7% Lapiz, 12% ruby. Every fifth round doubles rewards.",
+        "Rooms": "Deeper rooms raise threat. Dead ends have a 45% Lapiz and 20% Ruby chance.",
         "Classic": "Break crates to find pickups for this round.",
     }
     text(
@@ -570,6 +600,8 @@ def draw_guide(s, g, text):
             s.blit(im, im.get_rect(midleft=(x, y)))
 
     headers = ("Name", "Effect", "Cost", "Max")
+    if title == "Rooms":
+        headers = ("Name", "Effect", "Type", "")
     if title in ("Rarity", "Auras"):
         headers = (
             "Name",
@@ -961,7 +993,7 @@ def draw(s, g, pads):
     text("BOGUE", 122, 32, 57, GOLD)
     text(
         (
-            f"ROGUE    /    Threat {g.run.threat:,}"
+            f"ROGUE    /    Base threat {g.run.threat:,}"
             if g.run
             else "T H E    O L D    Q U A R R Y"
         ),
@@ -1005,6 +1037,8 @@ def draw(s, g, pads):
 
     if g.run:
         advanced.ground(g.run, s, xy)
+        if not g.run.dimension:
+            trials.ground(g.run.map, s, xy)
     for z in g.crates:
         x, y = xy(z)
         variant = int(z.real + z.imag * W) % 17
@@ -1074,6 +1108,7 @@ def draw(s, g, pads):
         dungeon.lights(g.run, s, xy)
         if not g.run.dimension:
             g.run.map.paint(s, xy, font)
+            trials.overlay(g.run.map, s, xy, font)
         shake = g.run.shake * 8
         width = 882
         arena = pg.transform.smoothscale(s, (width, 630))

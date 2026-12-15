@@ -105,7 +105,12 @@ class EncounterTests(unittest.TestCase):
                     for e in room.guards
                     if not e.boss or (room.style == "Rematch" and e is room.guards[0])
                 )
-                self.assertEqual(total, enc.threat(number, g.level))
+                self.assertEqual(total, room.budget)
+                self.assertGreaterEqual(room.budget, enc.threat(number, g.level))
+                if room.rules.kind == "Survival":
+                    # Simulate the full timer, including its guaranteed key.
+                    room.rules.started = True
+                    room.rules.elapsed = 30
                 self.assertLessEqual(len(room.guards), room.cap)
             boss = next(e for e in r.foes if e.boss and e.room == r.map.last)
             self.assertEqual(boss.kind, enc.milestone(number))
@@ -118,7 +123,9 @@ class EncounterTests(unittest.TestCase):
                 for e in r.foes:
                     e.hp = 0
                 r.tick(0.01, {})
-                self.assertFalse(r.foes)
+                if r.foes:
+                    self.assertTrue(all(e.returned for e in r.foes))
+                    continue
                 if not any(room.pending for room in r.map.rooms.values()):
                     break
                 r.delta = 3

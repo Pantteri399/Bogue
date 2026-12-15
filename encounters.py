@@ -208,7 +208,27 @@ def attack_rate(rarity):
     return 1 + tuple(RARITIES).index(rarity) / 10
 
 
-def plan(budget, number, style, defeated=(), level=0):
+def roster(budget, number, previous=()):
+    """Limit each room to 1–3 kinds while retaining an exact budget solution."""
+    pool = [k for k, cost in BASE.items() if cost <= budget and unlock_round(k) <= number]
+    if not pool:
+        return []
+    size = random.randint(1, min(3, len(pool), budget))
+    if size == 1:
+        valid = [k for k in pool if budget % BASE[k] == 0]
+        return [random.choice([k for k in valid if k not in previous] or valid)]
+    cheap = [k for k in pool if BASE[k] == 1]
+    result = [random.choice([k for k in cheap if k not in previous] or cheap)]
+    while len(result) < size:
+        valid = [k for k in pool if k not in result and
+                 BASE[k] + sum(BASE[j] for j in result) <= budget]
+        if not valid:
+            break
+        result.append(random.choice([k for k in valid if k not in previous] or valid))
+    return result
+
+
+def plan(budget, number, style, defeated=(), level=0, previous=(), limit=3):
     tiers = tuple(RARITIES) if level == 3 else tuple(RARITIES)[:-1]
 
     def palette(mod):
@@ -240,9 +260,15 @@ def plan(budget, number, style, defeated=(), level=0):
             pick = random.choice([s for s in echoes if s.cost >= floor])
             group.append(pick)
             budget -= pick.cost
+    kinds = roster(budget, number, previous)[:limit-len(group)]
+    if style == "Champion" and budget >= 5 and not group:
+        # Keep five points available for a promoted opener.
+        kinds = [random.choice(("Demon", "Slime"))] + [
+            k for k in kinds if BASE[k] > 1 and BASE[k] <= (budget-5)//2
+        ][:limit-1]
     choices = [
         Spawn(k, rarity, m)
-        for k in BASE
+        for k in kinds
         if number >= unlock_round(k)
         for m in mods
         for rarity in palette(m)
@@ -250,10 +276,21 @@ def plan(budget, number, style, defeated=(), level=0):
     prices = [(s, s.cost) for s in choices if s.cost <= budget]
     share = {"Swarm": 18, "Waves": 12, "Elites": 1, "Champion": 1}.get(style, 5)
     target = budget / share
+    # Reserve one affordable spawn per selected kind, then spend the remainder.
+    required = sorted(kinds, key=BASE.get, reverse=True)
+    if style == "Champion" and not group and budget >= 5:
+        required = kinds.copy()
     while budget:
         pool = [(s, c) for s, c in prices if c <= budget]
+        if required:
+            kind = required.pop(0)
+            limit = budget - sum(BASE[k] for k in required)
+            pool = [(s,c) for s,c in pool if s.kind == kind and c <= limit]
         if style == "Champion" and not group:
             pool = [p for p in pool if "Champion" in p[0].modifier] or pool
+        elif style == "Elites":
+            best = max(tiers.index(s.rarity) for s,c in pool)
+            pool = [(s,c) for s,c in pool if tiers.index(s.rarity) == best]
         elif style == "Siege":
             pool = [
                 p for p in pool if p[0].kind in ("Skeleton", "Wisp", "Bombardier")

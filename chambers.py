@@ -10,6 +10,7 @@ import vault
 import ritual
 import advanced
 import encounters
+import trials
 
 GOLD = "#ffcf62"
 
@@ -39,6 +40,7 @@ class Room:
     profile: str = "Arena"
     ritual_start: float | None = None
     rewarded: bool = False
+    rules: trials.Rules = field(default_factory=trials.Rules)
     shrine: ritual.Shrine | None = None
 
 
@@ -135,6 +137,7 @@ def deploy(room, enemy, active, blocked, players, others=()):
         )
         if e.echo:
             encounters.scale_boss(e, room.round_number, room.level)
+        room.rules.adjust(e)
         batch.append(e)
         room.pending.pop(0)
         slots -= 1
@@ -142,13 +145,17 @@ def deploy(room, enemy, active, blocked, players, others=()):
     return batch
 
 
-def populate(room, enemy, number, boss, defeated=(), level=0):
+def populate(room, enemy, number, boss, defeated=(), level=0, previous=()):
     room.round_number, room.level = number, level
-    room.budget = encounters.threat(number, level)
+    rules = room.rules
+    room.budget = math.ceil(encounters.threat(number, level) * rules.scale)
+    if rules.kind == "Golden":
+        room.budget = math.ceil(room.budget * 1.25)
     room.cap = min(12, max(5, room.bounds.w * room.bounds.h // 40))
     room.style = random.choice(encounters.STYLES)
     if (
         defeated
+        and rules.kind == "Standard"
         and not boss
         and room.layer > 0
         and room.bounds.w == 21
@@ -160,7 +167,7 @@ def populate(room, enemy, number, boss, defeated=(), level=0):
         rarity = "Gray"
         if number > encounters.BOSSES[kind][0]:
             for rarity in reversed(encounters.RARITIES):
-                if encounters.Spawn(kind, rarity).cost <= room.budget:
+                if encounters.Spawn(kind, rarity).cost <= encounters.threat(number, level):
                     break
         boss_unit = enemy(
             kind,
@@ -181,8 +188,14 @@ def populate(room, enemy, number, boss, defeated=(), level=0):
         }.get(kind, "Demon")
         count = 0 if number in (5, 20) else 4 if number >= 25 else 2
         room.reserve = count * encounters.BASE[room.add]
+    if rules.kind == "Elite":
+        room.style = "Elites"
+    if rules.kind == "Survival":
+        room.style = "Waves"
     room.pending = encounters.plan(
-        room.budget - room.reserve, number, room.style, defeated, level
+        room.budget - room.reserve, number, room.style,
+        defeated if rules.kind == "Standard" and not boss else (), level, previous,
+        limit=2 if boss else 3,
     )
     if room.style == "Rematch" and room.pending[0].kind in encounters.BOSSES:
         spec = room.pending.pop(0)
@@ -201,6 +214,8 @@ def populate(room, enemy, number, boss, defeated=(), level=0):
             advanced.twins(room, rematch)
         for e in room.guards:
             room.boxes.difference_update({z for z in room.boxes if abs(z - e.pos) < 2})
+    rules.prepare(room)
+    room.budget += rules.swarm_cost
     starts = (
         [complex(x, room.bounds.bottom - 3) for x in (6, 8, 10, 12)]
         if room.number == 1
@@ -436,6 +451,11 @@ class Chambers:
         self.rooms = {}
         self.doors = []
         self.lapiz = set()
+        self.ruby = set()
+        self.ice = set()
+        self.bars = set()
+        self.bursts = []
+        self.sealed = None
         self.pairs = {}
         self.ends = set()
         n = count or random.randint(12, 20)
@@ -514,6 +534,8 @@ class Chambers:
                 shape(room)
                 if self.ends:
                     contour(room)
+        if self.ends:
+            trials.configure(self)
         self.vaults = self.secrets(enemy) if self.ends else [vault.Vault(self, enemy)]
         self.vault = self.vaults[0]
         self.secret_tiles = set().union(*(v.inside for v in self.vaults))
@@ -583,7 +605,9 @@ class Chambers:
             elif getattr(secret, "mimic", False):
                 used = True
                 available = ()
+        self.tiles = {z: room for room in self.rooms.values() for z in room.floor}
         self.enemy = enemy
+        previous = set()
         for room in self.rooms.values():
             if not room.hall:
                 populate(
@@ -592,8 +616,9 @@ class Chambers:
                     r.round,
                     room.number == self.last and r.round % 5 == 0,
                     available,
-                    r.g.level,
+                    r.g.level, previous,
                 )
+                previous = {e.kind for e in room.guards + room.pending}
                 if any(e.kind in encounters.BOSSES for e in room.guards + room.pending):
                     available = ()
         self.chests = {}
@@ -691,6 +716,17 @@ class Chambers:
     def ready(self, door):
         return self.keys > 0 and door.requires.issubset(self.order)
 
+    def spawn_chest(self, room):
+        z = complex(*room.bounds.center)
+        self.chests[z] = room.number
+        _, lapiz, ruby = room.rules.odds
+        roll = random.random()*100
+        if roll < ruby:
+            self.ruby.add(z)
+        elif roll < ruby + lapiz:
+            self.lapiz.add(z)
+        self.run.g.sound("forge")
+
     def rewards(self):
         r = self.run
         occupied = {e.room for e in r.foes if e.hp > 0}
@@ -698,19 +734,15 @@ class Chambers:
             room = self.rooms[num]
             if room.hall or room.rewarded:
                 continue
-            if room.pending or room.reserve or num in occupied:
+            if room.pending or room.reserve or room.rules.waiting() or num in occupied:
                 room.ritual_start = None
                 continue
             if room.ritual_start is None:
                 room.ritual_start = r.elapsed
             elif r.elapsed - room.ritual_start >= 1.5:
-                z = complex(*room.bounds.center)
-                self.chests[z] = num
-                if random.random() < .10:
-                    self.lapiz.add(z)
+                self.spawn_chest(room)
                 room.rewarded = True
                 room.ritual_start = None
-                r.g.sound("forge")
 
     def process(self, living):
         r = self.run
@@ -725,14 +757,18 @@ class Chambers:
             shrine = self.rooms[num].shrine
             if shrine and shrine.tick(r, living):
                 return
+        trials.tick(self, living)
         self.reinforce(living)
         self.rewards()
-        if r.locked:
+        if r.locked or self.sealed:
             return
         for z, num in list(self.chests.items()):
             if self.rooms[num].opened and any(abs(p.pos - z) < 0.85 for p in living):
                 del self.chests[z]
-                vault.toss(r, z, lapiz=z in self.lapiz)
+                rules = self.rooms[num].rules
+                vault.toss(r, z, ruby=z in self.ruby, lapiz=z in self.lapiz,
+                           bonus=rules.loot, golden=rules.kind == "Golden")
+                self.ruby.discard(z)
                 self.lapiz.discard(z)
         for door in self.doors:
             if not self.exposed(door) or not any(door.near(p) for p in living):
@@ -751,7 +787,8 @@ class Chambers:
             if pending:
                 self.keys -= 1
                 self.open_room(pending[0])
-                r.hint = f"Room {pending[0]} opened"
+                dest = self.rooms[pending[0]]
+                r.hint = f"Room {dest.number} / {dest.rules.kind}"
                 r.hint_time = 1.5
                 r.g.sound("forge")
                 return
@@ -786,6 +823,9 @@ class Chambers:
             if not self.rooms[num].opened:
                 continue
             x, y = xy(z)
+            if z in self.ruby:
+                vault.chest(s, x, y, True)
+                continue
             if z in self.lapiz:
                 pg.draw.rect(s, "#14367b", (x-29, y-24, 58, 48), border_radius=6)
                 pg.draw.rect(s, "#367deb", (x-26, y-21, 52, 18), border_radius=5)
@@ -824,6 +864,16 @@ class Chambers:
                 for dx in (-18, -6, 6, 18):
                     pg.draw.line(s, "#7e5744", (x + dx, y - 23), (x + dx, y + 23), 8)
             x, y = xy(door.center)
+            if pending:
+                dest = self.rooms[pending[0]]
+                danger = dest.rules.danger
+                title = font(24).render(f"{danger}  /  {dest.number}", True,
+                                        trials.DANGER[danger], "#191521")
+                # Keep the label readable as a doorway enters the camera.
+                if s.get_rect().inflate(60, 60).collidepoint(x, y):
+                    area = s.get_rect().inflate(-14, -14)
+                    pos = title.get_rect(center=(x, y-50 if y > 85 else y+54))
+                    s.blit(title, pos.clamp(area))
             msg = (
                 "EXIT"
                 if not pending

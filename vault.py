@@ -8,7 +8,7 @@ from tactics import cell
 import encounters
 
 
-def toss(run, z, ruby=False, *, lapiz=False):
+def toss(run, z, ruby=False, *, lapiz=False, bonus=1, golden=False):
     player = min((p for p in run.g.players if p.alive), key=lambda p: abs(p.pos-z))
     b = player.build
     ranks = b.ranks
@@ -40,12 +40,12 @@ def toss(run, z, ruby=False, *, lapiz=False):
     for name, count in rewards.items():
         amount = encounters.loot_count(count * multiplier, run.g.level)
         if name == "Coin":
-            amount = b.credit_coins(amount)
+            amount = b.credit_coins(amount * bonus * (2 if golden else 1))
         elif any(o[0] == name for o in forge.CORE):
             ranks[name] += 1
             amount = 1
         else:
-            amount = b.credit_loot(name, amount)
+            amount = b.credit_loot(name, amount * bonus)
             if name == "Artifact":
                 b.bag["Coin"] += math.ceil(amount * ranks["Prospector"])
         # Share the actual payout once, retaining fractional materials.

@@ -6,6 +6,7 @@ import forge
 import advanced
 import echo
 import chambers
+import trials
 import ritual
 import encounters
 import tactics
@@ -428,7 +429,7 @@ class Ascent(Build):
                 math.floor(z.imag - half + 0.5), math.floor(z.imag + half + 0.5) + 1
             ):
                 m = complex(x, y)
-                if m not in self.g.floor or (
+                if m not in self.g.floor or (not self.dimension and m in self.map.ice) or (
                     not e.big and e.kind not in ("Bat", "Wisp") and m in self.g.crates
                 ):
                     return False
@@ -556,7 +557,7 @@ class Ascent(Build):
 
         for p in self.alive():
             if inside(p.pos):
-                self.hurt(p, e.power if e.boss else 2 * e.stats.damage, e)
+                self.hurt(p, e.power if e.boss else 2 * e.power, e)
         for z in list(self.g.crates):
             if inside(z):
                 self.break_box(z)
@@ -676,7 +677,7 @@ class Ascent(Build):
                     self.g.sound(370)
             if not e.big and distance < 0.91:
                 if e.cooldown <= 0:
-                    self.hurt(target, e.stats.damage, e)
+                    self.hurt(target, e.power, e)
                     e.flash = 0.24
                     e.cooldown = 1.2
                 return
@@ -779,7 +780,7 @@ class Ascent(Build):
             for box in list(g.crates):
                 if abs(box - head) < 0.84:
                     self.break_box(box)
-        if not self.dimension:
+        if not self.dimension and not self.map.sealed:
             advanced.seal(self)
         tactics.fields(self, dt)
         living = self.alive()
@@ -801,6 +802,10 @@ class Ascent(Build):
             p.immune -= dt
             old = p.pos
             d = moves.get(g.seats[i], 0)
+            if not self.dimension:
+                d = trials.motion(self.map, p, d, dt)
+            else:
+                p.gravity = False
             p.guard -= dt
             p.chill -= dt
             p.sprint -= dt
@@ -834,6 +839,8 @@ class Ascent(Build):
                         blast.hits[id(e)] = e
                         e.immune = max(e.immune, g.time - blast.expires)
             if e.hp <= 0:
+                if not self.dimension and trials.death(self.map, e):
+                    continue
                 self.foes.remove(e)
                 if hasattr(e, "family") and e is not e.family[0]:
                     continue
@@ -864,7 +871,7 @@ class Ascent(Build):
                     room.reserve = 0
                 if not self.clear(cell(e.pos)):
                     e.pos = min(g.floor - g.crates, key=lambda m: abs(m - e.pos))
-                if getattr(e, "key", False) and not room.pending:
+                if getattr(e, "key", False) and not room.pending and not room.rules.waiting():
                     self.loot.append((e.pos, "Key"))
                     self.hint = "Key dropped!"
                     self.hint_time = 2

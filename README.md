@@ -50,7 +50,7 @@ Bogue starts fullscreen with a 16:9 layout. Press F11 to toggle windowed mode. O
 
 ## Test Lab
 
-Double-click **Test Lab.bat** on Windows or run `python simulator.py` with the game dependencies installed. Pick a round (1–30) and difficulty, then press **Generate map**. Hover over rooms to inspect encounters, shapes and dead ends. Lilac marks each secret and the legend lists its room number. The preview assumes previous milestone bosses were defeated.
+Double-click **Test Lab.bat** on Windows or run `python simulator.py` with the game dependencies installed. Pick a round (1–30) and difficulty, then press **Generate map**. Click a room to inspect its enemies, damage, HP, modifiers, chest odds and estimated coins. **Simulate 1,000 maps** runs the generator at the selected round and difficulty. It reports room counts, route lengths, threat and estimated clear-chest coins assuming full clears. Stop early to see a partial sample. Lilac marks each secret and the legend lists its room number. The preview assumes previous milestone bosses were defeated.
 
 Select **Shop & stats** to preview merchant stock at any round. Pick a class, level and ascension. Click upgrades to increase their ranks or right-click to decrease them. Switching class keeps shared upgrades. **Generate shop** rerolls stock without changing the build. The lab runs separately from your game.
 
@@ -68,7 +68,16 @@ The shortest route visits 4–9 rooms before the final room, including the start
 
 ### Chest rewards
 
-Clear a combat room, including reinforcements, to light the central altar. After 1.5 seconds a chest appears. It has a 10% chance to be Lapiz and is otherwise normal.
+Clear a combat room, including reinforcements, to light the central altar. After 1.5 seconds a chest appears. Chest quality increases with depth. A dead end uses the last row regardless of depth.
+
+| Depth | Normal | Lapiz | Ruby |
+| --- | --- | --- | --- |
+| 1–2 | 95% | 5% | 0% |
+| 3–4 | 85% | 14% | 1% |
+| 5–6 | 75% | 22% | 3% |
+| 7–8 | 65% | 30% | 5% |
+| 9+ | 55% | 35% | 10% |
+| Dead end | 35% | 45% | 20% |
 
 Walk onto a chest to collect its contents. Each other player also gets 25% of the coins and materials, including fractional shares. Only the opener receives upgrades. Every fifth round doubles quantities. Bosses have a 25% chance to leave a normal chest.
 
@@ -97,9 +106,27 @@ XP is credited on defeat. Each level gives one point. The first level costs 20 X
 
 ## Rogue threat and reinforcements
 
-The HUD shows the full threat budget for each combat room in the round. Hallways and secret vaults have separate rules. Each room buys its own group. A 5-threat room might buy one gray Skeleton, one red Demon or five gray Slimes.
+The entrance is depth 1. Each door adds a level, including sideways movement. The HUD shows base threat and the current room’s adjusted budget. Boss stats follow their own curve.
 
-Easy, Normal, Hard and Expert start at 1, 3, 5 and 25 threat. All four converge at 150 on round 5. After round 11, threat grows exponentially to 150,000 at round 30 and continues at that rate.
+| Depth | Threat | Regular HP | Regular damage |
+| --- | --- | --- | --- |
+| 1 | 100% | 100% | 100% |
+| 2 | 115% | 105% | 100% |
+| 3 | 130% | 110% | 105% |
+| 4 | 150% | 115% | 110% |
+| 5 | 175% | 120% | 115% |
+| 6 | 200% | 125% | 120% |
+| 7 | 230% | 130% | 125% |
+| 8 | 260% | 135% | 130% |
+| 9+ | 300% | 140% | 135% |
+
+The first through fourth rooms off the main route multiply threat by 1.10, 1.25, 1.45 and 1.70. Their chest coins and materials increase by 15%, 35%, 60% and 100%. Upgrades stay personal.
+
+Each combat room selects 1–3 enemy types. Scripted summons can add others. Doors show danger before entry. Eligible rooms after the entrance roll a 45% chance of a special type. Depths 3–4, 5–6, 7–8 and 9+ roll modifiers at 20%, 40%, 60% and 80% with caps of 1, 1, 2 and 3. See **Field Guide → Rooms** for effects and controls.
+
+The threat table below shows base values. Hallways and secret vaults have separate rules. Each room buys its own group. A 5-threat room might buy one gray Skeleton, one red Demon or five gray Slimes.
+
+Easy, Normal, Hard and Expert start at 1, 3, 5 and 10 threat. All four converge at 150 on round 5. After round 11, threat grows exponentially to 150,000 at round 30 and continues at that rate.
 
 | Round | Threat | Round | Threat | Round | Threat |
 | ---: | ---: | ---: | ---: | ---: | ---: |

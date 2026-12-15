@@ -165,10 +165,12 @@ class AscentTests(unittest.TestCase):
         self.assertIn(v.door, g.floor)
         self.assertEqual(v.state, "ruby")
         q.pos = v.center
+        before = [player.build.bag["Coin"] for player in (p, q)]
         g.tick(0.02, {})
-        self.assertIn(q.build.bag["Coin"], range(20, 26))
-        self.assertEqual(p.build.bag["Coin"], q.build.bag["Coin"] / 4)
-        self.assertTrue(r.relics[0][-1])
+        coins = q.build.bag["Coin"] - before[1]
+        self.assertIn(coins, range(20, 26))
+        self.assertEqual(p.build.bag["Coin"] - before[0], coins / 4)
+        self.assertTrue(r.relics[-1][-1])
 
     def test_enemy_spacing(self):
         g = start()
@@ -381,6 +383,10 @@ class AscentTests(unittest.TestCase):
             for num in r.map.rooms:
                 r.map.open_room(num)
             r.foes.clear()
+            # This test skips combat to exercise the round transition.
+            final = r.map.rooms[r.map.last]
+            final.pending.clear()
+            final.rules.done = True
             g.players[0].pos = r.map.exit.tiles[1] + 1j
             g.tick(0.01, {})
             self.assertEqual(g.mode, "Playing")
