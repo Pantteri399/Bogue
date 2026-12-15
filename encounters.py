@@ -29,8 +29,17 @@ def base_threat(round_number):
     return threat(round_number)
 
 
+BOSS_BASE_HP = (50, 75, 125, 187.5)
+
+
 def scale_boss(e, number, level):
-    if number > 5:
+    if e.kind in BOSSES and e.boss and number == BOSSES[e.kind][0]:
+        # Anchor all six debuts to the Red round-five boss on this difficulty.
+        base = math.ceil(BOSS_BASE_HP[level]) * RARITIES["Red"].health
+        hp = base * 4 ** (number // 5 - 1)
+        # twins() doubles the shared pool when it creates the second body.
+        e.hp = e.maxhp = hp // 2 if e.kind == "Slime King" else hp
+    elif number > 5:
         digits = len(str(threat(number, level)))
         # Rarity and difficulty scale damage. Threat only adds durability.
         e.hp = e.maxhp = e.maxhp * (1 + digits) * (1 + digits / 5)
@@ -106,7 +115,7 @@ def configure_boss(e, level):
         hp = (20, 30, 50, 75)[level]
     else:
         tier = BOSSES[e.kind][0] // 5
-        hp = math.ceil((50, 75, 125, 187.5)[level] * tier)
+        hp = math.ceil(BOSS_BASE_HP[level] * tier)
     e.hp = e.maxhp = hp * e.stats.health
     e.power = (1, 1.5, 2, 2.5)[level] * e.stats.damage
     e.intro = 2.0
