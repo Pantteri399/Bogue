@@ -326,9 +326,7 @@ class Game:
                     p.dash_recovery = 0
 
         seat = self.seats[i]
-        if self.run and (
-            p.stunned or (p.build.job == "Machinegunner" and seat in self.run.buttons)
-        ):
+        if self.run and p.stunned:
             self.dash_requests.discard(seat)
             p.dash_time = 0
             if direction:
@@ -478,10 +476,6 @@ def sections(title):
     if title in forge.CLASSES:
         result = {"Upgrades": GUIDE[title][:5],
                   "Ability": [("Skill", forge.CLASSES[title], "Free", "-"), GUIDE[title][5]]}
-        if title == "Machinegunner":
-            result["Upgrades II"] = GUIDE[title][5:10]
-            result["Upgrades III"] = GUIDE[title][10:15]
-            result["Ability"][-1] = GUIDE[title][-1]
         if title == "Scout":
             result["Dash"] = GUIDE[title][6:9]
             result["Projectiles"] = GUIDE[title][9:]
@@ -991,16 +985,16 @@ def draw(s, g, pads):
         m = g.run.map
         if g.run.dimension:
             s = pg.Surface((1260, 900))
-        elif g.landscape is None:
-            g.landscape = dungeon.background(
-                g.floor, m.height + 1, m.left - 1, m.right + 1
-            )
         offset = round(g.run.top * 60)
         pan = round(g.run.left * 60)
         if not g.run.dimension:
-            s = g.landscape.subsurface(
-                (pan - (m.left - 1) * 60, offset, W * 60, g.run.view * 60)
-            ).copy()
+            # Cache a small margin around the camera, independent of dungeon size.
+            view = pg.Rect(pan, offset, W * 60, g.run.view * 60)
+            if g.landscape is None or not g.scenery.contains(view):
+                x, y = pan // 60 - 5, offset // 60 - 5
+                g.landscape = dungeon.background(g.floor, g.run.view + 11, x, x + W + 11, y)
+                g.scenery = g.landscape.get_rect(topleft=(x * 60, y * 60))
+            s = g.landscape.subsurface(view.move(-g.scenery.x, -g.scenery.y)).copy()
     else:
         if g.landscape is None:
             g.landscape = landscape(g.floor)
@@ -1187,27 +1181,6 @@ def draw(s, g, pads):
         text("Enter / Start", 1097, 492, 24)
     if g.run:
         text("Hold X / E / Right Ctrl for skills", 202, 710, 21)
-        routes = [
-            d for d in m.doors if m.exposed(d) and (m.pending(d) or not d.targets)
-        ]
-        if routes and not (g.run.dimension or g.run.locked):
-            door = min(
-                routes,
-                key=lambda d: abs(d.center - complex(g.run.left + 10, g.run.top + 7)),
-            )
-            delta = door.center - complex(g.run.left + 10, g.run.top + 7)
-            direction = (
-                ("Left" if delta.real < 0 else "Right")
-                if abs(delta.real) > abs(delta.imag)
-                else ("Up" if delta.imag < 0 else "Down")
-            )
-            text(
-                f"{'Door' if door.targets else 'Exit'}  /  {direction}",
-                506,
-                710,
-                21,
-                GOLD,
-            )
     else:
         text("Drop controls", 1097, 534, 25, GOLD)
         for i, line in enumerate(

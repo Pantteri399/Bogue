@@ -16,11 +16,9 @@ CLASSES = {
     "Alchemist": "Bombs slow 1s / frost nova for 1, slow 3s (6s)",
     "Warden": "+1 HP / heal 15% max HP and shield party 2s (9s)",
     "Scout": "3 dashes / throw stones and sprint to reveal secrets (8s)",
-    "Machinegunner": "Hold still to deploy (1.5s). Aim with movement.",
 }
 
 HOLY_TRAITS = {
-    "Machinegunner": "Double damage, piercing rounds and half deployment time",
     "Demolitionist": "2x bombs and fuse, +75% damage, red blasts, +40% burst (5s)",
     "Engineer": "Fire turret shoots every 0.8s for 2 base damage",
     "Knight": "Radiant sword reaches 30% farther",
@@ -30,23 +28,6 @@ HOLY_TRAITS = {
 }
 
 TRAITS = {
-    "Machinegunner": [
-        ("Quick mount", "Deploy 0.5s faster"),
-        ("Overdrive", "+40% fire rate"),
-        ("Double feed", "Fire an extra bullet per volley"),
-        ("Heavy rounds", "+1 damage per bullet"),
-        ("Long sight", "+4 tiles of range"),
-        ("Bank shot", "Bounce once off cover"),
-        ("Through shot", "Pierce enemies"),
-        ("Chill rounds", "Slow targets for 1 second"),
-        ("Fortress", "Take 25% less damage while deployed"),
-        ("Warm start", "Deploy 0.25s faster"),
-        ("Focus", "Halve spread"),
-        ("Momentum", "+50% fire rate after 3s of holding"),
-        ("Execution", "Double damage below 25% target HP"),
-        ("Tracers", "Every fifth volley deals triple damage"),
-        ("Blast shield", "Gain 1s protection on deployment"),
-    ],
     "Demolitionist": [
         ("Pierce", "Blast through one crate"),
         ("Starburst", "Add diagonal blast arms"),
@@ -186,7 +167,6 @@ BLESSINGS = {
 }
 
 MASTERY = {
-    "Machinegunner": "+1 bullet per volley and +30% fire rate per rank",
     "Engineer": "+1 active turret slot",
     "Scout": "+1 follow-up volley per dash, 0.15s apart",
     "Knight": "Wide swing / second swing from the other side",
@@ -330,16 +310,34 @@ def player_hit(b, e, damage, origin):
     return True
 
 
+def hit_damage(r, b, base):
+    return (base + attack_bonus(r, b)) * b.damage_scale
+
+
+def bomb_damage(r, b, slowed=False):
+    k = b.ranks
+    return hit_damage(r, b, 1 + k["Overcharge"] + k["Catalyst"] * slowed + k["Echo"] * .5)
+
+
+def dash_damage(r, b):
+    if b.job != "Scout":
+        return 0
+    return hit_damage(r, b, 1) * (1 + b.ranks["Heavy throw"] + .5 * b.holy)
+
+
+def skill_damage(r, b):
+    if b.job == "Knight":
+        return hit_damage(r, b, 2 + b.ranks["Tempered edge"]) * 1.2 ** b.combo
+    if b.job == "Engineer":
+        return hit_damage(r, b, 1 + b.holy)
+    if b.job == "Warden" or not b.job:
+        return 0
+    return hit_damage(r, b, {"Scout": 0, "Alchemist": 1, "Demolitionist": 2}[b.job])
+
+
 def bomb_hit(r, b, e, origin):
     k = b.ranks
-    damage = (
-        1
-        + attack_bonus(r, b)
-        + k["Overcharge"]
-        + k["Catalyst"] * (e.slow > 0)
-        + k["Echo"] * 0.5
-    )
-    if not player_hit(b, e, damage * b.damage_scale, origin):
+    if not player_hit(b, e, bomb_damage(r, b, e.slow > 0), origin):
         return False
     slow = max(int(b.job == "Alchemist"), 2 * k["Frostbite"], k["Glue"] * 1.5)
     if slow:
@@ -351,7 +349,7 @@ def bomb_hit(r, b, e, origin):
             if f is not e and abs(f.pos - e.pos) < 3 and r.line(e.pos, f.pos)
         ]
         for f in sorted(near, key=lambda f: abs(f.pos - e.pos))[: 1 + k["Arc flash"]]:
-            player_hit(b, f, (1 + attack_bonus(r, b)) * b.damage_scale, e.pos)
+            player_hit(b, f, hit_damage(r, b, 1), e.pos)
             r.beams.append((e.pos, f.pos, 0.22))
     if k["Pulse"] and not e.big and e.kind != "Mimic":
         e.stun = max(e.stun, 0.35)
@@ -376,7 +374,7 @@ def knight_hit(r, p, near):
     # Snapshot each swing so all its targets take the same base damage.
     p.sword_scale = 1.2 ** b.combo
     reach = (2.6 if b.holy else 2) * p.sword_scale
-    damage = (2 + k["Tempered edge"] + attack_bonus(r, b)) * b.damage_scale
+    damage = skill_damage(r, b)
     surrounded = k["Hold fast"] and sum(abs(e.pos - p.pos) <= 2 for e in near) >= 2
     landed = False
     for e in near:
@@ -385,7 +383,7 @@ def knight_hit(r, p, near):
             continue
         if not (b.mastery and k["Cleave"]) and (offset * p.aim.conjugate()).real < -0.4:
             continue
-        if player_hit(b, e, damage * p.sword_scale, p.pos):
+        if player_hit(b, e, damage, p.pos):
             landed = True
         if not (b.mastery or k["Cleave"]):
             break
@@ -410,9 +408,6 @@ def action(r, p, dt, down):
     p.cool = max(
         0, p.cool - dt * (2 if b.tempo > 0 else 1) * (1 + b.attack_bonus + 0.12 * k["Tempo"])
     )
-    if b.job == "Machinegunner":
-        machinegun(r, p, dt, down)
-        return
     if not down or p.cool or not p.alive or not b.job or (p.slash and b.job == "Knight" and b.mastery == 2):
         p.charge = 0
         return
@@ -461,7 +456,6 @@ def action(r, p, dt, down):
                 q.hp = min(q.build.maxhp, q.hp + q.build.maxhp * heal_fraction + flat_heal)
                 if k["Battle tempo"]:
                     q.build.tempo = 3
-        damage = 0
     elif b.job == "Scout":
         p.cool = 8 - 2 * k["Quickstep"]
         p.sprint = 3 + b.holy
@@ -471,19 +465,18 @@ def action(r, p, dt, down):
         if v.state == "hidden":
             v.revealed = True
             r.hint, r.hint_time = f"{v.kind} / left wall, first room", 3
-        radius, damage = 3, 0
+        radius = 3
     elif b.job == "Alchemist":
         p.cool = 6
-        radius, damage = 3 + k["Frost ring"] + b.holy, 1
+        radius = 3 + k["Frost ring"] + b.holy
     else:
         p.cool = 5 if b.holy else 6
-        radius, damage = (2.5 + b.mastery + k["Wide burst"]) * (1.4 if b.holy else 1), 2
-    if b.job != "Warden":
-        damage += attack_bonus(r, b)
+        radius = (2.5 + b.mastery + k["Wide burst"]) * (1.4 if b.holy else 1)
+    damage = skill_damage(r, b)
     for e in near:
         if abs(e.pos - p.pos) <= radius:
             if damage:
-                tactics.hit(e, damage * b.damage_scale, p.pos)
+                tactics.hit(e, damage, p.pos)
             if b.job == "Alchemist":
                 e.slow = max(e.slow, 3 + 2 * (k["Deep freeze"] + b.holy + b.mastery))
             if k["Tripwire"]:
@@ -504,9 +497,6 @@ class ScoutThrow:
     pierce: bool = False
     delay: float = 0
     struck: set = field(default_factory=set)
-    bullet: bool = False
-    chill: bool = False
-    execute: bool = False
 
     def advance(self, r, dt):
         if self.delay:
@@ -535,12 +525,7 @@ class ScoutThrow:
                 if id(foe) in self.struck:
                     continue
                 if foe.hp > 0 and abs(foe.pos - self.pos) <= foe.radius + 0.1:
-                    multiplier = 2 if self.execute and foe.hp < foe.maxhp * 0.25 else 1
-                    if (
-                        tactics.hit(foe, self.damage * multiplier, previous)
-                        and self.chill
-                    ):
-                        foe.slow = max(foe.slow, 1)
+                    tactics.hit(foe, self.damage, previous)
                     self.struck.add(id(foe))
                     if not self.pierce:
                         return False
@@ -548,76 +533,19 @@ class ScoutThrow:
         return self.remaining > 0
 
 
-def deployment(b):
-    return (1.5 - 0.5 * b.ranks["Quick mount"] - 0.25 * b.ranks["Warm start"]) / (
-        1 + b.holy
-    )
-
-
-def machinegun(r, p, dt, down):
-    b = p.build
-    k = b.ranks
-    if not down or not p.alive:
-        p.charge = p.fire_delay = p.volleys = 0
-        return
-    if not p.charge:
-        p.volleys = 0
-    p.charge += dt
-    if p.charge + 1e-9 < deployment(b):
-        return
-    if p.volleys:
-        p.fire_delay -= dt
-    elif k["Blast shield"]:
-        p.guard = max(p.guard, 1)
-    rate = 7 * (
-        1
-        + b.attack_bonus
-        + 0.3 * b.mastery
-        + 0.4 * k["Overdrive"]
-        + 0.5 * k["Momentum"] * (p.charge >= 3)
-        + 0.12 * k["Tempo"]
-    )
-    while p.fire_delay <= 0:
-        p.fire_delay += 1 / rate
-        p.volleys += 1
-        damage = (
-            (1 + attack_bonus(r, b) + k["Heavy rounds"]) * b.damage_scale * (1 + b.holy)
-        )
-        if k["Tracers"] and not p.volleys % 5:
-            damage *= 3
-        count = 1 + b.mastery + k["Double feed"]
-        for i in range(count):
-            angle = (i - (count - 1) / 2) * 0.12 / (1 + k["Focus"])
-            ray = tactics.unit(p.facing) * complex(math.cos(angle), math.sin(angle))
-            r.throws.append(
-                ScoutThrow(
-                    p.pos,
-                    ray,
-                    False,
-                    damage,
-                    8 + 4 * k["Long sight"],
-                    bool(k["Bank shot"]),
-                    bool(b.holy or k["Through shot"]),
-                    bullet=True,
-                    chill=bool(k["Chill rounds"]),
-                    execute=bool(k["Execution"]),
-                )
-            )
-
-
 def on_dash(r, p):
     b = p.build
     if b.job == "Scout":
         rank = b.ranks["Scatter"]
         spread = math.radians((0, 35, 48, 60)[rank])
-        damage = (1 + attack_bonus(r, b)) * (1 + b.ranks["Heavy throw"] + .5 * b.holy)
+        damage = dash_damage(r, b)
         reach = 6 * (1 + b.ranks["Long throw"] + .35 * b.holy)
         for i in range(-rank, rank + 1):
             angle = spread * i / max(1, 2 * rank)
             direction = p.dash_direction * complex(math.cos(angle), math.sin(angle))
             for volley in range(1 + b.mastery):
                 r.throws.append(ScoutThrow(
-                    p.pos, direction, b.holy, damage * b.damage_scale, reach,
+                    p.pos, direction, b.holy, damage, reach,
                     bool(b.ranks["Ricochet"]), bool(b.ranks["Skewer"]),
                     delay=0.15 * volley,
                 ))
@@ -668,7 +596,7 @@ def devices(r, dt):
         if device.mine:
             for e in r.foes:
                 if abs(e.pos - z) < 2.3:
-                    tactics.hit(e, (3 + attack_bonus(r, b)) * b.damage_scale, z)
+                    tactics.hit(e, hit_damage(r, b, 3), z)
             r.devices.remove(device)
             r.g.sound(110)
             for d in (1, -1):
@@ -690,7 +618,7 @@ def devices(r, dt):
 
 def turret_hit(r, device, target, base):
     b = device.owner.build
-    if tactics.hit(target, (base + attack_bonus(r, b)) * b.damage_scale, device.pos) and b.ranks["Cold coil"]:
+    if tactics.hit(target, hit_damage(r, b, base), device.pos) and b.ranks["Cold coil"]:
         target.slow = max(target.slow, 2)
 
 
@@ -699,10 +627,7 @@ def paint(r, s, xy):
         if shot.delay:
             continue
         z, d = shot.pos, shot.direction
-        if shot.bullet:
-            pg.draw.line(s, "#ffbe51", xy(z - 0.26 * d), xy(z), 6)
-            pg.draw.circle(s, "#fff8c8", xy(z), 3)
-        elif shot.javelin:
+        if shot.javelin:
             pg.draw.line(s, "#ffdb55", xy(z - 0.55 * d), xy(z), 4)
             pg.draw.polygon(
                 s,
@@ -747,16 +672,6 @@ def paint(r, s, xy):
     for a, b, t in r.beams:
         pg.draw.line(s, "#a4fff9", xy(a), xy(b), 5)
     for p in r.alive():
-        if p.build.job == "Machinegunner" and p.charge:
-            progress = min(1, p.charge / deployment(p.build))
-            tip = xy(p.pos + tactics.unit(p.facing) * progress * 1.05)
-            pg.draw.line(s, "#242b39", xy(p.pos), tip, 17)
-            pg.draw.line(s, "#a3b8c2", xy(p.pos), tip, 7)
-            if progress == 1:
-                pg.draw.circle(s, "#ffcf59", tip, 7)
-            else:
-                x, y = xy(p.pos)
-                pg.draw.rect(s, "#ffcf59", (x - 22, y - 45, 44 * progress, 4))
         if p.build.combo:
             x, y = xy(p.pos)
             for i in range(5):
@@ -921,14 +836,6 @@ for group, glyphs in [
     1c22223e3e3e1c 00122d417f0000 20482412244820 2a1c7f1c2a1c08
     1c22292d211e00 1c227f49417f00 7f557f557f551c 1c22454d51221c
     081c3e7f5d3e1c 001c2249221c00 081c3e087f2a49 3c42470771423c
-    """,
-    ),
-    (
-        EXTRA["Machinegunner"],
-        """
-    081c3e08081422 22441209091224 0044777f774400 1c3e3e3e3e1c00 081c2a772a1c08
-    4040201008047e 0808087f080808 2a1c7f1c2a0000 7f414949221408 08142a491c1c08
-    1c22494949221c 10284422442810 41412214081422 40402010080402 1c22415d41221c
     """,
     ),
     (

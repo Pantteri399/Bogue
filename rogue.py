@@ -334,7 +334,7 @@ class Ascent(Build):
             p.cool = p.charge = p.slash = p.stride = p.immune = 0
             p.build.tempo = 0
             p.build.power = 1
-            p.stunned = p.fire_delay = 0
+            p.stunned = 0
             p.chill = p.guard = p.sprint = 0
             b.pending_hp = 0
             b.combo = b.combo_time = 0
@@ -401,8 +401,6 @@ class Ascent(Build):
             if source and "Vampiric" in source.mods and source.hp > 0:
                 source.hp = min(source.maxhp, source.hp + min(1, source.maxhp * 0.15))
                 source.heal = 0.55
-            if p.build.ranks["Fortress"] and p.charge >= forge.deployment(p.build):
-                amount *= 0.75
             if p.build.power == 2:
                 amount *= .25
             if (source and p.build.job == "Knight" and p.build.ranks["Close guard"]

@@ -291,13 +291,29 @@ class Chambers:
         self.doors = []
         self.chests = {}
         self.pairs = {}
-        n = count or random.randint(4, 8)
-        split = n == 4 and (random.random() < 0.65 if branch is None else branch)
-        rest = list(range(2, n + 1))
-        random.shuffle(rest)
-        groups = [[1], rest[:2], rest[2:]] if split else [[1]] + [[i] for i in rest]
+        n = count or random.randint(12, 20)
+        ids = list(range(2, n + 1))
+        random.shuffle(ids)
+        if n >= 12:
+            # Insert a fork after distinct full rooms so every pair rejoins.
+            forks = random.randint(2, (n - 1) // 3)
+            singles = n - 2 * forks
+            after = random.sample(range(singles - 1), forks)
+            groups = [[1]]
+            for i in range(singles - 1):
+                if i in after:
+                    groups.append([ids.pop(), ids.pop()])
+                groups.append([ids.pop()])
+            steps = route(len(groups))
+            for i, group in enumerate(groups):
+                if len(group) == 2:
+                    steps[i - 1:i + 1] = [-1j, -1j]
+            split = True
+        else:
+            split = n == 4 and (random.random() < 0.65 if branch is None else branch)
+            groups = [[1], ids[:2], ids[2:]] if split else [[1]] + [[i] for i in ids]
+            steps = [-1j, -1j] if split else route(n)
         self.last = groups[-1][0]
-        steps = [-1j, -1j] if split else route(n)
         h = 36 if n == 1 else 21
         self.height = (1 + steps.count(-1j)) * (h + 1)
         top = self.height - h
@@ -344,7 +360,8 @@ class Chambers:
                         True,
                     )
                 )
-            prior.update(ids)
+            if n < 12 or len(ids) == 1:
+                prior.update(ids)
         self.left = min(room.bounds.left for room in self.rooms.values())
         self.right = max(room.bounds.right for room in self.rooms.values())
         for room in self.rooms.values():
@@ -467,6 +484,7 @@ class Chambers:
                 d
                 for d in self.doors
                 if d.targets
+                and room.bounds.collidepoint(d.center.real - d.direction.real, d.center.imag - d.direction.imag)
                 and self.exposed(d)
                 and self.pending(d)
                 and d.requires.issubset(self.order)

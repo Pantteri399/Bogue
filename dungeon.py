@@ -6,14 +6,16 @@ from functools import lru_cache
 import pygame as pg
 
 
-def background(floor, height, left=0, right=21):
-    rng = random.Random(826)
+def background(floor, height, left=0, right=21, top=0):
+    rng = random.Random()
     s = pg.Surface(((right - left) * 60, height * 60))
     s.fill("#181a25")
     for x in range(left, right):
-        for y in range(height):
-            a, b = (x - left) * 60, y * 60
+        for y in range(top, top + height):
+            a, b = (x - left) * 60, (y - top) * 60
             z = complex(x, y)
+            # Keep each tile stable when the camera cache moves.
+            rng.seed((x + 1024) * 4096 + y)
             if z in floor:
                 for i in range(2):
                     v = rng.randint(71, 86)

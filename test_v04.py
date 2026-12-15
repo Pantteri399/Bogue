@@ -46,7 +46,7 @@ class Update(unittest.TestCase):
             self.assertEqual(self.r.popups[-1][1], reward)
 
     def test_merchant_and_rematch(self):
-        self.assertIn(len(self.r.map.rooms), range(4, 9))
+        self.assertIn(len(self.r.map.rooms), range(12, 21))
         self.assertEqual(self.r.map.vault.kind, "Merchant")
         m = self.r.map
         self.assertEqual(m.vault.state, "hidden")
@@ -209,21 +209,6 @@ class Update(unittest.TestCase):
 
     def test_skill(self):
         r, p = self.r, self.p
-        r.job = "Machinegunner"
-        self.assertEqual(len(forge.EXTRA[r.job]), 15)
-        r.foes.clear()
-        pos = p.pos
-        seat = self.g.seats[0]
-        r.buttons.add(seat)
-        for _ in range(149):
-            self.g.tick(0.01, {seat: 1})
-        self.assertEqual(p.pos, pos)
-        self.assertFalse(r.throws)
-        self.g.tick(0.01, {seat: 1})
-        self.assertEqual(len(r.throws), 1)
-        r.buttons.clear()
-        self.g.tick(0.01, {})
-        self.assertEqual(p.charge, 0)
         r.job = "Scout"
         r.apply(p)
         self.assertEqual(p.dash_max, 3)

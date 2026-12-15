@@ -153,11 +153,6 @@ class Outfit:
                 (25, -16),
             )
             self.line(m, 3, (-13, -22), (13, -22))
-        elif job == "Machinegunner":
-            self.line(INK, 9, (-18, -17), (18, -17))
-            self.line(m, 4, (-18, -18), (18, -18))
-            for j in range(5):
-                self.gem(-12 + j * 6, 14 - j * 2, GOLD, 2)
         elif job == "Scout":
             self.shape(
                 "#27564b",

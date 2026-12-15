@@ -11,6 +11,20 @@ BACK = pg.Rect(1065, 33, 160, 40)
 ROWS = 8
 
 
+def attacks(run, b):
+    skill = {"Knight": "Slash", "Engineer": "Turret shot", "Scout": "Sprint",
+             "Alchemist": "Frost nova", "Demolitionist": "Burst", "Warden": "Sanctuary"}
+    yield "Bomb", forge.bomb_damage(run, b)
+    yield "Ability / " + skill.get(b.job, "Unbound"), forge.skill_damage(run, b)
+    yield "Dash throw" if b.job == "Scout" else "Dash", forge.dash_damage(run, b)
+    if b.ranks["Catalyst"]:
+        yield "Bomb vs slowed", forge.bomb_damage(run, b, True)
+    if b.ranks["Shock"]:
+        yield "Shock arc", forge.hit_damage(run, b, 1)
+    if b.ranks["Minefield"]:
+        yield "Mine", forge.hit_damage(run, b, 3)
+
+
 def inventory(run, b):
     rows = [
         (
@@ -20,6 +34,8 @@ def inventory(run, b):
             forge.CLASSES.get(b.job, "Choose a class after round two."),
         )
     ]
+    for name, value in attacks(run, b):
+        rows.append(("Damage", name, f"{round(value, 2):g}", "Per hit before enemy defenses. Includes current buffs."))
     if b.holy:
         rows.append(
             (
@@ -140,7 +156,7 @@ def draw(s, g, robot, colors, font):
         )
     )
     label(status, 266, 590, 25, GOLD if b.holy else MUTED, center=True)
-    label("EQUIPPED", 515, 122, 28, GOLD)
+    label("DAMAGE & EQUIPMENT", 515, 122, 28, GOLD)
     label(f"{idx+1}  /  {len(items)}", 1110, 122, 25, MUTED)
     for j, (group, name, rank, _) in enumerate(items[start : start + ROWS]):
         y = 153 + j * 47

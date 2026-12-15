@@ -48,15 +48,23 @@ G toggles the music. Classic uses the acoustic Drift loop and Rogue uses the hea
 
 Bogue starts fullscreen with a 16:9 layout. Press F11 to toggle windowed mode. Other screen shapes use black bars to keep the picture proportional. In Classic, crates fill 75% of available floor outside protected start areas.
 
+## Test Lab
+
+Double-click **Test Lab.bat** on Windows or run `python simulator.py` with the game dependencies installed. Pick a round (1–30) and difficulty, then press **Generate map**. Hover over rooms to inspect encounters. The preview assumes previous milestone bosses were defeated.
+
+Select **Shop & stats** to preview merchant stock at any round. Pick a class, level and ascension. Click upgrades to increase their ranks or right-click to decrease them. Switching class keeps shared upgrades. **Generate shop** rerolls stock without changing the build. The lab runs separately from your game.
+
+In Rogue, open **My Character** from pause or the shop to check damage per hit before enemy defenses. Scout dash damage is per projectile.
+
 ## Rogue — Ascent
 
 ![Choose a locked wing in Rogue](doors.png)
 
 Every party starts unbound. Choose a class after round 2 and shop after round 5. Left and Right set difficulty. Bring one to four local players. There are no bot teammates.
 
-Rounds contain four to eight rooms. Round one always opens with a Merchant in the first room. Spokes and Orchard layouts add diagonal barricades and regularly spaced cover. Players cannot walk or dash through enemies. The route can go left, up or right. The direction below the arena points toward the nearest available doorway. Blast through barricades and defeat the enemy marked with a gold key in each guarded room. Narrow halls are three tiles wide and automatically open a connected room. At a hallway fork, one wing opens at random. Walk over the key and approach a door to unlock it automatically. Closed rooms stay dark until opened. Keys are shared.
+Rounds contain 12 to 20 rooms. Round one always opens with a Merchant in the final room. Spokes and Orchard layouts add diagonal barricades and regularly spaced cover. Players cannot walk or dash through enemies. The route can go left, up or right. Blast through barricades and defeat the enemy marked with a gold key in each guarded room. Narrow halls are three tiles wide and automatically open a connected room. At a hallway fork, one wing opens at random. Walk over the key and approach a door to unlock it automatically. Closed rooms stay dark until opened. Keys are shared.
 
-Some four-room layouts let you pick either wing first. Use its key at the connecting side door, or return to the fork. Both wings must be opened before you can enter the last room. Gather all survivors at the final door with the last key to finish the round. The first four exits grant blessings. Every fifth exit opens the Forge.
+Each map has multiple forks. Clear either wing to continue, or unlock the connecting door to explore both. Gather all survivors at the final door with the last key to finish the round. The first four exits grant blessings. Every fifth exit opens the Forge.
 
 ### Bogue v0.3 chest rewards
 
@@ -207,7 +215,6 @@ The upgrade chance starts at 20% and rises linearly toward 100% as threat approa
 | Knight | Radiant sword reaches 2.6 tiles after the dash, up from 2. |
 | Alchemist | Nova reaches one tile farther and slows for two extra seconds. |
 | Warden | Shields last one extra second and heal an extra 0.5 HP. |
-| Machinegunner | Double bullet damage, piercing fire and half deployment time. |
 | Scout | Dash throws a javelin with +35% range and +50% damage. Sprint lasts four seconds and grants one second of protection. |
 
 Wide timber crates occupy two adjacent tiles. A blast on either half breaks the whole crate. Skeleton hits on either half count toward the same two-hit limit.
@@ -247,7 +254,7 @@ Gear appears automatically and lasts for the run. There are no slots to manage. 
 
 ## Early blessings and classes
 
-After rounds 1–4 each player picks one of three different blessings. These free choices last until the run ends. You cannot reroll. Repeat picks stack additively across rounds, with limits of one Resolve and two Mastery picks per player. After the second blessing, choose one of seven classes. All seven are visible together. The choice lasts for the run, with no specialization step. After round 5 the Forge opens directly.
+After rounds 1–4 each player picks one of three different blessings. These free choices last until the run ends. You cannot reroll. Repeat picks stack additively across rounds, with limits of one Resolve and two Mastery picks per player. After the second blessing, choose one of six classes. All six are visible together. The choice lasts for the run, with no specialization step. After round 5 the Forge opens directly.
 
 | Blessing | Personal effect |
 | --- | --- |
@@ -272,7 +279,6 @@ Hold **E** on WASD, **Right Ctrl** on arrows or **X** on a controller. Holding r
 | Knight | +10% movement speed | Dash 0.55 tiles and slash one target ahead for 2 damage within two tiles | 1.2s |
 | Alchemist | Bombs slow for 1s | Frost nova deals 1 damage and slows for 3s within three tiles | 6s |
 | Warden | +1 max HP | Heal yourself and allies within three tiles for 15% of each player’s max HP and shield them for 2s | 9s |
-| Machinegunner | Mastery adds one bullet and 30% fire rate per rank | Hold skill to deploy, then aim using movement controls. Release to move. See the Field Guide for all 15 upgrades. | 1.5s deploy |
 | Scout | +1 tile pickup range and a stone thrown on every dash | Sprint 55% faster for 3s and reveal the secret entrance if present | 8s |
 
 Turrets require their Engineer within three tiles. Turrets and mines last until replaced or the round ends. The default limit is one turret and Minefield allows up to three mines. Devices belong to their builder. A Warden can protect teammates during a retreat, but fallen teammates still return only on the next round.

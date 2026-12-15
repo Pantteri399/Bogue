@@ -438,7 +438,7 @@ class AscentTests(unittest.TestCase):
         self.assertAlmostEqual(p.hp, hp - (0.8 if "Resolve" in r.blessings else 1))
 
     def test_classes(self):
-        self.assertEqual(len(forge.CLASSES), 7)
+        self.assertEqual(len(forge.CLASSES), 6)
         for i, job in enumerate(forge.CLASSES):
             g = start()
             r = g.run
@@ -450,11 +450,6 @@ class AscentTests(unittest.TestCase):
             p = g.players[0]
             r.foes = [Enemy("Demon", p.pos + 1)]
             forge.action(r, p, 0.7, True)
-            if job == "Machinegunner":
-                self.assertAlmostEqual(p.charge, 0.7)
-                forge.action(r, p, 0.8, True)
-                self.assertTrue(r.throws)
-                continue
             self.assertGreater(p.cool, 0)
             if job == "Engineer":
                 self.assertEqual(len(r.devices), 1)
