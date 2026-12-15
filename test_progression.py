@@ -122,7 +122,7 @@ class ProgressionTests(unittest.TestCase):
             forge.begin(player, 15)
         original = b.offers.copy()
         self.assertFalse(a.buy(0))
-        a.bag.update(Point=55, Coin=20, Bone=10, Blood=10)
+        a.bag.update(Point=55, Coin=50, Bone=20, Blood=10)
         loot = a.offers[-3:]
         for name in ("Blast size", "Capacity"):
             for rank in range(5):
@@ -142,16 +142,32 @@ class ProgressionTests(unittest.TestCase):
         self.assertFalse(b.bag)
         self.assertEqual(b.ranks, {})
 
+    def test_upgrade_prices(self):
+        for name, _, _, cost in forge.BASE + sum(forge.EXTRA.values(), []):
+            with self.subTest(name=name):
+                self.assertGreater(cost["Coin"], 0)
+                self.assertTrue(cost.get("Blood", 0) or cost.get("Bone", 0))
+                self.assertEqual(cost.get("Artifact", 0), int(name in forge.RARE))
+        b = start().run
+        b.stage, b.job = "Shop", "Demolitionist"
+        b.offers = [next(o for o in forge.EXTRA[b.job] if o[0] == "Aftershock")]
+        b.bag.update(Coin=5, Bone=1)
+        self.assertFalse(b.buy(0))
+        self.assertEqual(b.bag["Coin"], 5)
+        b.bag["Artifact"] = 1
+        self.assertTrue(b.buy(0))
+        self.assertEqual(sum(b.bag.values()), 0)
+
     def test_material_cost_compounds_per_item(self):
         b = start().run
         b.job = "Scout"
         b.ranks["Capacity"] = 2
-        b.bag["Coin"] = 16
+        b.bag.update(Coin=16, Bone=5)
         offer = next(o for o in forge.LOOT if o[0] == "Quick fuse")
-        for cost in (4, 5, 7):
+        for cost, bones in [(4, 1), (5, 2), (7, 2)]:
             forge.begin(b, 15)
             b.offers = [offer]
-            self.assertEqual(forge.price(b, offer[0], offer[3]), {"Coin": cost})
+            self.assertEqual(forge.price(b, offer[0], offer[3]), {"Coin": cost, "Bone": bones})
             self.assertTrue(b.buy(0))
         self.assertEqual(b.bag["Coin"], 0)
         self.assertEqual(forge.price(b, "Speed", {"Point": 1}), {"Point": 6})

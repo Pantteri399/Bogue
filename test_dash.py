@@ -38,7 +38,7 @@ class DashTests(unittest.TestCase):
         b = g.run.builds[0]
         b.job = "Scout"
         b.stage = "Shop"
-        b.bag["Coin"] = 27
+        b.bag.update(Coin=27, Bone=9)
         for rank, distance in enumerate((2.5, 2.8), 1):
             for offer in forge.EXTRA["Scout"]:
                 if offer[0].startswith("Dash "):

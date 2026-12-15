@@ -16,7 +16,7 @@ Choose Classic or Rogue. Press A / Cross or Space to join. For the arrow-key pla
 
 In Rogue, press Left Alt (WASD), Right Alt (arrows) or B / Circle (controller) to dash two tiles in your movement direction or last facing direction. Each press spends one charge. Every Rogue player starts with one charge that refills in 3 seconds. Classic has no dash.
 
-Only Scouts can buy dash upgrades in Rogue. The three movement upgrades start at 4 coins. Dash cooldown reduces recharge to 2 then 1 second. Scouts start with three charges. Dash charge raises capacity to four then five. Charges refill one at a time and reset each round. Dash distance adds 25% then 40% over base distance. The Knight slash remains independent.
+Only Scouts can buy dash upgrades in Rogue. The three movement upgrades start at 4 coins and 1 Bone. Dash cooldown reduces recharge to 2 then 1 second. Scouts start with three charges. Dash charge raises capacity to four then five. Charges refill one at a time and reset each round. Dash distance adds 25% then 40% over base distance. The Knight slash remains independent.
 
 Press M to toggle audio. Connect SDL-compatible controllers via USB or Bluetooth and press a button with the game focused. Enter or Start begins, pauses, resumes or replays. Escape also pauses and resumes. F2 or controller Back returns to the main menu and clears scores and players.
 
@@ -79,7 +79,7 @@ Clear a combat room, including reinforcements, to light the central altar. After
 | 9+ | 55% | 35% | 10% |
 | Dead end | 35% | 45% | 20% |
 
-Walk onto a chest to collect its contents. Each other player also gets 25% of the coins and materials, including fractional shares. Only the opener receives upgrades. Every fifth round doubles quantities. Bosses have a 25% chance to leave a normal chest.
+Walk onto a chest to collect its contents. Each other player also gets 25% of the coins and materials, including fractional shares. Only the opener receives upgrades. Coins and materials gain +100% per complete pair of base threat digits (2× at 10, 3× at 1,000, 4× at 100,000). Every fifth round adds another +100%. Drop chances and free upgrade ranks stay the same. Bosses have a 25% chance to leave a normal chest.
 
 | Chest | Coins | Budget | Artifact | Blood | Bone |
 | --- | --- | --- | --- | --- | --- |
@@ -321,7 +321,7 @@ The Forge opens after rounds 5, 10, 15 and every fifth round thereafter. Each pl
 
 ### Core shop
 
-Point upgrades cost 1 point plus 1 per upgrade rank you own, including loot and chest upgrades. Blast size adds 25% of base reach per rank and Capacity adds one active bomb per rank. Both cap at five ranks. Speed adds 10% movement speed, Vitality adds 1 base HP and Resilience adds 0.3 seconds of hit immunity. Chests can still grant the first rank of Blast size, Capacity or Speed.
+Core upgrades require 3 coins and 1 Bone (1 Blood for Vitality), plus a point cost starting at 1 and increasing by 1 for every owned upgrade rank, including loot and chest upgrades. Blast size adds 25% of base reach per rank and Capacity adds one active bomb per rank. Both cap at five ranks. Speed adds 10% movement speed, Vitality adds 1 base HP and Resilience adds 0.3 seconds of hit immunity. Chests can still grant the first rank of Blast size, Capacity or Speed.
 
 Shop refill adds two random common offers whenever you buy the last rotating item, while stock lasts. Fixed point upgrades can remain unbought. New stock cycles through previews. Selecting a rolling item reveals the stock without spending anything. Far sight, Compass and Loot Magnet only appear in solo play.
 
@@ -332,7 +332,7 @@ Each player gets up to three offers plus available core upgrades. Without Shop r
 
 Restock grants one refresh. Use the reroll control or click the footer to spend it.
 
-Each material costs its base amount multiplied by 1.25 per owned rank of that upgrade, rounded up after multiplication.
+All shop upgrades require coins and Bone or Blood. Rare upgrades also require 1 Artifact. Class choices and blessings remain free. For rotating offers, each resource costs its base amount multiplied by 1.25 per owned rank of that upgrade, rounded up after multiplication.
 
 **Combos.** Afterglow adds half a second per rank to bomb slows. Frostbite and Glue use the longer slow. Permafrost extends it further. Catalyst rewards a second hit while the target is slowed. Cold coil lets an Engineer apply Frostbite with turret shots. Arc flash sends Shock to a second neighbor.
 
@@ -340,41 +340,41 @@ Each material costs its base amount multiplied by 1.25 per owned rank of that up
 
 | Upgrade | Effect per rank | Cost | Cap | Requires |
 | --- | --- | --- | ---: | --- |
-| Blast guard | Ignore player bomb damage | 8 Coin + 1 Artifact | 1 | — |
-| Heart iron | +1 maximum health | 2 Blood | 3 | — |
-| Quick fuse | Bombs burst 0.25 seconds earlier | 4 Coin | 3 | — |
-| Loot Magnet | Draw loot from two more tiles away | 3 Coin | 2 | — |
-| Second wind | Survive one lethal hit per round with 1 HP | 2 Blood | 1 | — |
-| Scavenger | +5% chest bone chance | 1 Bone + 3 Coin | 8 | — |
-| Bloodhound | +2% chest blood chance | 4 Coin | 8 | — |
-| Relic sense | +1% artifact chance | 1 Blood | 8 | — |
-| Threat scavenging | +1 budget per threat digit | 1 Bone | 5 | — |
-| Restock | One refresh | 1 Artifact + 2 Blood | 1 | — |
-| Scholar | Earn 25% more XP | 6 Coin | 1 | — |
-| Afterglow | Fire +0.15s and bomb slows +0.5s | 4 Coin | 2 | — |
-| Bone ward | Block the first bone each round | 1 Bone | 1 | — |
-| Siphon | Heal 1 HP every third enemy defeat | 3 Blood + 1 Artifact | 1 | — |
-| Grace | Gain 0.5 seconds of extra hit immunity | 4 Coin | 2 | — |
-| Shatter | Destroy bones caught in blasts | 4 Coin | 1 | — |
-| Frostbite | Slow enemy movement by 45% for 2 seconds | 5 Coin | 1 | — |
-| Rations | Heal one extra HP between rounds | 5 Coin | 1 | — |
-| Shock | Arc 1 damage to a second foe within 3 | 2 Bone | 1 | — |
-| Arc flash | Shock arcs to one more foe | 6 Coin | 1 | Shock |
-| Glue | Bombs slow for 1.5s | 3 Coin | 1 | — |
-| Pulse | Bombs stun small foes for 0.35s | 3 Blood | 1 | — |
-| Echo | Lingering bombs deal +0.5 damage | 6 Coin | 1 | Afterglow |
-| Permafrost | +1s to bomb slows | 2 Bone | 1 | Frostbite |
-| Tempo | +12% skill cooldown recovery | 5 Coin | 2 | — |
-| Satchel | +1 blood per round | 2 Bone | 2 | — |
-| Plating | +0.25s immunity after damage | 3 Coin | 2 | — |
-| Compass | +0.5 loot pickup range | 2 Coin | 2 | — |
+| Blast guard | Ignore player bomb damage | 8 Coin + 1 Bone + 1 Artifact | 1 | — |
+| Heart iron | +1 maximum health | 5 Coin + 2 Blood | 3 | — |
+| Quick fuse | Bombs burst 0.25 seconds earlier | 4 Coin + 1 Bone | 3 | — |
+| Loot Magnet | Draw loot from two more tiles away | 3 Coin + 1 Bone | 2 | — |
+| Second wind | Survive one lethal hit per round with 1 HP | 5 Coin + 2 Blood | 1 | — |
+| Scavenger | +5% chest bone chance | 3 Coin + 1 Bone | 8 | — |
+| Bloodhound | +2% chest blood chance | 4 Coin + 1 Blood | 8 | — |
+| Relic sense | +1% artifact chance | 5 Coin + 1 Blood | 8 | — |
+| Threat scavenging | +1 budget per threat digit | 5 Coin + 1 Bone | 5 | — |
+| Restock | One refresh | 5 Coin + 2 Blood + 1 Artifact | 1 | — |
+| Scholar | Earn 25% more XP | 6 Coin + 1 Bone | 1 | — |
+| Afterglow | Fire +0.15s and bomb slows +0.5s | 4 Coin + 1 Bone | 2 | — |
+| Bone ward | Block the first bone each round | 5 Coin + 1 Bone | 1 | — |
+| Siphon | Heal 1 HP every third enemy defeat | 5 Coin + 3 Blood + 1 Artifact | 1 | — |
+| Grace | Gain 0.5 seconds of extra hit immunity | 4 Coin + 1 Bone | 2 | — |
+| Shatter | Destroy bones caught in blasts | 4 Coin + 1 Bone | 1 | — |
+| Frostbite | Slow enemy movement by 45% for 2 seconds | 5 Coin + 1 Bone | 1 | — |
+| Rations | Heal one extra HP between rounds | 5 Coin + 1 Blood | 1 | — |
+| Shock | Arc 1 damage to a second foe within 3 | 5 Coin + 2 Bone | 1 | — |
+| Arc flash | Shock arcs to one more foe | 6 Coin + 1 Bone | 1 | Shock |
+| Glue | Bombs slow for 1.5s | 3 Coin + 1 Bone | 1 | — |
+| Pulse | Bombs stun small foes for 0.35s | 5 Coin + 3 Blood | 1 | — |
+| Echo | Lingering bombs deal +0.5 damage | 6 Coin + 1 Bone | 1 | Afterglow |
+| Permafrost | +1s to bomb slows | 5 Coin + 2 Bone | 1 | Frostbite |
+| Tempo | +12% skill cooldown recovery | 5 Coin + 1 Bone | 2 | — |
+| Satchel | +1 blood per round | 5 Coin + 2 Bone | 2 | — |
+| Plating | +0.25s immunity after damage | 3 Coin + 1 Bone | 2 | — |
+| Compass | +0.5 loot pickup range | 2 Coin + 1 Bone | 2 | — |
 
 
 #### Class upgrades
 
-Scout Scatter costs 6 coins initially and fires 3, 5 or 7 projectiles across 35°, 48° or 60°. Ricochet costs 2 bones for one bounce. Skewer costs 2 blood for piercing. Long throw costs 9 coins for +100% range. Heavy throw costs 3 blood for +100% damage.
+Scout Scatter costs 6 coins and 1 Bone initially and fires 3, 5 or 7 projectiles across 35°, 48° or 60°. Ricochet costs 5 coins and 2 bones for one bounce. Skewer costs 5 coins and 2 blood for piercing. Long throw costs 9 coins and 1 Bone for +100% range. Heavy throw costs 5 coins and 3 blood for +100% damage.
 
-Each upgrade in the table costs **5 coins**, caps at **one rank** and requires the listed class. Cold coil also requires Frostbite.
+Unless otherwise listed, each upgrade in the table costs **5 coins and 1 Bone**, caps at **one rank** and requires the listed class. Cold coil also requires Frostbite.
 
 | Class | Upgrade | Effect |
 | --- | --- | --- |
@@ -382,7 +382,7 @@ Each upgrade in the table costs **5 coins**, caps at **one rank** and requires t
 | Demolitionist | Starburst | Add diagonal blast arms |
 | Demolitionist | Overcharge | +1 bomb damage |
 | Demolitionist | Excavator | 10% bone from blasted crates |
-| Demolitionist | Aftershock | Rare, 5 coins. Doubles final Burst damage only. |
+| Demolitionist | Aftershock | Rare, 5 coins + 1 Bone + 1 Artifact. Doubles final Burst damage only. |
 | Demolitionist | Wide burst | +1 burst radius |
 | Engineer | Clockwork | Halve construction cooldown |
 | Engineer | Relay | Increase power radius to five tiles |
@@ -408,7 +408,7 @@ Each upgrade in the table costs **5 coins**, caps at **one rank** and requires t
 | Warden | Mending | Shield heals an extra 0.5 HP |
 | Warden | Bastion | +1s shield duration |
 | Warden | Battle tempo | Shield recipients get double bomb and turret speed and double skill recovery for 3s |
-| Warden | Fighting Spirit | Rare, costs one Artifact and one spare Crucifix. Nearest living ally (self if alone) deals double damage, moves 35% faster and takes 75% less damage |
+| Warden | Fighting Spirit | Rare, 5 coins + 1 Blood + 1 Artifact + 1 spare Crucifix. Nearest living ally (self if alone) deals double damage, moves 35% faster and takes 75% less damage |
 | Warden | Bulwark | +1 more maximum HP |
 | Scout | Trail boots | +10% movement speed |
 | Scout | Prospector | +1 coin per artifact |

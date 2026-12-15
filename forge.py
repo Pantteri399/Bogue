@@ -164,6 +164,14 @@ LOOT += [
     ("Restock", "Gain one full shop refresh", 1, {"Artifact": 1, "Blood": 2}),
 ]
 RARE = {"Aftershock", "Fighting Spirit", "Blast guard", "Siphon", "Restock"}
+# Complete base prices once so the shop, simulator and guide share the same costs.
+for _name, _, _, _cost in CORE + LOOT + sum(EXTRA.values(), []):
+    _cost.setdefault("Coin", 3 if "Point" in _cost else 5)
+    if "Blood" not in _cost and "Bone" not in _cost:
+        _cost["Blood" if _name in {"Vitality", "Rations", "Bloodhound", "Fighting Spirit"} else "Bone"] = 1
+    if _name in RARE:
+        _cost["Artifact"] = 1
+
 BASE = CORE + LOOT
 BLESSING_LIMITS = {"Resolve": 1, "Mastery": 2}
 
@@ -266,7 +274,7 @@ def preview_item(b, name):
 
 def price(b, name, cost):
     if "Point" in cost:
-        return {"Point": cost["Point"] + sum(b.ranks.values())}
+        return {**cost, "Point": cost["Point"] + sum(b.ranks.values())}
     return {k: math.ceil(v * 1.25 ** b.ranks[name]) for k, v in cost.items()}
 
 
@@ -1073,7 +1081,7 @@ def guide_pages():
             (
                 name,
                 desc + (" / needs " + REQUIRES[name] if name in REQUIRES else ""),
-                "1 + owned ranks" if "Point" in cost else " + ".join(f"{n} {k}" for k, n in cost.items()),
+                " + ".join("1+Ranks Pt" if k == "Point" else f"{n} {k}" for k, n in cost.items()),
                 str(cap),
             )
             for name, desc, cap, cost in pool

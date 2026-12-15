@@ -9,6 +9,7 @@ import character
 import encounters
 import forge
 import rogue
+import vault
 
 INK = "#15151f"
 PANEL = "#262635"
@@ -32,8 +33,9 @@ def expected_coins(room):
         return 0
     rules = room.rules
     base = sum(p*v for p, v in zip(rules.odds, (7.5, 14.5, 22.5)))/100
+    threat = encounters.threat(room.round_number, room.level)
     return (base * rules.loot * (2 if rules.kind == "Golden" else 1)
-            * (2 if room.round_number % 5 == 0 else 1) * (1.5 if room.level == 3 else 1))
+            * vault.chest_multiplier(threat, room.round_number) * (1.5 if room.level == 3 else 1))
 
 
 def breakdown(room):

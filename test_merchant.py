@@ -30,7 +30,7 @@ class MerchantTests(unittest.TestCase):
         for p in g.players:
             b = p.build
             self.assertEqual(b.stage, "Shop")
-            b.bag["Point"] = 1
+            b.bag.update(Point=1, Coin=3, Bone=1)
             b.choice = 1
             forge.shop_command(g, b, "buy")
             self.assertEqual((b.bag["Point"], p.capacity), (0, 2))

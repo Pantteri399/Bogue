@@ -123,7 +123,7 @@ class AscentTests(unittest.TestCase):
         )
         self.assertTrue(r.builds[3].job)
         self.assertIsNone(r.builds[2].job)
-        r.builds[1].bag["Point"] = 2  # Includes the starting Blast guard rank.
+        r.builds[1].bag.update(Point=2, Coin=3, Bone=1)  # Includes the starting Blast guard rank.
         self.assertTrue(r.builds[1].buy(1))
         self.assertEqual(r.builds[1].ranks["Capacity"], 1)
         self.assertIn("Capacity", [o[0] for o in r.builds[1].offers])
@@ -172,7 +172,7 @@ class AscentTests(unittest.TestCase):
         before = [player.build.bag["Coin"] for player in (p, q)]
         g.tick(0.02, {})
         coins = q.build.bag["Coin"] - before[1]
-        self.assertIn(coins, range(20, 26))
+        self.assertIn(coins, range(40, 51, 2))
         self.assertEqual(p.build.bag["Coin"] - before[0], coins / 4)
         self.assertTrue(r.relics[-1][-1])
 

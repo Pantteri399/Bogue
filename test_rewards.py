@@ -40,6 +40,21 @@ class Rewards(unittest.TestCase):
         m.rewards()
         self.assertNotIn(z, m.chests)
 
+    def test_threat_pairs(self):
+        self.assertEqual(vault.chest_multiplier(1000, 5), 4)
+        g = start()
+        p = g.players[0]
+        for threat, scale in [(9, 1), (10, 2), (999, 2), (1000, 3), (100000, 4)]:
+            p.build.bag.clear()
+            with patch("encounters.threat", return_value=threat), patch(
+                "random.randrange", return_value=0
+            ), patch("random.randint", side_effect=lambda lo, hi: lo):
+                vault.toss(g.run, p.pos, ruby=True)
+            self.assertEqual(p.build.bag["Coin"], 20 * scale)
+            for item in ("Artifact", "Blood", "Bone"):
+                self.assertEqual(p.build.bag[item], scale)
+            self.assertLessEqual(max(p.build.ranks.values()), 1)
+
     def test_shares(self):
         for tier, coins in [({}, 5), ({"lapiz": True}, 12), ({"ruby": True}, 20)]:
             g = start(4)

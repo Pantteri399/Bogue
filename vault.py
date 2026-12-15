@@ -8,18 +8,23 @@ from tactics import cell
 import encounters
 
 
+def chest_multiplier(threat, round_number):
+    return 1 + len(str(threat)) // 2 + int(round_number % 5 == 0)
+
+
 def toss(run, z, ruby=False, *, lapiz=False, bonus=1, golden=False):
     player = min((p for p in run.g.players if p.alive), key=lambda p: abs(p.pos-z))
     b = player.build
     ranks = b.ranks
-    multiplier = 2 if run.round % 5 == 0 else 1
+    digits = len(str(run.threat))
+    multiplier = chest_multiplier(run.threat, run.round)
     # Coin range, budget and material chances for each tier.
     low, high, budget, artifact, blood, bone = (
         (20, 25, 24, 12, 25, 60) if ruby else
         (12, 17, 15, 7, 17, 42) if lapiz else
         (5, 10, 6, 3, 10, 25)
     )
-    budget += len(str(run.threat)) * ranks["Threat scavenging"]
+    budget += digits * ranks["Threat scavenging"]
     rewards = {"Coin": random.randint(low, high)}
     rolls = [
         ("Artifact", artifact + ranks["Relic sense"], 6),
