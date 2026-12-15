@@ -160,6 +160,8 @@ class Build:
         self.choice = 0
         self.ready = False
         self.merchant = False
+        self.free_items = set()
+        self.refill_used = False
         self.kills = 0
         self.axis = 0
 
@@ -345,6 +347,7 @@ class Ascent(Build):
                 else 3 + b.pending_hp
             )
             p.cool = p.charge = p.slash = p.stride = p.immune = 0
+            p.regen_remainder = 0
             p.build.tempo = 0
             p.build.power = 1
             p.stunned = 0
@@ -359,6 +362,15 @@ class Ascent(Build):
             p.alive = True
         self.hint = f"Round {self.round}  /  Bomb the north wall"
         self.hint_time = 2
+
+        if self.round > 1 and not resuming:
+            import saves
+            try:
+                saves.save(self)
+            except (OSError, ValueError) as exc:
+                print("Autosave failed:", exc)
+                self.hint = "Autosave failed. Try saving from Pause."
+                self.hint_time = 5
 
     def clear(self, z):
         return z in self.g.floor and z not in self.g.crates
@@ -777,7 +789,15 @@ class Ascent(Build):
             self.regen_seconds -= ticks
             for p in self.alive():
                 if p.hp < p.build.maxhp:
-                    p.hp = min(p.build.maxhp, p.hp + ticks / 10)
+                    # Carry fractions of a tenth until the HP setter can represent them.
+                    bonus = p.regen_remainder
+                    if p.build.ranks["Regrowth"]:
+                        bonus += ticks * p.build.maxhp / 20
+                    whole = math.floor(bonus + 1e-9)
+                    p.hp = min(p.build.maxhp, p.hp + (ticks + whole) / 10)
+                    p.regen_remainder = bonus - whole if p.hp < p.build.maxhp else 0
+                else:
+                    p.regen_remainder = 0
         self.shake = max(0, self.shake - dt)
         self.waves = [
             (z, d, t - dt, damage, source)
