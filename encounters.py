@@ -6,14 +6,23 @@ import math
 import random
 
 
+ROUND_30_THREAT = 6_666_666
+
+
+def grouped(value, precision=0):
+    return f"{value:,.{precision}f}".replace(",", " ") if precision else f"{value:,}".replace(",", " ")
+
+
 def threat(round_number, level=0):
     if level == 3 and round_number < 5:
         return (10, 35, 85, 125)[round_number - 1]
     if round_number < 5:
         return (1, 3, 5)[level] + (0, 25, 60, 100)[round_number - 1]
-    if round_number <= 11:
-        return (150, 225, 340, 500, 750, 1000, 1500)[round_number - 5]
-    return round(1500 * 100 ** ((round_number - 11) / 19))
+    if round_number <= 10:
+        return (150, 225, 340, 500, 750, 1000)[round_number - 5]
+    if round_number <= 30:
+        return round(1000 * (ROUND_30_THREAT / 1000) ** ((round_number - 10) / 20))
+    return round(ROUND_30_THREAT * 100 ** ((round_number - 30) / 19))
 
 
 def base_threat(round_number):
@@ -22,7 +31,11 @@ def base_threat(round_number):
 
 def scale_boss(e, number, level):
     if number > 5:
-        e.hp = e.maxhp = e.maxhp * (1 + len(str(threat(number, level))))
+        digits = len(str(threat(number, level)))
+        e.threat_bonus = 1 + digits / 5
+        # Preserve the existing HP curve before applying the shared bonus.
+        e.hp = e.maxhp = e.maxhp * (1 + digits) * e.threat_bonus
+        e.power *= e.threat_bonus
 
 
 BASE = {"Slime": 1, "Demon": 1, "Skeleton": 5, "Big Demon": 20}

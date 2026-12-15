@@ -17,7 +17,21 @@ class EncounterTests(unittest.TestCase):
         budgets = [enc.threat(i) for i in range(1, 31)]
         self.assertEqual(budgets[:10], [1, 26, 61, 101, 150, 225, 340, 500, 750, 1000])
         self.assertTrue(all(a < b for a, b in zip(budgets, budgets[1:])))
-        self.assertEqual(enc.threat(30), 150_000)
+        for level in range(4):
+            self.assertEqual(enc.threat(10, level), 1000)
+            self.assertEqual(enc.threat(30, level), 6_666_666)
+            self.assertGreater(enc.threat(31, level), enc.threat(30, level))
+        self.assertEqual(enc.grouped(enc.threat(30)), "6 666 666")
+
+    def test_boss_threat_bonus(self):
+        for number, digits in ((5, 0), (6, 3), (10, 4), (30, 7)):
+            boss = Enemy("Slime King", 0, boss=True)
+            enc.configure_boss(boss, 3)
+            hp, power = boss.maxhp, boss.power
+            enc.scale_boss(boss, number, 3)
+            self.assertAlmostEqual(boss.power, power * (1 + .2 * digits))
+            self.assertAlmostEqual(boss.maxhp, hp * (1 + digits) * (1 + .2 * digits))
+            self.assertEqual(boss.hp, boss.maxhp)
 
     def test_spending(self):
         for number in range(1, 31):
@@ -114,12 +128,15 @@ class EncounterTests(unittest.TestCase):
                 self.assertLessEqual(len(room.guards), room.cap)
             boss = next(e for e in r.foes if e.boss and e.room == r.map.last)
             self.assertEqual(boss.kind, enc.milestone(number))
-            multiplier = 1 if number == 5 else 1 + len(str(r.threat))
-            self.assertEqual(
+            digits = 0 if number == 5 else len(str(r.threat))
+            multiplier = (1 + digits) * (1 + digits / 5)
+            self.assertAlmostEqual(
                 boss.hp, 75 * (number // 5) * multiplier * (2 if number == 10 else 1)
             )
             g.players[0].pos = complex(10, r.map.height - 3)
-            for _ in range(100):
+            # Larger budgets can require more than 100 waves at the room cap.
+            max_queue = max(len(room.pending) for room in r.map.rooms.values())
+            for _ in range(100 + max_queue):
                 for e in r.foes:
                     e.hp = 0
                 r.tick(0.01, {})

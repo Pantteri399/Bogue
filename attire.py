@@ -174,7 +174,7 @@ class Outfit:
             self.line(LIGHT, 3, (0, -26), (0, -15))
             if job == "Knight":
                 self.shape(RED, (-3, -27), (0, -34), (13, -32), (6, -30), (4, -26))
-                scale = 1.2 ** b.combo
+                scale = b.sword_scale
                 self.shape(m, (20, 9), (22 + 5*scale, 9 - 17*scale),
                            (22 + 9*scale, 9 - 21*scale), (22 + 9*scale, 9 - 15*scale), (24, 10))
                 if a["Enrage"]:
@@ -316,7 +316,7 @@ class Outfit:
             self.gem(-17, -9, "#ffa52c", 3)
         # One jewel per blessing on the brow band.
         for i, name in enumerate(sorted(b.blessings)):
-            self.gem(-12 + 8 * i, -14, BLESSING_COLORS[name], 2)
+            self.gem(-12 + 6 * (i % 5), -14 - 6 * (i // 5), BLESSING_COLORS[name], 2)
         self.insignia()
         for side in (-1, 1):
             foot = 21 - self.bounce + min(0, side * self.stride * 8)

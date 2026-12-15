@@ -299,12 +299,12 @@ def ground(m, s, xy):
 
 
 def threat_label(run):
-    label = f"Base threat {run.threat:,}"
+    label = f"Base threat {encounters.grouped(run.threat)}"
     if not run.dimension:
         for p in run.alive():
             room = run.map.tiles.get(cell(p.pos))
             if room and not room.hall and not room.rules.done:
-                return f"{label} ({room.budget:,})"
+                return f"{label} ({encounters.grouped(room.budget)})"
     return label
 
 

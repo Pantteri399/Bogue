@@ -24,7 +24,7 @@ class AscentTests(unittest.TestCase):
     def complete_choices(self, g):
         self.assertEqual(g.mode, "Shop")
         for b in g.run.builds:
-            if g.run.round <= 4:
+            if g.run.round <= 10:
                 self.assertEqual(b.stage, "Blessing")
                 self.assertEqual(len(b.offers), 3)
                 forge.shop_command(g, b, "buy")
@@ -108,6 +108,9 @@ class AscentTests(unittest.TestCase):
             p.pos = m.exit.center + 1j
         m.process(g.players)
         self.assertEqual(g.mode, "Shop")
+        for b in r.builds:
+            self.assertEqual(b.stage, "Blessing")
+            self.assertTrue(b.buy(0))
         self.assertTrue(all(len(b.offers) == len(forge.CLASSES) for b in r.builds))
         pg = bogue.pg
         forge.shop_event(g, pg.event.Event(pg.KEYDOWN, key=pg.K_RSHIFT), {})
@@ -393,7 +396,7 @@ class AscentTests(unittest.TestCase):
             self.assertEqual(g.mode, "Playing")
             r.map.keys = 1
             g.tick(0.01, {})
-            if n <= 4 or n % 5 == 0:
+            if n <= 10 or n % 5 == 0:
                 self.complete_choices(g)
             else:
                 self.assertEqual(g.mode, "Playing")
@@ -411,6 +414,7 @@ class AscentTests(unittest.TestCase):
         r.buy(0)
         r.round = 5
         forge.begin(r, 5)
+        self.assertTrue(r.buy(0))
         self.assertEqual(r.stage, "Shop")
         self.assertEqual(r.job, "Demolitionist")
         r.bag.update(Point=200, Coin=500, Blood=100, Bone=100, Artifact=10)

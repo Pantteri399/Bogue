@@ -233,7 +233,7 @@ class Arena(unittest.TestCase):
         b = self.r
         self.assertEqual(len({o[0] for pool in forge.EXTRA.values() for o in pool}), 44)
         b.job = "Engineer"
-        forge.begin(b, 5)
+        forge.begin(b, 15)
         b.bag["Coin"] = 20
         self.assertFalse(forge.eligible(b, "Cold coil"))
         b.ranks.update(Frostbite=1, Afterglow=1, Shock=1, Permafrost=1)

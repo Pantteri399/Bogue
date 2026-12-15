@@ -64,7 +64,7 @@ Every party starts unbound. Choose a class after round 2 and shop after round 5.
 
 Rounds contain 12 to 20 rooms. In round one, reaching a side branch’s dead end opens the Merchant there. Spokes and Orchard layouts add diagonal barricades and regularly spaced cover. Players cannot walk or dash through enemies. The route can go left, up or right. Blast through barricades and defeat the enemy marked with a gold key in each guarded room. Narrow halls are three tiles wide and automatically open a connected room. At a hallway fork, one wing opens at random. Walk over the key and approach a door to unlock it automatically. Closed rooms stay dark until opened. Keys are shared.
 
-The shortest route visits 4–9 rooms before the final room, including the starting room. Side paths split off for 1–4 rooms and end without reconnecting. Backtrack through open doors to return. Oval, cross, diamond, hourglass and terraced rooms have passages carved from the doors to the center. Crown, Crossroads, Labyrinth and Sanctum add new cover patterns. Gather all survivors at the final door with the last key to finish the round. The first four exits grant blessings. Every fifth exit opens the Forge.
+The shortest route visits 4–9 rooms before the final room, including the starting room. Side paths split off for 1–4 rooms and end without reconnecting. Backtrack through open doors to return. Oval, cross, diamond, hourglass and terraced rooms have passages carved from the doors to the center. Crown, Crossroads, Labyrinth and Sanctum add new cover patterns. Gather all survivors at the final door with the last key to finish the round. The first ten exits grant blessings. Every fifth exit opens the Forge.
 
 ### Chest rewards
 
@@ -126,20 +126,20 @@ Each combat room selects 1–3 enemy types. Scripted summons can add others. Doo
 
 The threat table below shows base values. Hallways and secret vaults have separate rules. Each room buys its own group. A 5-threat room might buy one gray Skeleton, one red Demon or five gray Slimes.
 
-Easy, Normal, Hard and Expert start at 1, 3, 5 and 10 threat. All four converge at 150 on round 5. After round 11, threat grows exponentially to 150,000 at round 30 and continues at that rate.
+Easy, Normal, Hard and Expert start at 1, 3, 5 and 10 threat. All four converge at 150 on round 5. From round 10 to round 30, threat grows exponentially from 1 000 to 6 666 666. After round 30 it increases by about 27.43% per round.
 
 | Round | Threat | Round | Threat | Round | Threat |
 | ---: | ---: | ---: | ---: | ---: | ---: |
-| 1 | 1 | 11 | 1,500 | 21 | 16,933 |
-| 2 | 26 | 12 | 1,911 | 22 | 21,577 |
-| 3 | 61 | 13 | 2,436 | 23 | 27,495 |
-| 4 | 101 | 14 | 3,104 | 24 | 35,036 |
-| 5 | 150 | 15 | 3,955 | 25 | 44,645 |
-| 6 | 225 | 16 | 5,040 | 26 | 56,890 |
-| 7 | 340 | 17 | 6,422 | 27 | 72,494 |
-| 8 | 500 | 18 | 8,183 | 28 | 92,377 |
-| 9 | 750 | 19 | 10,428 | 29 | 117,714 |
-| 10 | 1,000 | 20 | 13,288 | 30 | 150,000 |
+| 1 | 1 | 11 | 1 553 | 21 | 126 809 |
+| 2 | 26 | 12 | 2 412 | 22 | 196 945 |
+| 3 | 61 | 13 | 3 746 | 23 | 305 873 |
+| 4 | 101 | 14 | 5 818 | 24 | 475 046 |
+| 5 | 150 | 15 | 9 036 | 25 | 737 788 |
+| 6 | 225 | 16 | 14 034 | 26 | 1 145 848 |
+| 7 | 340 | 17 | 21 796 | 27 | 1 779 600 |
+| 8 | 500 | 18 | 33 850 | 28 | 2 763 871 |
+| 9 | 750 | 19 | 52 573 | 29 | 4 292 529 |
+| 10 | 1 000 | 20 | 81 650 | 30 | 6 666 666 |
 
 Balanced groups mix types, swarms favor smaller enemies, elites spend heavily on individual enemies, ambushes favor the flanks and sieges prioritize Skeletons, Wisps and Bombardiers. Wave rooms deploy up to three at a time. Champion rooms prioritize a modified enemy when affordable. Each combat room supports one active guard per 40 tiles of room area, rounded down and limited to 5–12. When space opens, queued guards arrive after three seconds. If the key carrier falls with guards still queued, the next wave takes the key.
 
@@ -200,18 +200,18 @@ Windbound checks line of sight before pulling. A missed bash or rear hit opens a
 
 ### Milestone bosses
 
-Every fifth round ends in a sealed arena. Entering brings the party and all active enemies inside. From round 6 onward each threat digit adds 100% of base boss HP, including rematches. The table shows Normal debut HP with this scaling. A Rematch room brings back a defeated boss with rarity when affordable. Other rooms can still roll weaker echoes.
+Every fifth round ends in a sealed arena. Entering brings the party and all active enemies inside. From round 6 onward, each base threat digit adds 100% of base boss HP. A further bonus of 20% per digit applies to both that HP total and boss damage, including rematches. The table shows Normal debut HP with this scaling. A Rematch room brings back a defeated boss with rarity when affordable. Other rooms can still roll weaker echoes.
 
 | Round | Boss | HP | Gray echo cost | Telegraph and response |
 | ---: | --- | ---: | ---: | --- |
 | 5 | The Enraged Demon | 75 | 7 | Leave the axe arc and dodge the fan. |
-| 10 | Slime Kings | 1,500 shared | 18 | Dodge the landing rings, then move between the returning projectiles. |
-| 15 | Bone Emperor | 1,125 | 55 | Watch for reversing volleys and crossfire. |
-| 20 | The Forgotten Knight | 1,800 | 250 | Flank after a charge and anticipate a follow-up dash. |
-| 25 | Dungeon Heart | 2,250 | 1,600 | Weave between staggered vents and pulses. |
-| 30 | The Abyss Lord | 3,150 | 12,000 | Avoid the leap after the vents. |
+| 10 | Slime Kings | 2 700 shared | 18 | Dodge the landing rings, then move between the returning projectiles. |
+| 15 | Bone Emperor | 2 025 | 55 | Watch for reversing volleys and crossfire. |
+| 20 | The Forgotten Knight | 3 600 | 250 | Flank after a charge and anticipate a follow-up dash. |
+| 25 | Dungeon Heart | 5 775 | 1,600 | Weave between staggered vents and pulses. |
+| 30 | The Abyss Lord | 8 640 | 12,000 | Avoid the leap after the vents. |
 
-From the Slime Kings onward the fights change at 75%, 50%, 25% and 15% on all difficulties. The twins split into four faster slimes at half health and merge at the center at one quarter. The last 15% floods the floor and halves movement speed. Landings deal triple damage and stun players in range for one second. Each landing sends out 16 two-tile balls for 5 damage each. Wall impacts split them into two returning shots for 3 damage each.
+From the Slime Kings onward the fights change at 75%, 50%, 25% and 15% on all difficulties. The twins split into four faster slimes at half health and merge at the center at one quarter. The last 15% floods the floor and halves movement speed. Landings deal triple damage and stun players in range for one second. Each landing sends out 16 two-tile balls for 5 base damage each. Wall impacts split them into two returning shots for 3 base damage each.
 
 Run `python -m unittest` from the repository root after installing the requirements.
 
@@ -284,7 +284,7 @@ Gear appears automatically and lasts for the run. There are no slots to manage. 
 
 ## Early blessings and classes
 
-After rounds 1–4 each player picks one of three different blessings. These free choices last until the run ends. You cannot reroll. Repeat picks stack additively across rounds, with limits of one Resolve and two Mastery picks per player. After the second blessing, choose one of six classes. All six are visible together. The choice lasts for the run, with no specialization step. After round 5 the Forge opens directly.
+After rounds 1–10 each player picks one of three different blessings. These free choices last until the run ends. You cannot reroll. Repeat picks stack additively across rounds, with limits of one Resolve and two Mastery picks per player. After the second blessing, choose one of six classes. All six are visible together. The choice lasts for the run, with no specialization step. On rounds 5 and 10 the Forge opens after the blessing choice. Later fifth rounds open the Forge directly.
 
 | Blessing | Personal effect |
 | --- | --- |
@@ -394,7 +394,7 @@ Each upgrade in the table costs **5 coins**, caps at **one rank** and requires t
 | Knight | Lunge | +0.6 dash distance |
 | Knight | Cleave | Slash all in front. With Mastery, each swing covers a full circle. |
 | Knight | Parry | Invulnerable for 0.3s on slash |
-| Knight | Enrage | Each personal kill multiplies sword reach and damage by 1.2 for the next swing and beyond. Kills refresh the 5-second timer. Caps at 5 stacks (2.49×) and resets each round. |
+| Knight | Enrage | Each personal kill adds 10% of base sword size and 15% of base damage from the next swing. Kills refresh the 5-second timer. Five stacks give +50% size and +75% damage. Resets each round. |
 | Knight | Close guard | Take 30% less damage from enemies within two tiles. |
 | Knight | Hold fast | Land a slash with at least two foes within two tiles to heal 0.5 HP once per swing. |
 | Knight | Footwork | Slash cooldown falls to 0.9s |

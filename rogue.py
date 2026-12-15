@@ -96,6 +96,7 @@ class Enemy:
             base * self.stats.health * math.prod(m.health for m in effects)
         )
         self.drops = self.stats.loot * math.prod(m.loot for m in effects)
+        self.threat_bonus = 1
         self.power = self.stats.damage * (
             2 if self.boss or self.kind == ritual.KIND else 1
         )
@@ -161,6 +162,10 @@ class Build:
         self.merchant = False
         self.kills = 0
         self.axis = 0
+
+    @property
+    def sword_scale(self):
+        return 1 + .10 * self.combo
 
     @property
     def level_scale(self):
@@ -939,6 +944,9 @@ class Ascent(Build):
                     if p.ward and (not source or source.kind != "Wisp"):
                         p.ward = False
                     else:
+                        # King balls use fixed damage values to identify rebounds.
+                        if source and source.kind == advanced.KING and damage in (3, 5):
+                            damage *= source.threat_bonus
                         self.hurt(p, damage, source)
                     break
             else:

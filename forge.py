@@ -47,7 +47,7 @@ TRAITS = {
         ("Lunge", "+0.6 dash distance"),
         ("Cleave", "Sweep all in front, full circle with Mastery"),
         ("Parry", "Invulnerable for 0.3s on slash"),
-        ("Enrage", "Kills: x1.2 sword size and damage, 5 stacks, 5s"),
+        ("Enrage", "Per kill: +10% size, +15% damage, 5 stacks, 5s"),
         ("Close guard", "Take 30% less damage from foes within 2 tiles"),
         ("Hold fast", "Slash hit near 2+ foes within 2 tiles heals 0.5 HP"),
         ("Footwork", "Slash cooldown falls to 0.9s"),
@@ -193,15 +193,21 @@ def blessing_text(b, name):
 
 
 
+LAST_BLESSING = 10
+
+
 def begin(b, number, *, merchant=False):
     b.merchant = merchant
     b.reward_round = number
     b.ready = False
     b.choice = b.axis = 0
     b.offers = []
-    b.stage = "Blessing" if number <= 4 else "Shop" if b.job else "Class"
     if merchant:
         b.stage = "Shop"
+    elif number <= LAST_BLESSING:
+        b.stage = "Blessing"
+    else:
+        b.stage = "Shop" if b.job else "Class"
     roll(b)
 
 
@@ -307,7 +313,10 @@ def buy(b, i):
         if name == "Vigor":
             b.pending_hp += 3
         b.blessings.append(name)
-        b.stage = "Class" if b.reward_round == 2 else "Confirm"
+        if b.reward_round % 5 == 0:
+            b.stage = "Shop" if b.job else "Class"
+        else:
+            b.stage = "Class" if b.reward_round == 2 else "Confirm"
     elif b.stage == "Class":
         b.job = name
         if name == "Demolitionist":
@@ -364,7 +373,7 @@ def dash_damage(r, b):
 
 def skill_damage(r, b):
     if b.job == "Knight":
-        return hit_damage(r, b, 2 + b.ranks["Tempered edge"]) * 1.2 ** b.combo
+        return hit_damage(r, b, 2 + b.ranks["Tempered edge"]) * (1 + .15 * b.combo)
     if b.job == "Engineer":
         return hit_damage(r, b, 1 + b.holy)
     if b.job == "Warden" or not b.job:
@@ -409,7 +418,7 @@ def knight_hit(r, p, near):
     b = p.build
     k = b.ranks
     # Snapshot each swing so all its targets take the same base damage.
-    p.sword_scale = 1.2 ** b.combo
+    p.sword_scale = b.sword_scale
     reach = (2.6 if b.holy else 2) * p.sword_scale
     damage = skill_damage(r, b)
     surrounded = k["Hold fast"] and sum(abs(e.pos - p.pos) <= 2 for e in near) >= 2
@@ -1014,7 +1023,10 @@ def workshop(g, text, box, surface):
             text(line, x + (16 - 27*len(cost) if cost else 0), mid, size, col)
         if b.stage in ("Blessing", "Confirm") and b.blessings:
             text("Your blessings", x, y + 230, 22, tint)
-            text("   /   ".join(sorted(b.blessings)), x, y + 257, 21)
+            names = sorted(set(b.blessings))
+            for i in range(0, len(names), 4):
+                line = "   /   ".join(f"{n} x{b.blessings.count(n)}" for n in names[i:i+4])
+                text(line, x, y + 257 + 5*i, 21)
         controls = {
             "WASD": ("W/S   Space", "R"),
             "Arrows": ("Arrows   Right Shift", "/"),

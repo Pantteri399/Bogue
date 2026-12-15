@@ -173,17 +173,17 @@ class Lab:
                     pg.draw.rect(screen, GOLD, hit.inflate(3,3), 2, 4)
                 elif hit.collidepoint(pg.mouse.get_pos()):
                     pg.draw.rect(screen, MINT, hit, 1, 4)
-            button("Simulate 1,000 maps" if not self.running else "Stop simulation",
+            button("Simulate 1 000 maps" if not self.running else "Stop simulation",
                    18, 654, 196, self.simulate, self.running)
             label(f"{len(self.map.rooms)} rooms    /    {self.map.shortest} before final    /    Click a room", 230, 663, MUTED, 20)
             pg.draw.rect(screen, PANEL, (674, 68, 388, 630), border_radius=12)
             x = 693
             if self.batch and self.batch.count:
                 b = self.batch
-                label(f"{b.count:,} / 1,000 maps", x, 88, GOLD, 30)
+                label(f"{encounters.grouped(b.count)} / 1 000 maps", x, 88, GOLD, 30)
                 for i, line in enumerate((
                     f"Mean rooms   {b.rooms/b.count:.2f}     Route   {b.depth/b.count:.2f}",
-                    f"Mean scale   {b.scale/b.combat:.2f}x    Threat   {b.budget/b.combat:,.1f}",
+                    f"Mean scale   {b.scale/b.combat:.2f}x    Threat   {encounters.grouped(b.budget/b.combat, 1)}",
                     f"Est. clear chest coins / map   {b.coins/b.count:.1f}",
                     "Full clears, before perks and rounding",
                 )):
@@ -216,7 +216,7 @@ class Lab:
             if room.hall:
                 label("Shrine hall   /   Optional encounter", x, 194, MINT)
                 return
-            label(f"{rules.kind}    {rules.scale:.2f}x    Threat {room.budget:,}", x, 183, MINT, 22)
+            label(f"{rules.kind}    {rules.scale:.2f}x    Threat {encounters.grouped(room.budget)}", x, 183, MINT, 22)
             for i, mod in enumerate(rules.mods):
                 label(mod, x+i*114, 213, GOLD, 17)
             secret = next((v for v in self.map.vaults if v.room == room.number), None)
@@ -233,7 +233,7 @@ class Lab:
             for i, ((kind, rarity, hp, damage), count) in enumerate(rows[self.detail*6:][:6]):
                 y = 410+i*46
                 label(f"{count}x  {kind}  /  {rarity}", x, y, TEXT, 20)
-                label(f"{hp:,.2f} HP     Base damage {damage:.2f}", x, y+20, MUTED, 18)
+                label(f"{encounters.grouped(hp, 2)} HP     Base damage {damage:.2f}", x, y+20, MUTED, 18)
             return
         b = self.build
         pg.draw.rect(screen, PANEL, (535, 130, 525, 526), border_radius=12)

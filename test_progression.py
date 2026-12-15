@@ -18,7 +18,7 @@ class ProgressionTests(unittest.TestCase):
     def test_blessings_and_ready(self):
         g = start(2)
         a, b = g.run.builds
-        for number in range(1, 5):
+        for number in range(1, 11):
             g.mode = "Shop"
             for player in (a, b):
                 forge.begin(player, number)
@@ -36,6 +36,9 @@ class ProgressionTests(unittest.TestCase):
                 if number == 2:
                     self.assertEqual(player.stage, "Class")
                     self.assertTrue(player.buy(0))
+                if number in (5, 10):
+                    self.assertEqual(player.stage, "Shop")
+                    continue
                 self.assertEqual(player.stage, "Confirm")
                 self.assertFalse(player.buy(0))
             forge.shop_command(g, a, "done")
@@ -43,7 +46,7 @@ class ProgressionTests(unittest.TestCase):
             forge.shop_command(g, b, "done")
             self.assertEqual(g.run.round, number + 1)
         self.assertIsNot(a.blessings, b.blessings)
-        self.assertEqual(len(a.blessings), 4)
+        self.assertEqual(len(a.blessings), 10)
         self.assertEqual(a.job, "Demolitionist")
 
     def test_personal_income(self):
@@ -116,7 +119,7 @@ class ProgressionTests(unittest.TestCase):
         a, b = g.run.builds
         for player in (a, b):
             player.job = "Demolitionist"
-            forge.begin(player, 5)
+            forge.begin(player, 15)
         original = b.offers.copy()
         self.assertFalse(a.buy(0))
         a.bag.update(Point=55, Coin=20, Bone=10, Blood=10)
@@ -130,7 +133,7 @@ class ProgressionTests(unittest.TestCase):
             self.assertEqual(a.offers[-3:], loot)
         self.assertEqual(a.bag["Point"], 0)
         self.assertFalse(a.buy(0))
-        forge.begin(a, 10)
+        forge.begin(a, 20)
         self.assertEqual(a.offers[:-3], forge.CORE[2:])
         a.bag.update(Artifact=10)
         self.assertTrue(a.buy(len(a.offers)-1))
@@ -146,7 +149,7 @@ class ProgressionTests(unittest.TestCase):
         b.bag["Coin"] = 16
         offer = next(o for o in forge.LOOT if o[0] == "Quick fuse")
         for cost in (4, 5, 7):
-            forge.begin(b, 5)
+            forge.begin(b, 15)
             b.offers = [offer]
             self.assertEqual(forge.price(b, offer[0], offer[3]), {"Coin": cost})
             self.assertTrue(b.buy(0))
@@ -161,7 +164,7 @@ class ProgressionTests(unittest.TestCase):
         room = next(x for x in r.map.rooms.values() if not x.hall and not x.rules.done)
         g.players[0].pos = next(iter(room.floor))
         room.budget = 1234
-        self.assertEqual(trials.threat_label(r), f"Base threat {r.threat:,} (1,234)")
+        self.assertEqual(trials.threat_label(r), f"Base threat {r.threat:,} (1 234)")
         room.rules.done = True
         self.assertEqual(trials.threat_label(r), f"Base threat {r.threat:,}")
 
@@ -169,7 +172,7 @@ class ProgressionTests(unittest.TestCase):
         g = start(2)
         b = g.run.builds[0]
         b.job = "Scout"
-        forge.begin(b, 5)
+        forge.begin(b, 15)
         self.assertTrue(forge.PICKUP_UPGRADES.isdisjoint(o[0] for o in forge.available_stock(b)))
         b.bag.update(Point=1, Coin=100, Blood=100, Bone=100, Artifact=100)
         self.assertTrue(b.buy(next(i for i, o in enumerate(b.offers) if o[0] == "Shop refill")))
@@ -192,7 +195,7 @@ class ProgressionTests(unittest.TestCase):
         g = start(4)
         b = g.run.builds[3]
         b.job = "Demolitionist"
-        forge.begin(b, 5)
+        forge.begin(b, 15)
         pg = bogue.pg
 
         def click(y):

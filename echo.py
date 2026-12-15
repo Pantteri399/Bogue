@@ -42,8 +42,8 @@ class Dimension:
             p.immune = 2
         e = r.map.enemy(BOSS, self.center, rarity=rarity, boss=True)
         e.hp = e.maxhp = 2 * (20, 30, 50, 75)[r.g.level] * e.stats.health
-        encounters.scale_boss(e, r.round, r.g.level)
         e.power = 1.25 * (1, 1.5, 2, 2.5)[r.g.level] * e.stats.damage
+        encounters.scale_boss(e, r.round, r.g.level)
         e.intro = 1.5
         e.squads = e.lane = 0
         e.lane_time = 0

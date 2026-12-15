@@ -798,7 +798,7 @@ class Chambers:
                 return
             self.keys -= 1
             r.g.sound(940)
-            if r.round <= 4 or r.round % 5 == 0:
+            if r.round <= forge.LAST_BLESSING or r.round % 5 == 0:
                 r.g.mode = "Shop"
                 r.g.choice = 0
                 for b in r.builds:
