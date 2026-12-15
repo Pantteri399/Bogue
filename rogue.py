@@ -96,7 +96,6 @@ class Enemy:
             base * self.stats.health * math.prod(m.health for m in effects)
         )
         self.drops = self.stats.loot * math.prod(m.loot for m in effects)
-        self.threat_bonus = 1
         self.power = self.stats.damage * (
             2 if self.boss or self.kind == ritual.KIND else 1
         )
@@ -945,7 +944,7 @@ class Ascent(Build):
                 and any(x.build.ranks["Shatter"] and m in x.cells for x in self.explosions)
             ):
                 continue
-            ball = source and source.kind == advanced.KING and damage == 5
+            ball = damage is advanced.SlimeShot.BALL
             if ball and m not in g.floor:
                 advanced.rebound(shots, source, z - v * dt)
                 continue
@@ -965,9 +964,8 @@ class Ascent(Build):
                     if p.ward and (not source or source.kind != "Wisp"):
                         p.ward = False
                     else:
-                        # King balls use fixed damage values to identify rebounds.
-                        if source and source.kind == advanced.KING and damage in (3, 5):
-                            damage *= source.threat_bonus
+                        if isinstance(damage, advanced.SlimeShot):
+                            damage = damage.value * source.power
                         self.hurt(p, damage, source)
                     break
             else:
@@ -1114,8 +1112,8 @@ class Ascent(Build):
         for z in self.portals:
             label(z - 1j, "BOMB / ENTER VOID", "#ddbbff")
         for z, v, _, damage, source in self.shots:
-            if source and source.kind == advanced.KING and damage in (3, 5):
-                rad = 60 if damage == 5 else 15
+            if isinstance(damage, advanced.SlimeShot):
+                rad = 60 if damage is advanced.SlimeShot.BALL else 15
                 pg.draw.circle(s, "#5d9d4c", xy(z), rad)
                 pg.draw.circle(s, "#d4ff86", xy(z), rad, 4)
                 pg.draw.circle(

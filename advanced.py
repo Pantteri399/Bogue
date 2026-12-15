@@ -3,6 +3,7 @@
 import cmath
 import math
 from copy import copy
+from enum import Enum
 
 import pygame as pg
 
@@ -10,6 +11,12 @@ import encounters
 
 
 KING = "Slime King"
+
+
+class SlimeShot(Enum):
+    # Relative to the King's attack power. Numeric damage can equal 3 or 5.
+    BALL = 1.25
+    SPLIT = 0.75
 
 
 def twins(room, boss):
@@ -145,7 +152,7 @@ def landing(r, e, radius):
             r.hurt(p, 3 * e.power, e)
             p.stunned = 1
     for j in range(16):
-        r.shots.append((e.pos, cmath.rect(4, j * math.pi / 8), 8, 5, e))
+        r.shots.append((e.pos, cmath.rect(4, j * math.pi / 8), 8, SlimeShot.BALL, e))
 
 
 def rebound(shots, source, z):
@@ -153,7 +160,7 @@ def rebound(shots, source, z):
 
     for sign in (-1, 1):
         shots.append(
-            (z, unit(source.pos - z) * cmath.rect(5, sign * math.pi / 4), 6, 3, source)
+            (z, unit(source.pos - z) * cmath.rect(5, sign * math.pi / 4), 6, SlimeShot.SPLIT, source)
         )
 
 
