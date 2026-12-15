@@ -330,7 +330,7 @@ def buy(b, i):
         b.job = name
         if name == "Demolitionist":
             b.ranks["Blast guard"] = 1
-        b.stage = "Confirm" if b.reward_round == 2 else "Shop"
+        b.stage = "Confirm" if b.reward_round == 2 or getattr(b.g.run, "choosing_classes", False) else "Shop"
     b.message = name + " unlocked"
     roll(b)
     return True
@@ -817,6 +817,19 @@ def sheet_seat(g, pos):
 
 
 def shop_command(g, b, key):
+    if getattr(g.run, "choosing_classes", False):
+        if b.job:
+            return
+        if key == "buy":
+            if buy(b, b.choice):
+                b.ready = True
+                player = g.players[g.run.builds.index(b)]
+                b.apply(player)
+                player.hp = min(b.maxhp, player.hp + (b.job == "Warden"))
+                if all(v.job for v in g.run.builds):
+                    g.run.choosing_classes = False
+                    g.mode = "Playing"
+            return
     if b.ready:
         if key in ("done", "buy"):
             b.ready = False
@@ -1030,7 +1043,9 @@ def workshop(g, text, box, surface):
         )
         if b.ready:
             text("READY", x, y + 145, 43, tint)
-            text("Waiting for the others. Confirm to return.", x, y + 195, 22)
+            message = ("Waiting for class choices" if g.run.choosing_classes
+                       else "Waiting for the others. Confirm to return.")
+            text(message, x, y + 195, 22)
             continue
         text(("Merchant  /  " if b.merchant else "") + b.message, x, y + 63, 21, tint)
         step = row_step(b)

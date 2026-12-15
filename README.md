@@ -8,6 +8,10 @@ On Windows install Python 3.12 or 3.13 and double-click Play.bat. First launch n
 
 Choose Classic or Rogue. Press A / Cross or Space to join. For the arrow-key player hold Right Shift and press Space. Repeat to leave. Up to four people can share one PC. Only Classic fills unclaimed seats with bots. After at least one player joins, press Enter or controller Start to begin. Escape or B returns to the main menu.
 
+**Saving a Rogue run** — Pause and choose **Save Game** below **My Character**. This replaces the single local save in `~/.bogue/rogue.json`. Choose **Rogue → Load Game** and join in the original order to reclaim saved characters. The saved round restarts on a fresh map with the saved difficulty and character progress. Only joined seats play. Saving again with a smaller party drops absent characters from the slot.
+
+Extra players start at level 1 with no XP or equipment. They get one blessing per completed blessing round (up to 10). The first two are Mastery and the rest are random. From round 3 onward, anyone without a class chooses one before play resumes.
+
 | Input | Move | Drop |
 | --- | --- | --- |
 | Keyboard 1 | WASD | Space |

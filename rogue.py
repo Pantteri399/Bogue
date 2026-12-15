@@ -242,12 +242,18 @@ class Build:
 
 
 class Ascent(Build):
-    def __init__(self, g):
+    def __init__(self, g, checkpoint=None):
         super().__init__(g)
         self.defeated = set()
         self.builds = [self] + [Build(g) for _ in g.seats[1:]]
         self.buttons = set()
-        self.next_round()
+        self.choosing_classes = False
+        if checkpoint:
+            import saves
+            saves.restore(self, checkpoint)
+        self.next_round(resuming=bool(checkpoint))
+        if checkpoint:
+            saves.resume(self, checkpoint)
 
     @property
     def threat(self):
@@ -278,7 +284,7 @@ class Ascent(Build):
         n = max(1, math.ceil(abs(b - a) * 5))
         return all(self.clear(cell(a + (b - a) * j / n)) for j in range(1, n))
 
-    def next_round(self):
+    def next_round(self, resuming=False):
         g = self.g
         self.round += 1
         g.mode = "Playing"
@@ -322,9 +328,9 @@ class Ascent(Build):
             b.apply(p)
             p.dash_charges = p.dash_max
             p.dash_time = p.dash_recovery = 0
-            if b.ranks["Satchel"]:
+            if not resuming and b.ranks["Satchel"]:
                 b.credit_loot("Blood", b.ranks["Satchel"])
-            if b.ranks["Transmute"]:
+            if not resuming and b.ranks["Transmute"]:
                 b.credit_loot("Blood", 1)
             p.hp = (
                 min(

@@ -1,4 +1,5 @@
 import os
+import saves
 import attire, character
 import forge, dungeon
 import rogue, advanced, echo
@@ -142,6 +143,9 @@ class Game:
         self.choice = 0
         self.guide_return = "Menu"
         self.rogue = False
+        self.rogue_menu = False
+        self.checkpoint = None
+        self.notice = ""
         self.run = None
         self.seats = []
         self.wins = [0] * 4
@@ -170,14 +174,17 @@ class Game:
             self.sound(180)
             return
         if self.mode == "Playing":
+            self.notice = ""
             self.mode = "Paused"
             self.choice = 0
         else:
             if self.mode == "Finished" or (self.mode == "Lobby" and self.rogue):
                 self.board()
                 if self.rogue:
-                    self.run = rogue.Ascent(self)
-            self.mode = "Playing"
+                    self.run = rogue.Ascent(self, self.checkpoint)
+                    self.checkpoint = None
+            if self.mode != "Shop":
+                self.mode = "Playing"
         self.sound(800)
 
     def action(self, device):
@@ -650,9 +657,13 @@ def draw_guide(s, g, text):
 MENU = ["Classic", "Rogue", "How to play", "Field Guide", "Quit"]
 
 
+def menu_options(g):
+    return ["New Game", "Load Game", "Back"] if g.rogue_menu else MENU
+
+
 def pause_options(g):
     return (
-        ["Resume", "Field Guide"] + (["My Character"] if g.run else []) + ["Main Menu"]
+        ["Resume", "Field Guide"] + (["My Character", "Save Game"] if g.run else []) + ["Main Menu"]
     )
 
 
@@ -894,7 +905,8 @@ def draw(s, g, pads):
         )
         if g.rogue:
             text(
-                "Start unbound   /   Choose your class after round 2",
+                (f"Round {g.checkpoint['round']}  /  Join in saved order  /  Fresh map"
+                 if g.checkpoint else "Start unbound   /   Choose your class after round 2"),
                 560,
                 157,
                 22,
@@ -915,7 +927,10 @@ def draw(s, g, pads):
                 "white" if ready else muted,
             )
             text(
-                "READY" if ready else ("No bots" if g.rogue else "Bot if empty"),
+                (f"Lv {g.checkpoint['players'][i]['level']}  /  {g.checkpoint['players'][i]['job'] or 'Unbound'}"
+                 if g.checkpoint and i < len(g.checkpoint["players"]) else
+                 "New player" if g.checkpoint else
+                 "READY" if ready else ("No bots" if g.rogue else "Bot if empty")),
                 x,
                 427,
                 23,
@@ -940,6 +955,7 @@ def draw(s, g, pads):
         text("Esc / B back", 158, 674, 23, muted)
         text(
             (
+                f"{LEVELS[g.level]}   /   Saved difficulty" if g.checkpoint else
                 f"<   {LEVELS[g.level]}   /   Starting threat {encounters.threat(1, g.level)}   >"
                 if g.rogue
                 else f"<   Bots   {LEVELS[g.level]}   >"
@@ -949,7 +965,7 @@ def draw(s, g, pads):
             29,
             GOLD,
         )
-        text("Left / Right to change", 929, 674, 23, muted)
+        text("" if g.checkpoint else "Left / Right to change", 929, 674, 23, muted)
         return
     if g.mode == "Upgrades":
         draw_guide(s, g, text)
@@ -971,12 +987,12 @@ def draw(s, g, pads):
                 text(line, 560, 202 + i * 51, 28)
             text("Enter / A / Click to return", 560, 614, 30, GOLD)
             return
-        text("T H E    O L D    Q U A R R Y", 560, 58, 25, "#d3bea0")
+        text("R O G U E" if g.rogue_menu else "T H E    O L D    Q U A R R Y", 560, 58, 25, "#d3bea0")
         text("BOGUE", 560, 151, 146, "#895932")
         text("BOGUE", 560, 142, 146, GOLD)
         for i in range(4):
             robot(s, 329 + i * 154, 282, i, 2, dance=True)
-        for i, title in enumerate(MENU):
+        for i, title in enumerate(menu_options(g)):
             area = button(i)
             active = i == g.choice
             pg.draw.rect(
@@ -985,7 +1001,7 @@ def draw(s, g, pads):
             pg.draw.rect(s, GOLD if active else "#554935", area, border_radius=14)
             text(title, *area.center, 33, INK if active else "white")
         text(
-            "Up / Down to choose     Enter / A to select     Mouse supported",
+            g.notice or "Up / Down to choose     Enter / A to select     Mouse supported",
             560,
             650,
             24,
@@ -1242,7 +1258,7 @@ def draw(s, g, pads):
         shade = pg.Surface((882, 630), pg.SRCALPHA)
         shade.fill((9, 10, 30, 155))
         s.blit(shade, (29, 62))
-        box(INK, 262, 214, 416, 370, 20)
+        box(INK, 262, 214, 416, 426, 20)
         text("PAUSED", 470, 263, 48, GOLD)
         for i, title in enumerate(pause_options(g)):
             area = button(i, True)
@@ -1253,10 +1269,12 @@ def draw(s, g, pads):
             (
                 "Ends battle and resets scores"
                 if g.choice == len(pause_options(g)) - 1
+                else (g.notice or "Save progress / restart this round on load")
+                if pause_options(g)[g.choice] == "Save Game"
                 else "A / Enter to select"
             ),
             470,
-            550,
+            608,
             23,
             "#d7c8af",
         )
@@ -1354,11 +1372,38 @@ def main():
             elif pause_options(game)[game.choice] == "My Character":
                 character.show(game)
                 held.clear()
+            elif pause_options(game)[game.choice] == "Save Game":
+                try:
+                    saves.save(game.run)
+                    game.notice = f"Round {game.run.round} saved"
+                except (OSError, ValueError):
+                    game.notice = "Could not save game"
             else:
                 reset_menu()
             return
         if game.mode == "Help":
             game.mode = "Menu"
+        elif game.rogue_menu:
+            if game.choice == 2:
+                reset_menu()
+                return
+            if game.choice == 1:
+                try:
+                    game.checkpoint = saves.load()
+                except FileNotFoundError:
+                    game.notice = "No saved game yet"
+                    return
+                except (OSError, ValueError):
+                    game.notice = "Could not read saved game"
+                    return
+                game.level = game.checkpoint["difficulty"]
+            game.mode = "Lobby"
+            game.rogue_menu = False
+            game.notice = ""
+            game.choice = 0
+        elif MENU[game.choice] == "Rogue":
+            game.rogue = game.rogue_menu = True
+            game.choice = 0
         elif MENU[game.choice] == "Quit":
             pg.event.post(pg.event.Event(pg.QUIT))
         else:
@@ -1372,7 +1417,7 @@ def main():
 
     def navigate(delta):
         game.choice = (game.choice + delta) % len(
-            pause_options(game) if game.mode == "Paused" else MENU
+            pause_options(game) if game.mode == "Paused" else menu_options(game)
         )
         game.sound(550)
 
@@ -1402,7 +1447,7 @@ def main():
                     pg.mixer.music.set_volume(0.32 if music and not game.mute else 0)
                 continue
             if (
-                game.mode == "Lobby"
+                game.mode == "Lobby" and not game.checkpoint
                 and e.type == pg.KEYDOWN
                 and e.key in (pg.K_LEFT, pg.K_RIGHT, pg.K_a, pg.K_d)
             ):
@@ -1485,7 +1530,7 @@ def main():
                     if e.key in (pg.K_RETURN, pg.K_SPACE):
                         select()
                     elif e.key == pg.K_ESCAPE:
-                        game.mode = "Menu"
+                        reset_menu()
                     elif game.mode in ("Menu", "Paused"):
                         if e.key in (pg.K_w, pg.K_UP):
                             navigate(-1)
@@ -1495,14 +1540,14 @@ def main():
                     if e.button in (0, 6):
                         select()
                     elif e.button == 1:
-                        game.mode = "Menu"
+                        reset_menu()
                 if e.type in (pg.MOUSEMOTION, pg.MOUSEBUTTONDOWN):
                     click = e.type == pg.MOUSEBUTTONDOWN and e.button == 1
                     if game.mode == "Help":
                         if click:
                             select()
                     else:
-                        for i in range(len(pause_options(game) if paused else MENU)):
+                        for i in range(len(pause_options(game) if paused else menu_options(game))):
                             if button(i, paused).collidepoint(e.pos):
                                 game.choice = i
                                 if click:
@@ -1555,7 +1600,7 @@ def main():
             return next((1 if v > 0 else -1 for v in values if abs(v) > 0.52), 0)
 
         side = menu_axis(d.real for d in moves.values())
-        if game.mode == "Lobby" and side and side != horizontal:
+        if game.mode == "Lobby" and not game.checkpoint and side and side != horizontal:
             game.level = (game.level + side) % (4 if game.rogue else 3)
             game.sound(550)
         if game.mode == "Upgrades" and side and side != horizontal:
