@@ -44,7 +44,16 @@ def seal(r):
         if not boss.boss or boss.room not in r.map.rooms:
             continue
         room = r.map.rooms[boss.room]
-        if not any(cell(p.pos) in room.floor for p in r.alive()):
+        if boss.hp <= 0:
+            continue
+        if room.seal_at is not None:
+            remaining = room.seal_at - r.elapsed
+            if remaining > 0:
+                r.hint = f"Party gathers in {math.ceil(remaining)}s"
+                r.hint_time = 0.25
+                continue
+            room.seal_at = None
+        elif not any(cell(p.pos) in room.floor for p in r.alive()):
             continue
         r.locked = boss.room
         r.gates = {

@@ -140,7 +140,7 @@ class Vault:
         g.floor.update(self.inside | {self.door})
         g.landscape = None
         self.r.torches.extend([self.center - 2 - 2j, self.center + 3 + 3j])
-        self.r.hint = f"Secret {self.kind}!"
+        self.r.hint = "Secret opened!"
         self.r.hint_time = 2
         g.sound("forge")
 

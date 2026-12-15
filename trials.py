@@ -69,11 +69,12 @@ class Rules:
         return ("Normal" if score < 1.5 else "Dangerous" if score < 2 else
                 "Severe" if score < 3 else "Deadly")
 
-    def roll(self):
+    def roll(self, *, allow_survival=True):
         if self.depth == 1 or self.boss:
             return
         if random.random() < .45:
-            self.kind = random.choice(TYPES)
+            pool = TYPES if allow_survival else [kind for kind in TYPES if kind != "Survival"]
+            self.kind = random.choice(pool)
         tier = min(4, (self.depth-1)//2)
         if random.random() < tier * .2:
             self.mods = tuple(random.sample(MODS, random.randint(1, max(1, tier-1))))
@@ -120,7 +121,7 @@ def configure(m):
                            0 if i in main else prev.branch+1, i in m.ends,
                            boss=i == m.last and m.run.round % 5 == 0)
         if not room.hall:
-            room.rules.roll()
+            room.rules.roll(allow_survival=room.key_count == 1)
 
 
 def death(m, e):
@@ -248,12 +249,12 @@ def tick(m, living):
                 room.pending.clear()
                 rules.extra.clear()
                 rules.waves.clear()
-                m.keys += 1
+                m.keys += room.key_count
                 rules.done = True
             elif rules.waves and rules.elapsed >= 6*(5-len(rules.waves)):
                 room.pending.extend(rules.waves.pop(0))
                 room.delay = 0
-            r.hint, r.hint_time = f"Survive   {max(0, math.ceil(30-rules.elapsed))}s", .2
+            r.hint, r.hint_time = f"{max(0, math.ceil(30-rules.elapsed))}s", .2
         if not foes and not room.pending and not room.reserve and not rules.waiting():
             rules.done = True
             m.ice.difference_update(rules.marks)
@@ -299,13 +300,7 @@ def ground(m, s, xy):
 
 
 def threat_label(run):
-    label = f"Base threat {encounters.grouped(run.threat)}"
-    if not run.dimension:
-        for p in run.alive():
-            room = run.map.tiles.get(cell(p.pos))
-            if room and not room.hall and not room.rules.done:
-                return f"{label} ({encounters.grouped(room.budget)})"
-    return label
+    return f"Base threat {encounters.grouped(run.threat)}"
 
 
 def overlay(m, s, xy, font):
@@ -331,11 +326,3 @@ def overlay(m, s, xy, font):
         for p in party:
             pg.draw.circle(shade, (0,0,0,0), xy(p.pos), 200)
         s.blit(shade, (0,0))
-    room = next((room for room in rooms if room and not room.hall and not room.rules.done), None)
-    if room:
-        rules = room.rules
-        parts = [f"Depth {rules.depth}", *rules.mods]
-        if rules.kind == "Survival":
-            parts.append(f"{max(0,math.ceil(30-rules.elapsed))}s")
-        im = font(23).render("   /   ".join(parts), True, DANGER[rules.danger], "#191521")
-        s.blit(im, im.get_rect(midtop=(s.get_width()//2, 8)))

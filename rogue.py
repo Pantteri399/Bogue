@@ -897,9 +897,10 @@ class Ascent(Build):
                     room.reserve = 0
                 if not self.clear(cell(e.pos)):
                     e.pos = min(g.floor - g.crates, key=lambda m: abs(m - e.pos))
-                if getattr(e, "key", False) and not room.pending and not room.rules.waiting():
-                    self.loot.append((e.pos, "Key"))
-                    self.hint = "Key dropped!"
+                if getattr(e, "key", False):
+                    self.loot.extend([(e.pos, "Key")] * e.key)
+                    self.hint = "Two keys dropped!" if e.key == 2 else "Key dropped!"
+                    e.key = 0
                     self.hint_time = 2
                 loot = {
                     "Skeleton": "Bone",

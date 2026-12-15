@@ -35,6 +35,9 @@ class Room:
     reserve: int = 0
     add: str = "Demon"
     opened: bool = False
+    key_count: int = 1
+    keys_assigned: bool = False
+    seal_at: float | None = None
     hall: bool = False
     layout: str = "Arena"
     profile: str = "Arena"
@@ -224,8 +227,20 @@ def populate(room, enemy, number, boss, defeated=(), level=0, previous=()):
         else []
     )
     room.guards.extend(deploy(room, enemy, room.guards, room.boxes, starts))
-    if room.guards:
-        room.guards[0].key = True
+    assign_keys(room, room.guards)
+
+
+def assign_keys(room, enemies):
+    """Allocate the room's entire payout once, even when more waves follow."""
+    if room.keys_assigned or room.rules.kind == "Survival":
+        return
+    carriers = [e for e in enemies if not hasattr(e, "family") or e is e.family[0]]
+    if not carriers:
+        return
+    for i in range(room.key_count):
+        carrier = carriers[i % len(carriers)]
+        carrier.key = getattr(carrier, "key", 0) + 1
+    room.keys_assigned = True
 
 
 def shape(room):
@@ -416,9 +431,15 @@ class Chambers:
         slots = [(y, side) for y in range(rows) for side in (-1, 1)]
         extra = len(ids)
         minimum = max(2, math.ceil(extra / 4))
-        count = random.randint(minimum, min(len(slots), extra, minimum+2))
+        # Reserve two spine junctions with exactly one side door apiece.
+        forks = random.sample(range(rows), 2)
+        for y in forks:
+            self.rooms[cells[spine[y]]].key_count = 2
+        slots = [(y, side) for y, side in slots if y not in forks]
+        count = random.randint(minimum, min(len(slots)+2, extra, minimum+2))
         self.ends = set()
-        junctions = random.sample(slots, count)
+        junctions = [(y, random.choice((-1, 1))) for y in forks]
+        junctions.extend(random.sample(slots, count-2))
         for y, side in junctions:
             count -= 1
             length = random.randint(max(1, len(ids)-4*count), min(4, len(ids)-count))
@@ -525,6 +546,11 @@ class Chambers:
                 continue
             if (
                 room.layer > 0
+                and room.key_count == 1
+                # A corridor auto-opens its next room, bypassing the red door.
+                and not (r.round % 5 == 0 and any(
+                    d.targets == (room.number, self.last) for d in self.doors
+                ))
                 and room.number != self.last
                 and room.number not in self.ends
                 and room.bounds.w == 21
@@ -648,6 +674,8 @@ class Chambers:
         r.g.crates.update(room.boxes)
         r.torches.extend(room.lamps)
         r.foes.extend(room.guards)
+        if any(e.boss for e in room.guards):
+            room.seal_at = r.elapsed + 12
         if r.round == 1 and num == self.vault.room:
             self.vault.breach(self.vault.door)
         for door in self.doors:
@@ -698,8 +726,7 @@ class Chambers:
                 [e for e in r.foes if e.room != num],
             )
             if batch:
-                if not any(getattr(e, "key", False) for e in active):
-                    batch[0].key = True
+                assign_keys(room, batch)
                 r.foes.extend(batch)
                 r.hint, r.hint_time = "Reinforcements!", 1.5
 
@@ -715,7 +742,12 @@ class Chambers:
     def pending(self, door):
         return [i for i in door.targets if not self.rooms[i].opened]
 
+    def boss_alive(self):
+        return any(e.boss and e.room == self.last for e in self.run.foes)
+
     def ready(self, door):
+        if door is self.exit and self.boss_alive():
+            return False
         return self.keys > 0 and door.requires.issubset(self.order)
 
     def spawn_chest(self, room):
@@ -778,6 +810,8 @@ class Chambers:
             pending = self.pending(door)
             if not pending and door.targets:
                 continue
+            if door is self.exit and self.boss_alive():
+                return
             if not self.ready(door):
                 r.hint = (
                     "Explore both wings"
@@ -789,9 +823,7 @@ class Chambers:
             if pending:
                 self.keys -= 1
                 self.open_room(pending[0])
-                dest = self.rooms[pending[0]]
-                r.hint = f"Room {dest.number} / {dest.rules.kind}"
-                r.hint_time = 1.5
+                r.hint_time = 0
                 r.g.sound("forge")
                 return
             if not all(abs(p.pos - door.center) < 3.6 for p in living):
@@ -858,38 +890,26 @@ class Chambers:
             pending = self.pending(door)
             if door.targets and not pending:
                 continue
+            boss_door = pending and any(e.boss for e in self.rooms[pending[0]].guards)
             col = "#9c876b" if self.ready(door) else "#514739"
+            if boss_door:
+                col = "#ff5049"
             for z in door.tiles:
                 x, y = xy(z)
                 pg.draw.rect(s, "#191521", (x - 30, y - 30, 60, 60))
                 pg.draw.rect(s, col, (x - 29, y - 29, 58, 58), 3)
                 for dx in (-18, -6, 6, 18):
-                    pg.draw.line(s, "#7e5744", (x + dx, y - 23), (x + dx, y + 23), 8)
+                    pg.draw.line(s, "#de303c" if boss_door else "#7e5744", (x + dx, y - 23), (x + dx, y + 23), 8)
             x, y = xy(door.center)
-            if pending:
-                dest = self.rooms[pending[0]]
-                danger = dest.rules.danger
-                title = font(24).render(f"{danger}  /  {dest.number}", True,
-                                        trials.DANGER[danger], "#191521")
-                # Keep the label readable as a doorway enters the camera.
-                if s.get_rect().inflate(60, 60).collidepoint(x, y):
-                    area = s.get_rect().inflate(-14, -14)
-                    pos = title.get_rect(center=(x, y-50 if y > 85 else y+54))
-                    s.blit(title, pos.clamp(area))
-            msg = (
-                "EXIT"
-                if not pending
-                else str(pending[0]) if door.side else f"ROOM {pending[0]}"
-            )
             if not self.ready(door):
                 pg.draw.rect(s, "#362d28", (x - 13, y - 17, 26, 30), 5, border_radius=9)
                 pg.draw.rect(s, "#aa9470", (x - 16, y - 5, 32, 22), border_radius=4)
                 pg.draw.circle(s, "#272120", (x, y + 4), 5)
                 pg.draw.line(s, "#272120", (x, y + 4), (x, y + 12), 4)
-                if door.side:
-                    continue
                 y += 41
-            im = font(23).render(msg, True, "#d4bd96")
+            if pending:
+                continue
+            im = font(23).render("EXIT", True, "#d4bd96")
             pg.draw.rect(
                 s,
                 "#181623",
@@ -903,7 +923,9 @@ class Chambers:
         vault.paint_rewards(self.run, s, xy, font)
         for e in r.foes:
             if getattr(e, "key", False):
-                key_icon(s, *xy(e.pos - (2.1j if e.big else 1.08j)))
+                x, y = xy(e.pos - (2.1j if e.big else 1.08j))
+                for i in range(e.key):
+                    key_icon(s, x + 24*i - 12*(e.key-1), y)
         for z, item in r.visible_loot():
             if item == "Key":
                 key_icon(s, *xy(z))
