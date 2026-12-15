@@ -87,7 +87,7 @@ Walk onto a chest to collect its contents. Each other player also gets 25% of th
 | Lapiz | 12–17 | 15 | 7% | 17% | 42% for one |
 | Ruby | 20–25 | 24 | 12% | 25% | 60% for one or two |
 
-Coins are guaranteed. Roll from left to right for affordable materials. Artifacts cost 6 budget, blood 4 and bones 3 each. Every remaining 6 buys a random unowned core upgrade while supplies last. Only chests award artifacts.
+Coins are guaranteed. Roll from left to right for affordable materials. Artifacts cost 6 budget, blood 4 and bones 3 each. Every remaining 6 buys one random rank of Blast size, Capacity or Speed below its cap. Each can drop once per chest and again in later chests. Only chests award artifacts.
 
 ![One wing opened while the second stays dark](branch.png)
 
@@ -321,7 +321,7 @@ The Forge opens after rounds 5, 10, 15 and every fifth round thereafter. Each pl
 
 ### Core shop
 
-Core upgrades require 3 coins and 1 Bone (1 Blood for Vitality), plus a point cost starting at 1 and increasing by 1 for every owned upgrade rank, including loot and chest upgrades. Blast size adds 25% of base reach per rank and Capacity adds one active bomb per rank. Both cap at five ranks. Speed adds 10% movement speed, Vitality adds 1 base HP and Resilience adds 0.3 seconds of hit immunity. Chests can still grant the first rank of Blast size, Capacity or Speed.
+Core upgrades require 3 coins and 1 Bone (1 Blood for Vitality), plus a point cost starting at 1 and increasing by 1 for every owned upgrade rank, including loot and chest upgrades. Blast size adds 25% of base reach per rank and Capacity adds one active bomb per rank. Speed adds 10% movement speed per rank. All three share a five-rank cap per upgrade across chest rewards and shop purchases. Vitality adds 1 base HP and Resilience adds 0.3 seconds of hit immunity.
 
 Shop refill adds two random common offers whenever you buy the last rotating item, while stock lasts. Fixed point upgrades can remain unbought. New stock cycles through previews. Selecting a rolling item reveals the stock without spending anything. Far sight, Compass and Loot Magnet only appear in solo play.
 

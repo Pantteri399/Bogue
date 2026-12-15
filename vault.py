@@ -37,7 +37,7 @@ def toss(run, z, ruby=False, *, lapiz=False, bonus=1, golden=False):
             rewards[item] = min(count, budget // cost)
             budget -= cost * rewards[item]
     # Spend spare budget on core rewards, never on rare shop upgrades.
-    pool = [o[0] for o in forge.CHEST_UPGRADES if not ranks[o[0]]]
+    pool = [name for name, _, cap, _ in forge.CHEST_UPGRADES if ranks[name] < cap]
     random.shuffle(pool)
     for name in pool[:budget // 6]:
         rewards[name] = 1

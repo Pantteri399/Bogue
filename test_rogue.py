@@ -417,7 +417,7 @@ class AscentTests(unittest.TestCase):
         self.assertTrue(r.buy(0))
         self.assertEqual(r.stage, "Shop")
         self.assertEqual(r.job, "Demolitionist")
-        r.bag.update(Point=200, Coin=500, Blood=100, Bone=100, Artifact=10)
+        r.bag.update(Point=250, Coin=500, Blood=100, Bone=100, Artifact=10)
         n = len(forge.CORE)
         self.assertEqual(r.offers[:n], forge.CORE)
         self.assertEqual(len(r.offers), n + 3)

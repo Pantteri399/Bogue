@@ -46,6 +46,7 @@ class Rewards(unittest.TestCase):
         p = g.players[0]
         for threat, scale in [(9, 1), (10, 2), (999, 2), (1000, 3), (100000, 4)]:
             p.build.bag.clear()
+            p.build.ranks.clear()
             with patch("encounters.threat", return_value=threat), patch(
                 "random.randrange", return_value=0
             ), patch("random.randint", side_effect=lambda lo, hi: lo):
@@ -54,6 +55,19 @@ class Rewards(unittest.TestCase):
             for item in ("Artifact", "Blood", "Bone"):
                 self.assertEqual(p.build.bag[item], scale)
             self.assertLessEqual(max(p.build.ranks.values()), 1)
+
+    def test_repeat_chest_upgrades(self):
+        g = start()
+        p = g.players[0]
+        with patch("vault.random.randrange", return_value=99):
+            for chest in range(1, 7):
+                vault.toss(g.run, p.pos, ruby=True)
+                rank = min(chest, 5)
+                for name in ("Capacity", "Blast size", "Speed"):
+                    self.assertEqual(p.build.ranks[name], rank)
+                self.assertEqual(p.capacity, 1 + rank)
+                self.assertEqual(p.radius, 1 + .25 * rank)
+                self.assertAlmostEqual(p.speed, .16 / (1 + .1 * rank))
 
     def test_shares(self):
         for tier, coins in [({}, 5), ({"lapiz": True}, 12), ({"ruby": True}, 20)]:

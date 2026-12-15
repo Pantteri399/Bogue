@@ -122,7 +122,7 @@ def control(seat):
 CHEST_UPGRADES = [
     ("Blast size", "+25% of base reach", 5, {"Point": 1}),
     ("Capacity", "+1 active bomb", 5, {"Point": 1}),
-    ("Speed", "+10% movement speed", 1, {"Point": 1}),
+    ("Speed", "+10% movement speed per rank", 5, {"Point": 1}),
 ]
 CORE = CHEST_UPGRADES + [
     ("Vitality", "+1 maximum HP", 1, {"Point": 1}),
