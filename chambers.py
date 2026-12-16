@@ -1021,12 +1021,27 @@ def tracking_targets(run):
                 yield e, False
 
 
+def reveal_stragglers(run):
+    """Once exposed in the final three, keep hunting even if another wave arrives."""
+    for e, boss in tracking_targets(run):
+        if boss or e.kind not in ("Mimicling", "Burrower") or e.pursuing:
+            continue
+        e.pursuing = e.revealed = True
+        e.rally = e.goal = None
+        e.wait = 0
+        if e.cast == "Dig":
+            e.cast = ""
+            e.timer = 0
+
+
 def pointers(run, arena, screen):
     # Anchor to the nearest corner and point from that corner to the target.
     w, h = arena.get_size()
     used = {}
     for enemy, boss in sorted(tracking_targets(run), key=lambda pair: not pair[1]):
         dest = pg.Vector2(screen(enemy.pos))
+        if not boss and 0 <= dest.x < w and 0 <= dest.y < h:
+            continue
         right, bottom = dest.x > w / 2, dest.y > h / 2
         corner = right, bottom
         slot = used.get(corner, 0)

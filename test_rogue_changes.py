@@ -175,6 +175,50 @@ class Progression(unittest.TestCase):
         self.assertTrue(pg.mask.from_threshold(canvas,pg.Color("#ff4858"),(1,1,1,255)).count())
         self.assertTrue(pg.mask.from_threshold(canvas,pg.Color("#ffdd71"),(1,1,1,255)).count())
 
+    def test_pointers_follow_camera_edges(self):
+        r = self.r
+        r.foes = [rogue.Enemy("Demon", self.z, room=1)]
+        arena = pg.Surface((882, 630), pg.SRCALPHA)
+        for pos in [(0, 0), (881, 629), (440, 315)]:
+            chambers.pointers(r, arena, lambda z: pos)
+            self.assertEqual(pg.mask.from_surface(arena).count(), 0)
+        for pos in [(-1, 0), (0, -1), (882, 315), (440, 630)]:
+            arena.fill((0, 0, 0, 0))
+            chambers.pointers(r, arena, lambda z: pos)
+            self.assertGreater(pg.mask.from_surface(arena).count(), 0)
+        boss = rogue.Enemy("Bone Emperor", self.z, room=1, boss=True)
+        boss.awake = True
+        r.foes.append(boss)
+        arena.fill((0, 0, 0, 0))
+        chambers.pointers(r, arena, lambda z: (440, 315))
+        self.assertTrue(pg.mask.from_threshold(arena,pg.Color("#ff4858"),(1,1,1,255)).count())
+        self.assertFalse(pg.mask.from_threshold(arena,pg.Color("#ffdd71"),(1,1,1,255)).count())
+
+    def test_final_hidden_enemies_pursue(self):
+        r = self.r
+        self.g.crates.clear()
+        self.g.floor = {complex(x, y) for x in range(24) for y in range(16)}
+        self.p.pos = self.q.pos = 2+7j
+        mimic = rogue.Enemy("Mimicling", 18+6j, room=1)
+        digger = rogue.Enemy("Burrower", 18+9j, room=1)
+        digger.cast, digger.timer = "Dig", 1
+        r.foes = [mimic, digger, rogue.Enemy("Slime", 20+1j, room=1),
+                  rogue.Enemy("Demon", 19+2j, room=1)]
+        r.tick(.01,{})
+        self.assertFalse(mimic.revealed)
+        self.assertEqual(digger.cast, "Dig")
+        r.foes[-1].hp = 0
+        r.tick(.01,{})
+        self.assertTrue(mimic.revealed)
+        self.assertFalse(digger.cast)
+        for enemy in (mimic, digger):
+            old = abs(enemy.pos-self.p.pos)
+            r.update_enemy(enemy, .05)
+            self.assertLess(abs(enemy.pos-self.p.pos),old)
+            enemy.pos = self.p.pos + 1
+            r.update_enemy(enemy, .05)
+            self.assertEqual(enemy.cast, "Bash")
+
     def test_wave_order_and_capacity(self):
         for height,cap in [(21,12),(33,30)]:
             room=chambers.Room(1,0,pg.Rect(0,0,21,height),cap=cap)

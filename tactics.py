@@ -496,7 +496,7 @@ def think(r, e, p, dt):
                 e.pos + unit(d) * min(7, dist + 1.6),
                 0.95,
             )
-        elif k == "Burrower" and dist < 7:
+        elif k == "Burrower" and not e.pursuing and dist < 7:
             sites = [
                 cell(p.pos) + off
                 for off in (1, -1, 1j, -1j)

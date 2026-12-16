@@ -112,7 +112,7 @@ class Enemy:
         self.cast = ""
         self.mark = self.pos
         self.aura_time = 3
-        self.reborn = self.revealed = False
+        self.reborn = self.revealed = self.pursuing = False
         self.trail = self.volley = self.rush = self.stun = self.heal = self.exposed = 0
 
     @property
@@ -607,6 +607,7 @@ class Ascent(Build):
             not (
                 self.locked
                 or e.awake
+                or e.pursuing
                 or e.rally
                 or e.cast
                 or e.rush
@@ -950,6 +951,8 @@ class Ascent(Build):
                 continue
             if self.map.gate not in g.crates:
                 self.update_enemy(e, dt)
+        if self.map.gate not in g.crates:
+            chambers.reveal_stragglers(self)
         shots = []
         for z, v, t, damage, source in self.shots:
             z += v * dt
