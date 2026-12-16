@@ -123,14 +123,13 @@ function receiveFrames(m) {
     throw Error("Game states diverged. Rejoin a new round.");
 }
 function tickHost(n) {
+  // Catch-up ticks in this batch share a single input sample.
+  const inputs = session.map((id) => (controls[id] || [0, 0, 0, 0, 0]).slice());
   const frames = [];
+  for (const a of Object.values(controls)) a.unread = false;
   while (n-- > 0) {
-    const inputs = session.map((id) =>
-      (controls[id] || [0, 0, 0, 0, 0]).slice(),
-    );
     frames.push([inputs, orders]);
     orders = [];
-    for (const a of Object.values(controls)) a.unread = false;
   }
   const prev = serial;
   runFrames(frames);

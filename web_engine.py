@@ -11,7 +11,14 @@ import forge
 import saves
 
 pg.font.init()
-surface = pg.Surface((1280, 720))
+# SDL writes straight into the RGBA memory shared with the browser.
+# Keep the owner alive and avoid a full-frame tobytes conversion on each draw.
+def framebuffer(width):
+    data = bytearray(width * 720 * 4)
+    return data, pg.image.frombuffer(data, (width, 720), "RGBA")
+
+
+buffers = {}
 corners = bogue.SPAWNS
 extra = (10, 10+14j, 6j, 20+6j, 6+8j, 14+8j)
 palette = bogue.COLORS[:4] + ["#77caff", "#ff98d1", "#b0e57c", "#ffa259", "#d5ecff", "#df72ff"]
@@ -160,15 +167,19 @@ def digest():
                            random.getstate()[1][-1])).encode())
 
 
-def paint():
+def paint(compact=False, fast=False):
+    width = 920 if compact else 1280
+    if width not in buffers:
+        buffers[width] = framebuffer(width)
+    pixels, surface = buffers[width]
     r = g.run
     camera = r and (r.left, r.top)
     state = random.getstate()
     try:
         if r:
             r.left, r.top = camera_origin()
-        bogue.draw(surface, g, {})
-        return pg.image.tobytes(surface, "RGBA")
+        bogue.draw(surface, g, {}, compact=compact, fast=fast)
+        return pixels
     finally:
         if r:
             r.left, r.top = camera

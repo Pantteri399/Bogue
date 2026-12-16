@@ -1,4 +1,4 @@
-# Bogue v0.5.2 • Ascent in the browser
+# Bogue v0.5.3 • Ascent in the browser
 
 Serve this branch as a static HTTPS site (for example GitHub Pages). For local testing, run `python -m http.server 8000` and open http://localhost:8000. Everyone needs the same build. The Windows launcher still opens the v0.4 desktop game.
 
@@ -8,6 +8,10 @@ Serve this branch as a static HTTPS site (for example GitHub Pages). For local t
 4. Keep the host tab awake and visible. The host runs the game and can pause or return the party to the lobby. If a guest disconnects, the group returns to the lobby. Leaving as host ends the room. Mid-round joins and host migration are unsupported.
 
 Use the left joystick and **Drop** together. In Rogue, tap **Dash** or hold the ability button. Use the on-screen class and shop choices. On keyboard use WASD or arrows, Space, Alt, E, Esc and M. **Fullscreen** depends on browser support. On iPhone, try Safari’s Add to Home Screen. Each online camera follows its player. The mobile layout works best in landscape.
+
+### Graphics
+
+**Settings → Graphics** switches between **Fast** (default, pixel scaling) and **Smooth** (filtered arena and lighting). Each device remembers its own preference. The simulation runs at 30 steps per second in both modes. The host stops sending game steps while everyone is browsing a shop and resumes when a player makes a choice.
 
 ### Player indicators
 

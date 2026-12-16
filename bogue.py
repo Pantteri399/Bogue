@@ -871,7 +871,17 @@ def landscape(floor, height=H):
     return field
 
 
-def draw(s, g, pads):
+@lru_cache(1)
+def arena_buffer():
+    # The scaled image is copied to the window before the next draw.
+    return pg.Surface((882, 630))
+
+
+def draw(s, g, pads, *, compact=False, fast=False):
+    def scale_arena(source):
+        scale = pg.transform.scale if fast else pg.transform.smoothscale
+        return scale(source, (882, 630), arena_buffer())
+
     def box(color, x, y, w, h, r=8):
         pg.draw.rect(s, color, (x, y, w, h), border_radius=r)
 
@@ -1059,6 +1069,8 @@ def draw(s, g, pads):
             trials.ground(g.run.map, s, xy)
     for z in g.crates:
         x, y = xy(z)
+        if x < -90 or x > s.get_width() + 30 or y < -30 or y > s.get_height() + 30:
+            continue
         variant = int(z.real + z.imag * W) % 17
         if g.run:
             mate = m.pairs.get(z)
@@ -1128,13 +1140,13 @@ def draw(s, g, pads):
                 dot("#ff5326", x + 17, y - 15, 7)
     if g.run:
         # Keep the HUD sharp while quantizing the arena to a two-pixel art grid.
-        dungeon.lights(g.run, s, xy)
+        dungeon.lights(g.run, s, xy, fast=fast)
         if not g.run.dimension:
             g.run.map.paint(s, xy, font)
             trials.overlay(g.run.map, s, xy, font)
         shake = g.run.shake * 8
         width = 882
-        arena = pg.transform.smoothscale(s, (width, 630))
+        arena = scale_arena(s)
         factor = 630 / s.get_height()
 
         def screen(z):
@@ -1151,10 +1163,12 @@ def draw(s, g, pads):
             ),
         )
     else:
-        window.blit(pg.transform.smoothscale(s, (882, 630)), (29, 62))
+        window.blit(scale_arena(s), (29, 62))
     s = window
     if g.run:
         rogue.boss_bars(s, g.run, font)
+    if compact:
+        return  # The browser supplies its own controls and party HUD.
     for i, p in enumerate(g.players):
         col = COLORS[i]
         if g.run and i < len(g.seats):

@@ -403,11 +403,26 @@ function countFrame(now) {
     painted = 0;
   }
 }
+let fastGraphics = true;
+try {
+  fastGraphics = localStorage.getItem("graphics") !== "smooth";
+} catch {}
 function settings() {
   popup(
     "Settings",
     "Blue shows skill recharge. Gold shows dash recharge. Ping appears above 100 ms.",
     [
+      [
+        "Graphics • " + (fastGraphics ? "Fast" : "Smooth"),
+        () => {
+          fastGraphics = !fastGraphics;
+          dirty = true;
+          try {
+            localStorage.setItem("graphics", fastGraphics ? "fast" : "smooth");
+          } catch {}
+          settings();
+        },
+      ],
       [
         "FPS counter • " + (showFPS ? "On" : "Off"),
         () => {
@@ -560,12 +575,19 @@ function sheet() {
   );
 }
 let shopKey = "";
+function updateLabel(id, text) {
+  const node = $(id);
+  if (node.textContent !== text) node.textContent = text;
+}
 function display() {
   const p = world?.players.find((a) => a.id === me),
     phase = world?.phase || "menu";
-  if (lastPhase !== phase) {
+  const phaseChanged = lastPhase !== phase;
+  if (phaseChanged) {
     closePopup();
     shopKey = "";
+    controls = {};
+    lastSent = "";
     lastPhase = phase;
     sampleStart = performance.now();
     painted = 0;
@@ -573,40 +595,48 @@ function display() {
     soundtrack();
     window.scrollTo(0, 0);
   }
-  $("menu").hidden = $("brand").hidden = !!p;
-  $("hud").hidden = !p;
-  $("pause").hidden = phase !== "play";
+  if (phaseChanged) {
+    $("menu").hidden = $("brand").hidden = !!p;
+    $("hud").hidden = !p;
+    $("pause").hidden = phase !== "play";
+  }
   $("touch").hidden = phase !== "play" || !p?.hp || paused;
   if (!p) return;
   const w = world,
     r = w.mode === "Rogue";
   for (const f of w.sounds) playSound(f);
   w.sounds = [];
-  $("dash").hidden = $("skill").hidden = !r;
-  $("dash").textContent = p.dash
-    ? "Dash " + Math.ceil(p.dash)
-    : "Dash " + (p.charges || "");
-  $("skill").textContent = p.skill
-    ? "Skill " + Math.ceil(p.skill)
-    : {
-        Engineer: "Build",
-        Knight: "Slash",
-        Scout: "Sprint",
-        Alchemist: "Frost",
-        Warden: "Heal",
-        Demolitionist: "Burst",
-      }[p.job] || "Stick";
-  $("hud").textContent =
+  if (phaseChanged) $("dash").hidden = $("skill").hidden = !r;
+  updateLabel(
+    "dash",
+    p.dash ? "Dash " + Math.ceil(p.dash) : "Dash " + (p.charges || ""),
+  );
+  updateLabel(
+    "skill",
+    p.skill
+      ? "Skill " + Math.ceil(p.skill)
+      : {
+          Engineer: "Build",
+          Knight: "Slash",
+          Scout: "Sprint",
+          Alchemist: "Frost",
+          Warden: "Heal",
+          Demolitionist: "Burst",
+        }[p.job] || "Stick",
+  );
+  updateLabel(
+    "hud",
     (p.hp ? "♥ " + p.hp : "Out") +
-    " • P" +
-    (session.indexOf(me) + 1) +
-    " • " +
-    (r
-      ? "Round " +
-        w.level +
-        "\n" +
-        (w.hint || "Rooms " + w.opened + "/" + w.rooms + " • Keys " + w.keys)
-      : "Classic • " + Math.ceil(w.time) + "s");
+      " • P" +
+      (session.indexOf(me) + 1) +
+      " • " +
+      (r
+        ? "Round " +
+          w.level +
+          "\n" +
+          (w.hint || "Rooms " + w.opened + "/" + w.rooms + " • Keys " + w.keys)
+        : "Classic • " + Math.ceil(w.time) + "s"),
+  );
   if (hostLink && paused && modal !== "Host paused")
     popup("Host paused", "Waiting for host", [["Leave", back]]);
   if (!paused && modal === "Host paused") closePopup();
@@ -733,9 +763,10 @@ function input(now) {
     a[4] ||= pressed(2);
   }
   if (hostLink) {
-    if (a.join() !== lastSent || now - sentAt > 400) {
+    const signature = a.join();
+    if (signature !== lastSent || now - sentAt > 400) {
       send(hostLink, { kind: "input", keys: a });
-      lastSent = a.join();
+      lastSent = signature;
       sentAt = now;
     }
   } else setInput(0, a);
@@ -748,9 +779,13 @@ function frame(now) {
   then = now;
   try {
     if (world) {
-      input(now);
+      if (world.phase === "play" && !paused) input(now);
       if (!hostLink) {
-        if (!paused && world.phase !== "end") {
+        // The shop only changes when someone makes a choice. Keep the
+        // connection alive without replaying identical menus 30 times/sec.
+        const active =
+          world.phase === "play" || (world.phase === "shop" && orders.length);
+        if (!paused && active) {
           acc += dt;
           const n = Math.floor(acc * 30);
           if (n) {

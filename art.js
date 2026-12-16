@@ -120,17 +120,22 @@ function render(t) {
   if (world.phase === "shop" || !dirty) return;
   countFrame(t);
   dirty = false;
-  const pixels = engine.paint();
+  // Preserve the original artwork's aspect ratio. Reserve the sides for thumbs.
+  const phone = matchMedia("(pointer: coarse)").matches || innerWidth < 900;
+  const full = !phone && !room;
+  const pixels = engine.paint(!full, fastGraphics);
+  // Reacquire after drawing, since WebAssembly memory can grow between frames.
   const view = pixels.getBuffer("u8clamped");
   try {
-    screenContext.putImageData(new ImageData(view.data, 1280, 720), 0, 0);
+    screenContext.putImageData(
+      new ImageData(view.data, full ? 1280 : 920, 720),
+      0,
+      0,
+    );
   } finally {
     view.release();
     pixels.destroy();
   }
-  // Preserve the original artwork's aspect ratio. Reserve the sides for thumbs.
-  const phone = matchMedia("(pointer: coarse)").matches || innerWidth < 900;
-  const full = !phone && !room;
   const player = world.players.find((p) => p.id === me);
   let x = full ? 0 : 24,
     y = 0,

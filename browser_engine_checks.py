@@ -24,7 +24,12 @@ def check():
             keys = [[0, 0, 1, 0, 0]] * count
             web.advance(json.dumps([[keys, []]]))
             assert len(g.bombs) == count
+            digest = web.digest()
             assert len(web.paint()) == 1280 * 720 * 4
+            compact = web.paint(compact=True, fast=True)
+            assert len(compact) == 920 * 720 * 4
+            assert web.paint(compact=True, fast=False) is compact
+            assert web.digest() == digest
             if g.run:
                 assert 12 <= state["rooms"] <= 20
                 m = g.run.map
@@ -82,6 +87,7 @@ def check():
         m.rooms[m.last].seal_at = 0
         web.g.tick(1/30, {})
         assert r.locked == m.last
+        web.paint(compact=True, fast=True)
         web.paint()
         print(number, bosses[0].kind)
 
