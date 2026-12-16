@@ -32,6 +32,21 @@ def check():
                 m.open_room(m.vault.room)
                 assert m.vault.state == "open"
 
+    # A Scout can spend one charge and keep dashing during recharge.
+    play()
+    player = web.g.players[0]
+    player.build.job = "Scout"
+    player.build.apply(player)
+    web.advance(json.dumps([[[[0, 0, 0, 1, 1]], []]]))
+    assert player.dash_charges == 2
+    idle = [[[0, 0, 0, 0, 0]], []]
+    hud = json.loads(web.advance(json.dumps([idle] * 15)))["players"][0]
+    assert 0 < hud["dashRemaining"] < hud["dashDuration"]
+    assert 0 < hud["skill"] < hud["skillDuration"]
+    assert hud["dash"] == 0
+    hud = json.loads(web.advance(json.dumps([idle] * 250)))["players"][0]
+    assert hud["dashRemaining"] == hud["skill"] == 0
+
     play()
     g = web.g
     r = g.run

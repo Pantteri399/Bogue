@@ -98,6 +98,7 @@ function render(t) {
       canvas.height = H;
       sky(W, H);
     }
+    countFrame(t);
     ctx.drawImage(scenery, 0, 0);
     for (let i = 0; i < 3; i++)
       robot(
@@ -117,6 +118,7 @@ function render(t) {
     return;
   }
   if (world.phase === "shop" || !dirty) return;
+  countFrame(t);
   dirty = false;
   const pixels = engine.paint();
   const view = pixels.getBuffer("u8clamped");
@@ -150,17 +152,52 @@ function render(t) {
   const footer = phone && height > width ? 165 : 0;
   const scale = Math.min(width / w, (height - header - footer) / h);
   box(0, 0, width, height, "#151326");
-  ctx.drawImage(
-    screenCanvas,
-    x,
-    y,
-    w,
-    h,
-    (width - w * scale) / 2,
-    header + (height - header - footer - h * scale) / 2,
-    w * scale,
-    h * scale,
-  );
+  const left = (width - w * scale) / 2,
+    top = header + (height - header - footer - h * scale) / 2;
+  ctx.drawImage(screenCanvas, x, y, w, h, left, top, w * scale, h * scale);
+  if (world.phase !== "play") return;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(left, top, w * scale, h * scale);
+  ctx.clip();
+  for (const p of world.players) {
+    if (!p.hp) continue;
+    const ax = world.origin[0] + 42 * p.x,
+      ay = world.origin[1] + 42 * p.y;
+    if (ax < 29 || ax > 911 || ay < 62 || ay > 692) continue;
+    playerMeters(
+      p,
+      round(left + (ax - x) * scale),
+      round(top + (ay - y + 22) * scale),
+      scale,
+      latency[p.id],
+    );
+  }
+  ctx.restore();
+}
+function playerMeters(p, x, y, scale, ping) {
+  const width = Math.max(24, round(46 * scale)),
+    h = Math.max(3, round(5 * scale));
+  function bar(offset, remaining, total, color) {
+    if (!(remaining > 0 && total > 0)) return;
+    const left = x - round(width / 2);
+    box(left - 1, y + offset - 1, width + 2, h + 2, "#100e1d");
+    box(left, y + offset, width, h, "#393349");
+    box(left, y + offset, width * Math.max(0, 1 - remaining / total), h, color);
+  }
+  bar(0, p.skill, p.skillDuration, "#54baff");
+  bar(h + 3, p.dashRemaining, p.dashDuration, "#ffd05b");
+  if (!(ping > 100)) return;
+  const text = ping + " ms",
+    base =
+      y + (p.dashRemaining > 0 ? 2 * (h + 3) : p.skill > 0 ? h + 3 : 0) + 11;
+  ctx.font = "bold 12px system-ui";
+  ctx.textAlign = "center";
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "#100e1d";
+  ctx.strokeText(text, x, base);
+  ctx.fillStyle = ping >= 200 ? "#ff655e" : "#ffdc62";
+  ctx.fillText(text, x, base);
 }
 const screenCanvas = document.createElement("canvas");
 screenCanvas.width = 1280;

@@ -97,7 +97,22 @@ function sync() {
       level: $("difficulty").selectedIndex,
     });
 }
+// One round-trip probe per guest. Only the host measures and reports latency.
+let latency = {};
+let probeId = 0;
+setInterval(() => {
+  if (!hosting || !world || paused) return;
+  for (const [id, c] of links) {
+    const now = performance.now();
+    if (c.probe && now - c.probe.start < 5000) continue;
+    if (c.probe) delete latency[id];
+    c.probe = { token: ++probeId, start: now };
+    send(c, { kind: "ping", token: probeId });
+  }
+  party({ kind: "latency", values: latency });
+}, 1000);
 function reset(msg = "Invite up to 9 friends") {
+  latency = {};
   clearTimeout(timer);
   const old = peer;
   peer = null;
@@ -119,6 +134,7 @@ function reset(msg = "Invite up to 9 friends") {
 function remove(id, kick = false) {
   const c = links.get(id);
   if (!c) return;
+  delete latency[id];
   links.delete(id);
   delete controls[id];
   roster = roster.filter((p) => p.id !== id);
@@ -159,6 +175,11 @@ function accept(c) {
     c.on("error", gone);
     c.on("data", (m) => {
       if (links.get(id) !== c || !m) return;
+      if (m.kind === "pong" && c.probe && m.token === c.probe.token) {
+        latency[id] = Math.round(performance.now() - c.probe.start);
+        c.probe = null;
+        return;
+      }
       if (m.kind === "ready" && !world) {
         p.ready = !!m.ready;
         sync();
@@ -243,6 +264,11 @@ function connect(host) {
     c.on("close", lost);
     c.on("data", (m) => {
       if (c !== hostLink) return;
+      if (m.kind === "ping") return send(c, { kind: "pong", token: m.token });
+      if (m.kind === "latency") {
+        latency = m.values;
+        return;
+      }
       if (m.kind === "error") return reset(m.message);
       if (m.kind === "room") {
         if (pending) {
@@ -360,6 +386,52 @@ function popup(title, body, options) {
   modal = title;
   clearInput();
 }
+let showFPS = false;
+try {
+  showFPS = localStorage.getItem("showFPS") === "1";
+} catch {}
+let sampleStart = performance.now(),
+  painted = 0;
+function countFrame(now) {
+  if (!showFPS) return;
+  painted++;
+  if (now - sampleStart >= 1000) {
+    $("fps").textContent =
+      Math.round((1000 * painted) / (now - sampleStart)) + " FPS";
+    $("fps").hidden = false;
+    sampleStart = now;
+    painted = 0;
+  }
+}
+function settings() {
+  popup(
+    "Settings",
+    "Blue shows skill recharge. Gold shows dash recharge. Ping appears above 100 ms.",
+    [
+      [
+        "FPS counter • " + (showFPS ? "On" : "Off"),
+        () => {
+          showFPS = !showFPS;
+          try {
+            localStorage.setItem("showFPS", showFPS ? "1" : "0");
+          } catch {}
+          $("fps").hidden = true;
+          painted = 0;
+          sampleStart = performance.now();
+          settings();
+        },
+      ],
+      [
+        "Back",
+        () => {
+          closePopup();
+          if (world) $("pause").click();
+        },
+      ],
+    ],
+  );
+}
+$("settings").onclick = settings;
 const helpText =
   "Move with the stick or WASD / arrows. Drop with Space. Avoid every blast. In Rogue, dash with Alt and hold E for your ability. Blast north, hunt gold keys, explore both wings and gather at the exit. Choose a class after round 2. Every fifth round ends with a boss. Esc opens the menu. M toggles sound.";
 $("help").onclick = () => popup("Controls", helpText, [["Back", closePopup]]);
@@ -374,6 +446,7 @@ $("pause").onclick = () => {
   if (!hostLink) paused = true;
   popup(hostLink ? "Game continues" : "Paused", helpText, [
     ["Resume", $("pause").onclick],
+    ["Settings", settings],
     ...(world.mode === "Rogue" ? [["My character", sheet]] : []),
     ...(!hostLink && world.mode === "Rogue"
       ? [
@@ -494,6 +567,9 @@ function display() {
     closePopup();
     shopKey = "";
     lastPhase = phase;
+    sampleStart = performance.now();
+    painted = 0;
+    $("fps").hidden = true;
     soundtrack();
     window.scrollTo(0, 0);
   }

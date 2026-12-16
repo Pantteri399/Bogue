@@ -1,4 +1,4 @@
-# Bogue v0.5.1 • Ascent in the browser
+# Bogue v0.5.2 • Ascent in the browser
 
 Serve this branch as a static HTTPS site (for example GitHub Pages). For local testing, run `python -m http.server 8000` and open http://localhost:8000. Everyone needs the same build. The Windows launcher still opens the v0.4 desktop game.
 
@@ -8,6 +8,10 @@ Serve this branch as a static HTTPS site (for example GitHub Pages). For local t
 4. Keep the host tab awake and visible. The host runs the game and can pause or return the party to the lobby. If a guest disconnects, the group returns to the lobby. Leaving as host ends the room. Mid-round joins and host migration are unsupported.
 
 Use the left joystick and **Drop** together. In Rogue, tap **Dash** or hold the ability button. Use the on-screen class and shop choices. On keyboard use WASD or arrows, Space, Alt, E, Esc and M. **Fullscreen** depends on browser support. On iPhone, try Safari’s Add to Home Screen. Each online camera follows its player. The mobile layout works best in landscape.
+
+### Player indicators
+
+Enable the FPS counter in **Settings** on the main menu or pause screen. It measures rendered frames and starts off by default. In Rogue, the blue bar tracks skill recharge and the gold bar below it tracks the next dash charge. Each disappears when fully recharged. Online, a guest’s round trip to the host appears below their character in yellow at 101–199 ms and red at 200 ms or higher.
 
 ### Restored from v0.4
 

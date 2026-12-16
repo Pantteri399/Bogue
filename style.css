@@ -398,3 +398,21 @@ canvas {
     margin-top: 9px;
   }
 }
+#fps {
+  position: fixed;
+  bottom: max(4px, env(safe-area-inset-bottom));
+  right: 8px;
+  z-index: 4;
+  font: bold 13px monospace;
+  background: #151326de;
+  color: #8effcb;
+  padding: 4px 8px;
+  border-radius: 6px;
+  pointer-events: none;
+}
+@media (pointer: coarse), (max-width: 899px) {
+  #fps {
+    right: 50%;
+    transform: translateX(50%);
+  }
+}

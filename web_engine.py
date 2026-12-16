@@ -1,5 +1,6 @@
 """Adapter for the original Bogue engine. Each browser advances the host's ordered input frames."""
 import json
+import math
 import random
 import zlib
 
@@ -92,8 +93,24 @@ def advance(raw):
             if skill and g.run:
                 g.run.buttons.add(seat)
             held[i] = drop, dash
+        before = [p.cool for p in g.players] if g.run else []
         g.tick(1/30, moves)
+        for old, p in zip(before, g.players):
+            if p.cool > old:
+                p.skill_duration = p.cool
     return status()
+
+
+def camera_origin():
+    r = g.run
+    if not r:
+        return 0, 0
+    if r.dimension or len(seats) == 1:
+        return r.left, r.top
+    actor = g.players[focus]
+    if not actor.alive and r.alive():
+        actor = r.alive()[0]
+    return actor.pos.real - 10, actor.pos.imag - 7
 
 
 def summary(p, i):
@@ -102,7 +119,10 @@ def summary(p, i):
                 dash=p.dash_recovery if not p.dash_charges else 0, skill=getattr(p, "cool", 0))
     if g.run:
         b = p.build
-        data.update(job=b.job, level=b.level, charges=p.dash_charges)
+        data.update(job=b.job, level=b.level, charges=p.dash_charges,
+                    skillDuration=getattr(p, "skill_duration", p.cool),
+                    dashDuration=p.dash_cooldown,
+                    dashRemaining=p.dash_recovery if p.dash_charges < p.dash_max else 0)
     return data
 
 
@@ -112,6 +132,12 @@ def status():
                 "Shop":"shop"}[g.mode], title=g.result, time=g.time, bombs=len(g.bombs),
                 players=[summary(p, i) for i, p in enumerate(g.players)], sounds=sounds[:8])
     sounds.clear()
+    left, top = camera_origin()
+    # Pixel origin and scale of the 882 x 630 arena in bogue.draw.
+    shake = r.shake * 8 if r else 0
+    dx = round(shake * math.sin(119 * r.elapsed)) if r else 0
+    dy = round(shake * math.cos(87 * r.elapsed)) if r else 0
+    data["origin"] = [50 + dx - left * 42, 83 + dy - top * 42]
     if r:
         m = r.map
         b = r.builds[focus]
@@ -139,11 +165,8 @@ def paint():
     camera = r and (r.left, r.top)
     state = random.getstate()
     try:
-        if r and not r.dimension and len(seats) > 1:
-            actor = g.players[focus]
-            if not actor.alive and r.alive():
-                actor = r.alive()[0]
-            r.left, r.top = actor.pos.real - 10, actor.pos.imag - 7
+        if r:
+            r.left, r.top = camera_origin()
         bogue.draw(surface, g, {})
         return pg.image.tobytes(surface, "RGBA")
     finally:
