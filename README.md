@@ -1,10 +1,29 @@
-# Bogue v0.4
+# Bogue v0.5 • Browser multiplayer
+
+Serve this branch as a static HTTPS site (for example GitHub Pages). For local testing, run `python -m http.server 8000` and open http://localhost:8000. Everyone needs the same build. The Windows launcher still opens the v0.4 desktop game.
+
+1. Enter a name, choose **Classic** or **Rogue**, then **Make Room**. Tap the code to copy it.
+2. Friends enter the six characters and tap **Join Room**. Use **Kick** beside a guest to remove them from the lobby. A kick does not ban a player from rejoining.
+3. Everyone, including the host, taps **Ready**. The host can start with 2–10 players. Changing modes resets readiness.
+4. Keep the host tab awake and visible. The host runs the game and can pause or return the party to the lobby. Leaving as host ends the room. Mid-round joins and host migration are unsupported.
+
+Use the left joystick and **Drop** together. In Rogue, tap **Dash** or hold the ability button. Use the on-screen class and shop choices. On keyboard use WASD or arrows, Space, Alt, E, Esc and M. **Fullscreen** depends on browser support. On iPhone, try Safari’s Add to Home Screen. Each online camera follows its player. The radar shows allies and enemies.
+
+Classic supports solo with bots or online survival. Browser Rogue has cooperative waves, a boss every fifth wave, six classes after wave two, and a shop starting at wave five. This is a smaller adaptation of desktop Ascent. Desktop saves, rooms, full boss roster, crafting and progression remain exclusive to Python. **Local co-op** opens the earlier browser game.
+
+Networking uses [PeerJS](https://peerjs.com/) 1.5.5 (bundled under the MIT license), PeerJS Cloud signaling and the library's default ICE servers. Share codes privately. Peers may see each other's network addresses. Connection success depends on network and relay availability. Ten seats can be demanding on a phone's upload and CPU.
+
+### Browser checks
+
+Install Python Playwright and Chromium. Run `python browser_smoke.py` from the repository root for a local signaling test with real WebRTC. On machines without WebRTC connectivity, `BOGUE_TEST_DOUBLE=1 python browser_smoke.py` substitutes a local message channel. Both tests exercise the room limit, readiness, kick, gameplay and Rogue class selection. For an internet check, join from a second device on mobile data and verify both cameras, simultaneous movement and actions, and return to lobby.
+
+## Bogue v0.4 • Desktop
 
 ![Bogue in the Old Quarry](quarry.png)
 
 The Old Quarry generates a new 21 × 15 maze each round. Each corner has two clear routes with room to turn. Break timber crates to open paths between the stone walls.
 
-On Windows install Python 3.12 or 3.13 and double-click Play.bat. First launch needs internet to install pygame-ce locally in .venv. For manual setup run `python -m pip install -r requirements.txt` and `python bogue.py`. The previous browser version remains available in index.html.
+On Windows install Python 3.12 or 3.13 and double-click Play.bat. First launch needs internet to install pygame-ce locally in .venv. For manual setup run `python -m pip install -r requirements.txt` and `python bogue.py`. The previous browser version remains available in legacy.html.
 
 Choose Classic or Rogue. Press A / Cross or Space to join. For the arrow-key player hold Right Shift and press Space. Repeat to leave. Up to four people can share one PC. Only Classic fills unclaimed seats with bots. After at least one player joins, press Enter or controller Start to begin. Escape or B returns to the main menu.
 
