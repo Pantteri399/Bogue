@@ -7,53 +7,14 @@ import pygame as pg
 
 
 def background(floor, height, left=0, right=21, top=0):
-    rng = random.Random()
     s = pg.Surface(((right - left) * 60, height * 60))
     s.fill("#181a25")
     for x in range(left, right):
         for y in range(top, top + height):
             a, b = (x - left) * 60, (y - top) * 60
             z = complex(x, y)
-            # Keep each tile stable when the camera cache moves.
-            rng.seed((x + 1024) * 4096 + y)
             if z in floor:
-                for i in range(2):
-                    v = rng.randint(71, 86)
-                    pg.draw.rect(
-                        s, (v, v + 2, v + 11), (a, b + 30 * i, 59, 29), border_radius=3
-                    )
-                    pg.draw.line(
-                        s, "#676975", (a + 3, b + i * 30), (a + 55, b + i * 30), 1
-                    )
-                if z - 1j not in floor:
-                    pg.draw.rect(s, "#31323e", (a, b, 60, 10))
-                if rng.random() < 0.17:
-                    pg.draw.lines(
-                        s,
-                        "#343440",
-                        False,
-                        [
-                            (a + 18, b),
-                            (a + 34, b + 14),
-                            (a + 25, b + 20),
-                            (a + 38, b + 29),
-                        ],
-                        2,
-                    )
-                if rng.random() < 0.13:
-                    pg.draw.circle(s, "#626570", (a + 30, b + 30), 18, 2)
-                    pg.draw.lines(
-                        s,
-                        "#74737c",
-                        True,
-                        [
-                            (a + 30, b + 14),
-                            (a + 40, b + 30),
-                            (a + 30, b + 46),
-                            (a + 20, b + 30),
-                        ],
-                        2,
-                    )
+                s.blit(floor_tile(x, y, z - 1j not in floor), (a, b))
             else:
                 # Continuous dressed stone with a bevel only at exposed edges.
                 s.blit(
@@ -66,14 +27,60 @@ def background(floor, height, left=0, right=21, top=0):
                     ),
                     (a, b),
                 )
-                continue
-            for _ in range(24):
-                u, v = rng.randrange(54), rng.randrange(56)
-                pg.draw.rect(
-                    s,
-                    rng.choice(["#3b3b48", "#686776", "#424352"]),
-                    (a + u, b + v, rng.randrange(1, 6), 2),
-                )
+    return s
+
+
+@lru_cache(1024)
+def floor_tile(x, y, north_wall):
+    # Stable across camera scrolls. A newly opened doorway changes the cache key.
+    rng = random.Random((x + 1024) * 4096 + y)
+    s = pg.Surface((60, 60))
+    s.fill("#181a25")
+    a = b = 0
+    for i in range(2):
+        v = rng.randint(71, 86)
+        pg.draw.rect(
+            s, (v, v + 2, v + 11), (a, b + 30 * i, 59, 29), border_radius=3
+        )
+        pg.draw.line(
+            s, "#676975", (a + 3, b + i * 30), (a + 55, b + i * 30), 1
+        )
+    if north_wall:
+        pg.draw.rect(s, "#31323e", (a, b, 60, 10))
+    if rng.random() < 0.17:
+        pg.draw.lines(
+            s,
+            "#343440",
+            False,
+            [
+                (a + 18, b),
+                (a + 34, b + 14),
+                (a + 25, b + 20),
+                (a + 38, b + 29),
+            ],
+            2,
+        )
+    if rng.random() < 0.13:
+        pg.draw.circle(s, "#626570", (a + 30, b + 30), 18, 2)
+        pg.draw.lines(
+            s,
+            "#74737c",
+            True,
+            [
+                (a + 30, b + 14),
+                (a + 40, b + 30),
+                (a + 30, b + 46),
+                (a + 20, b + 30),
+            ],
+            2,
+        )
+    for _ in range(24):
+        u, v = rng.randrange(54), rng.randrange(56)
+        pg.draw.rect(
+            s,
+            rng.choice(["#3b3b48", "#686776", "#424352"]),
+            (a + u, b + v, rng.randrange(1, 6), 2),
+        )
     return s
 
 
@@ -90,8 +97,13 @@ def glow(radius, color):
     return s
 
 
-def lights(r, field, xy):
-    mask = pg.Surface((210, field.get_height() // 6))
+@lru_cache(1)
+def lighting_buffers(size):
+    return pg.Surface((210, size[1] // 6)), pg.Surface(size)
+
+
+def lights(r, field, xy, *, fast=False):
+    mask, expanded = lighting_buffers(field.get_size())
     mask.fill((120, 128, 165))
 
     def light(z, rad, col):
@@ -102,7 +114,7 @@ def lights(r, field, xy):
 
     for z in r.torches:
         x, y = xy(z)
-        if not -80 < y < field.get_height() + 80:
+        if not (-260 < x < field.get_width() + 260 and -80 < y < field.get_height() + 80):
             continue
         f = math.sin(r.elapsed * 11 + x + y * 0.01)
         light(z, 40 + round(f * 3), (246, 133, 35))
@@ -131,8 +143,9 @@ def lights(r, field, xy):
         light(z, 30, (217, 98, 41))
     for z in r.g.bombs:
         light(z, 19, (200, 99, 44))
+    scale = pg.transform.scale if fast else pg.transform.smoothscale
     field.blit(
-        pg.transform.smoothscale(mask, field.get_size()),
+        scale(mask, field.get_size(), expanded),
         (0, 0),
         special_flags=pg.BLEND_RGB_MULT,
     )
