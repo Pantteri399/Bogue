@@ -27,13 +27,13 @@ def save(run):
     temp.replace(SLOT)
 
 
-def valid(data):
+def valid(data, max_players=4):
     if (data["version"] != 1 or type(data["difficulty"]) is not int
             or data["difficulty"] not in range(4)
             or type(data["round"]) is not int or not 1 <= data["round"] <= 100000
             or not isinstance(data["defeated"], list)
             or not all(isinstance(k, str) for k in data["defeated"])
-            or not isinstance(data["players"], list) or not 1 <= len(data["players"]) <= 4):
+            or not isinstance(data["players"], list) or not 1 <= len(data["players"]) <= max_players):
         return False
     for p in data["players"]:
         if p["job"] is not None and p["job"] not in forge.CLASSES:

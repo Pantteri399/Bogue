@@ -357,3 +357,44 @@ i {
     font-size: 12px;
   }
 }
+select {
+  width: 100%;
+  padding: 9px;
+  border-radius: 9px;
+  background: #231d39;
+  color: #fff4d2;
+  font: inherit;
+  text-align: center;
+  border: 1px solid #736086;
+}
+article p {
+  white-space: pre-line;
+  font-size: 14px;
+}
+article button {
+  white-space: pre-line;
+  font-size: 14px;
+}
+canvas {
+  image-rendering: auto;
+}
+#hud {
+  padding: 4px;
+  max-width: 65vw;
+}
+#hud:empty {
+  display: none;
+}
+@media (pointer: fine) and (min-width: 900px) {
+  #touch {
+    display: none;
+  }
+}
+@media (max-height: 500px) {
+  #about {
+    display: none;
+  }
+  select {
+    margin-top: 9px;
+  }
+}

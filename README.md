@@ -1,21 +1,29 @@
-# Bogue v0.5 • Browser multiplayer
+# Bogue v0.5.1 • Ascent in the browser
 
 Serve this branch as a static HTTPS site (for example GitHub Pages). For local testing, run `python -m http.server 8000` and open http://localhost:8000. Everyone needs the same build. The Windows launcher still opens the v0.4 desktop game.
 
 1. Enter a name, choose **Classic** or **Rogue**, then **Make Room**. Tap the code to copy it.
 2. Friends enter the six characters and tap **Join Room**. Use **Kick** beside a guest to remove them from the lobby. A kick does not ban a player from rejoining.
-3. Everyone, including the host, taps **Ready**. The host can start with 2–10 players. Changing modes resets readiness.
-4. Keep the host tab awake and visible. The host runs the game and can pause or return the party to the lobby. Leaving as host ends the room. Mid-round joins and host migration are unsupported.
+3. Everyone, including the host, taps **Ready**. Wait for Python and Pygame to load on each device (about 18 MB from jsDelivr on first use). The host can start with 2–10 players. Changing modes resets readiness.
+4. Keep the host tab awake and visible. The host runs the game and can pause or return the party to the lobby. If a guest disconnects, the group returns to the lobby. Leaving as host ends the room. Mid-round joins and host migration are unsupported.
 
-Use the left joystick and **Drop** together. In Rogue, tap **Dash** or hold the ability button. Use the on-screen class and shop choices. On keyboard use WASD or arrows, Space, Alt, E, Esc and M. **Fullscreen** depends on browser support. On iPhone, try Safari’s Add to Home Screen. Each online camera follows its player. The radar shows allies and enemies.
+Use the left joystick and **Drop** together. In Rogue, tap **Dash** or hold the ability button. Use the on-screen class and shop choices. On keyboard use WASD or arrows, Space, Alt, E, Esc and M. **Fullscreen** depends on browser support. On iPhone, try Safari’s Add to Home Screen. Each online camera follows its player. The mobile layout works best in landscape.
 
-Classic supports solo with bots or online survival. Browser Rogue has cooperative waves, a boss every fifth wave, six classes after wave two, and a shop starting at wave five. This is a smaller adaptation of desktop Ascent. Desktop saves, rooms, full boss roster, crafting and progression remain exclusive to Python. **Local co-op** opens the earlier browser game.
+### Restored from v0.4
+
+The browser loads the same Python modules as the Windows game through Pyodide 0.27.7 and pygame-ce 2.4.1. Classic uses Old Quarry and fills empty seats up to four with bots. **Local co-op** opens the earlier browser game.
+
+In Rogue, blast the north gate, hunt key carriers and explore 12–20 rooms per round. Look for branching paths, vaults, the Merchant and optional fights. Gather at the exit. Choose blessings through round 10 and a class after round 2. Every fifth round has a sealed boss encounter and a workshop. Open **Pause → My character** for equipment and skill details.
+
+**Save run** stores a checkpoint on the host device. Solo and online use separate browser storage slots. New rounds autosave. Choose Rogue and **Load saved run** to rebuild the saved round with the same progression. In online play, join in the original order and ready up before the host loads the run. Clearing site data removes these saves.
+
+The host distributes the random seed and ordered inputs for fixed 30 Hz simulation steps. Each browser runs the original rules and draws its own view. A periodic check stops a diverging client. The touch menus, inventory, sound playback and camera framing use browser controls. Keep the tab active while playing.
 
 Networking uses [PeerJS](https://peerjs.com/) 1.5.5 (bundled under the MIT license), PeerJS Cloud signaling and the library's default ICE servers. Share codes privately. Peers may see each other's network addresses. Connection success depends on network and relay availability. Ten seats can be demanding on a phone's upload and CPU.
 
 ### Browser checks
 
-Install Python Playwright and Chromium. Run `python browser_smoke.py` from the repository root for a local signaling test with real WebRTC. On machines without WebRTC connectivity, `BOGUE_TEST_DOUBLE=1 python browser_smoke.py` substitutes a local message channel. Both tests exercise the room limit, readiness, kick, gameplay and Rogue class selection. For an internet check, join from a second device on mobile data and verify both cameras, simultaneous movement and actions, and return to lobby.
+Install Python Playwright and Chromium. Run `python browser_smoke.py` from the repository root for a local signaling test with real WebRTC. On machines without WebRTC connectivity, `BOGUE_TEST_DOUBLE=1 python browser_smoke.py` substitutes a local message channel. The smoke test checks ten lobby seats, readiness and kicks, then plays Classic and Rogue on two clients. Run `python browser_engine_checks.py` with pygame-ce installed to check spawns, rewards, saved progression and milestone arenas. For an internet check, join from a second device on mobile data and verify both cameras, simultaneous movement and actions, and return to lobby.
 
 ## Bogue v0.4 • Desktop
 

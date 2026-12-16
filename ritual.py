@@ -81,7 +81,7 @@ class Shrine:
         r.g.floor.difference_update(self.gate)
         r.g.landscape = None
         for i, p in enumerate(living):
-            p.pos = self.center + complex(i - 1.5, 3)
+            p.pos = self.center + complex(i % 4 - 1.5, 3 - i // 4)
             p.immune = max(p.immune, 1)
         summon(r, self.demon, "Demon", "Gray", 2)
         r.g.sound("roar")

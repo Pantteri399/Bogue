@@ -38,7 +38,7 @@ class Dimension:
             if math.hypot(x, y) <= 5.5
         }
         for i, p in enumerate(r.alive()):
-            p.pos = self.center + complex(i - 1.5, 4)
+            p.pos = self.center + complex(i % 4 - 1.5, 4 - i // 4)
             p.immune = 2
         e = r.map.enemy(BOSS, self.center, rarity=rarity, boss=True)
         e.hp = e.maxhp = 2 * (20, 30, 50, 75)[r.g.level] * e.stats.health

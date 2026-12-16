@@ -8,13 +8,13 @@
     />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <link rel="icon" href="data:," />
-    <title>Bogue • v0.5</title>
-    <link rel="stylesheet" href="style.css" />
+    <title>Bogue • v0.5.1</title>
+    <link rel="stylesheet" href="style.css?v=051" />
   </head>
   <body>
     <canvas id="scene"></canvas>
     <header>
-      <b id="brand">◆ BOGUE <small>v0.5</small></b
+      <b id="brand">◆ BOGUE <small>v0.5.1</small></b
       ><span id="hud"></span> <button id="pause" hidden>Pause</button
       ><button id="sound">Sound on</button
       ><button id="full">⛶ Fullscreen</button>
@@ -58,6 +58,13 @@
           <button id="classic">Classic</button><button id="rogue">Rogue</button>
         </div>
         <p id="about"></p>
+        <select id="difficulty" aria-label="Difficulty">
+          <option>Easy</option>
+          <option selected>Normal</option>
+          <option>Hard</option>
+          <option>Expert</option>
+        </select>
+        <button id="load" hidden>Load saved run</button>
         <button id="start" class="gold">Play solo</button>
         <div class="line">
           <button id="help">Controls</button
@@ -74,8 +81,8 @@
     </div>
     <article id="popup" hidden></article>
     <script src="peerjs.min.js"></script>
-    <script src="game.js"></script>
-    <script src="art.js"></script>
-    <script src="app.js"></script>
+    <script src="game.js?v=051"></script>
+    <script src="art.js?v=051"></script>
+    <script src="app.js?v=051"></script>
   </body>
 </html>

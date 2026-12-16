@@ -21,7 +21,7 @@ const randomCode = () =>
     (n) => alphabet[n % 32],
   ).join("");
 const nick = () => $("nick").value.trim() || "Player";
-const prefix = "bogue-v05-";
+const prefix = "bogue-ascent51-";
 const statusText = (s) => ($("status").textContent = s);
 const localSeat = () => roster.find((a) => a.id === me);
 function button(label, fn) {
@@ -36,6 +36,9 @@ function menu() {
   $("room").hidden = !online;
   $("leave").hidden = !online && !pending;
   $("local").hidden = online;
+  $("difficulty").disabled = online && !hosting;
+  $("load").hidden =
+    pending || (online && !hosting) || mode !== "Rogue" || !readSave();
   $("count").textContent = roster.length + " / 10";
   $("copy").textContent = room + "  ⧉";
   $("list").replaceChildren();
@@ -70,6 +73,7 @@ function menu() {
     pending ||
     (online &&
       (!hosting || roster.length < 2 || !roster.every((p) => p.ready)));
+  $("load").disabled = $("start").disabled;
   if (online)
     statusText(
       roster.length < 2
@@ -84,7 +88,14 @@ function send(c, data) {
 }
 function sync() {
   menu();
-  for (const [id, c] of links) send(c, { kind: "room", id, roster, mode });
+  for (const [id, c] of links)
+    send(c, {
+      kind: "room",
+      id,
+      roster,
+      mode,
+      level: $("difficulty").selectedIndex,
+    });
 }
 function reset(msg = "Invite up to 9 friends") {
   clearTimeout(timer);
@@ -111,17 +122,19 @@ function remove(id, kick = false) {
   links.delete(id);
   delete controls[id];
   roster = roster.filter((p) => p.id !== id);
-  if (world) world.players = world.players.filter((p) => p.id !== id);
+  if (world) {
+    back();
+    statusText("A player left. Reassemble the party to restart.");
+  }
   if (kick) send(c, { kind: "error", message: "Removed by host" });
   setTimeout(() => c.close(), 300);
   sync();
-  if (world && roster.length === 1) end("Everyone left");
 }
 function accept(c) {
   const owner = peer;
   c.on("open", () => {
     if (owner !== peer) return c.close();
-    if (world || links.size >= 9 || c.metadata?.version !== 5) {
+    if (world || links.size >= 9 || c.metadata?.version !== 51) {
       send(c, {
         kind: "error",
         message: world ? "Already playing" : "Room full or incompatible",
@@ -150,7 +163,13 @@ function accept(c) {
         p.ready = !!m.ready;
         sync();
       }
-      if (m.kind === "choice" && world) choice(id, m.n);
+      if (
+        m.kind === "choice" &&
+        world?.phase === "shop" &&
+        Number.isInteger(m.n) &&
+        !orders.some(([i]) => i === session.indexOf(id))
+      )
+        orders.push([session.indexOf(id), m.n]);
       if (
         m.kind === "input" &&
         world &&
@@ -215,7 +234,7 @@ function connect(host) {
     }
     const c = (hostLink = instance.connect(prefix + code, {
       reliable: true,
-      metadata: { version: 5, name: nick() },
+      metadata: { version: 51, name: nick() },
     }));
     const lost = () => {
       if (c === hostLink) reset("Host disconnected");
@@ -234,14 +253,19 @@ function connect(host) {
         me = m.id;
         roster = m.roster;
         mode = m.mode;
+        $("difficulty").selectedIndex = m.level;
         menu();
       }
-      if (m.kind === "state" && room) {
-        if (!m.world.grid) m.world.grid = world.grid;
-        world = m.world;
-        paused = m.paused;
-        lastFrame = performance.now();
-        display();
+      try {
+        if (m.kind === "start" && room && engine) begin(m.config);
+        if (m.kind === "frames") receiveFrames(m);
+        if (m.kind === "pause" && world) {
+          paused = m.paused;
+          lastFrame = performance.now();
+          display();
+        }
+      } catch (e) {
+        gameError(e);
       }
       if (m.kind === "menu") {
         world = null;
@@ -267,7 +291,8 @@ $("copy").onclick = async () => {
     statusText("Room code • " + room);
   }
 };
-$("ready").onclick = () => {
+$("ready").onclick = async () => {
+  if (!(await prepare()) || !localSeat()) return;
   if (hosting) {
     localSeat().ready = !localSeat().ready;
     sync();
@@ -280,26 +305,31 @@ for (const m of ["Classic", "Rogue"])
     roster.forEach((p) => (p.ready = false));
     sync();
   };
-$("start").onclick = () => {
-  if ($("start").disabled || world) return;
-  newGame(room ? roster : [{ id: 0, name: nick() }], mode);
-  display();
-  broadcast();
+$("difficulty").onchange = () => {
+  roster.forEach((p) => (p.ready = false));
+  sync();
 };
-function broadcast() {
-  if (!hosting || !world) return;
-  // Reliable, ordered channels let us send terrain only when it changes.
-  const key = world.grid.join("");
-  const { grid, ...dynamic } = world;
-  for (const c of links.values()) {
-    if ((c.dataChannel?.bufferedAmount || 0) >= 48000) continue;
-    send(c, {
-      kind: "state",
-      world: c.gridKey === key ? dynamic : world,
-      paused,
-    });
-    c.gridKey = key;
+async function launch(saved = false) {
+  if ($("start").disabled || world || !(await prepare()) || $("start").disabled)
+    return;
+  const config = {
+    mode,
+    seed: crypto.getRandomValues(new Uint32Array(1))[0],
+    seats: room ? roster.map((p) => p.id) : [0],
+    level: $("difficulty").selectedIndex,
+    save: saved ? readSave() : null,
+  };
+  try {
+    begin(config);
+    party({ kind: "start", config });
+  } catch (e) {
+    gameError(e);
   }
+}
+$("start").onclick = () => launch();
+$("load").onclick = () => launch(true);
+function broadcast() {
+  if (hosting) party({ kind: "pause", paused });
 }
 function back() {
   if (!hosting) return reset();
@@ -308,7 +338,6 @@ function back() {
   closePopup();
   roster.forEach((p) => (p.ready = false));
   for (const c of links.values()) {
-    c.gridKey = null;
     send(c, { kind: "menu" });
   }
   sync();
@@ -327,11 +356,12 @@ function popup(title, body, options) {
   p.textContent = body;
   a.replaceChildren(h, p, ...options.map(([label, fn]) => button(label, fn)));
   a.hidden = false;
+  a.scrollTop = 0;
   modal = title;
   clearInput();
 }
 const helpText =
-  "Move with the stick or WASD / arrows. Drop with Space. Avoid every blast. In Rogue, dash with Alt and hold E for your ability. Clear each wave, choose a class after wave 2 and shop from wave 5. Esc opens the menu. M toggles sound.";
+  "Move with the stick or WASD / arrows. Drop with Space. Avoid every blast. In Rogue, dash with Alt and hold E for your ability. Blast north, hunt gold keys, explore both wings and gather at the exit. Choose a class after round 2. Every fifth round ends with a boss. Esc opens the menu. M toggles sound.";
 $("help").onclick = () => popup("Controls", helpText, [["Back", closePopup]]);
 $("pause").onclick = () => {
   if (!world || world.phase !== "play") return;
@@ -344,6 +374,23 @@ $("pause").onclick = () => {
   if (!hostLink) paused = true;
   popup(hostLink ? "Game continues" : "Paused", helpText, [
     ["Resume", $("pause").onclick],
+    ...(world.mode === "Rogue" ? [["My character", sheet]] : []),
+    ...(!hostLink && world.mode === "Rogue"
+      ? [
+          [
+            "Save run",
+            () => {
+              if (!saveRun()) {
+                popup("Save unavailable", "Enable storage for this site.", [
+                  ["Resume", $("pause").onclick],
+                ]);
+                return;
+              }
+              $("pause").click();
+            },
+          ],
+        ]
+      : []),
     [hosting ? "Return party to lobby" : "Leave game", back],
   ]);
   broadcast();
@@ -369,18 +416,85 @@ document.onfullscreenchange = () => {
     ? "Exit full"
     : "⛶ Fullscreen";
 };
-const audio = new Audio("audio/drop.ogg");
+const music = new Audio();
+music.loop = true;
+music.volume = 0.24;
+function soundtrack() {
+  const file = world?.mode === "Rogue" ? "iron" : "drift";
+  if (!world || muted) return music.pause();
+  if (music.dataset.file !== file) {
+    music.dataset.file = file;
+    music.src = "audio/" + file + ".ogg";
+  }
+  music.play().catch(() => {});
+}
+document.addEventListener("pointerdown", () => {
+  if (world && music.paused && !muted) soundtrack();
+});
+const clips = new Map();
+function playSound(f) {
+  const name =
+    typeof f === "string"
+      ? f
+      : { 110: "burst", 320: "drop", 1050: "pickup" }[f];
+  if (!name || muted) return;
+  if (!clips.has(name)) clips.set(name, new Audio("audio/" + name + ".ogg"));
+  const a = clips.get(name);
+  a.volume = 0.35;
+  a.currentTime = 0;
+  a.play().catch(() => {});
+}
 $("sound").onclick = () => {
   muted = !muted;
+  soundtrack();
   $("sound").textContent = muted ? "Sound off" : "Sound on";
 };
-let lastBombs = 0;
+const amounts = (obj) =>
+  Object.entries(obj)
+    .filter(([, n]) => n)
+    .map(([k, n]) => n + " " + k)
+    .join(" • ");
+function sheet() {
+  const p = world.players.find((a) => a.id === me);
+  popup(
+    p.job || "Unbound",
+    [
+      "Level " + p.level + " • XP " + world.xp + "/" + world.threshold,
+      "HP " + p.hp + " • Dash " + p.charges,
+      "Capacity " + p.cap + " • Range " + p.range,
+      amounts(world.bag),
+      ...JSON.parse(engine.inventory()).map(
+        ([group, name, value, info]) =>
+          [group, name, value].filter(Boolean).join(" • ") + "\n" + info,
+      ),
+    ]
+      .filter(Boolean)
+      .join("\n"),
+    [
+      [
+        "Back",
+        () => {
+          closePopup();
+          if (world.phase === "shop") {
+            shopKey = "";
+            display();
+          } else {
+            $("pause").click();
+          }
+        },
+      ],
+    ],
+  );
+}
+let shopKey = "";
 function display() {
   const p = world?.players.find((a) => a.id === me),
     phase = world?.phase || "menu";
   if (lastPhase !== phase) {
     closePopup();
+    shopKey = "";
     lastPhase = phase;
+    soundtrack();
     window.scrollTo(0, 0);
   }
   $("menu").hidden = $("brand").hidden = !!p;
@@ -388,60 +502,65 @@ function display() {
   $("pause").hidden = phase !== "play";
   $("touch").hidden = phase !== "play" || !p?.hp || paused;
   if (!p) return;
-  const r = world.mode === "Rogue";
+  const w = world,
+    r = w.mode === "Rogue";
+  for (const f of w.sounds) playSound(f);
+  w.sounds = [];
   $("dash").hidden = $("skill").hidden = !r;
-  $("dash").textContent = p.dash ? "Dash " + Math.ceil(p.dash) : "Dash";
+  $("dash").textContent = p.dash
+    ? "Dash " + Math.ceil(p.dash)
+    : "Dash " + (p.charges || "");
   $("skill").textContent = p.skill
     ? "Skill " + Math.ceil(p.skill)
-    : ["Burst", "Turret", "Slash", "Frost", "Heal", "Sprint"][p.job] || "Stick";
+    : {
+        Engineer: "Build",
+        Knight: "Slash",
+        Scout: "Sprint",
+        Alchemist: "Frost",
+        Warden: "Heal",
+        Demolitionist: "Burst",
+      }[p.job] || "Stick";
   $("hud").textContent =
-    (p.hp ? "♥ " + p.hp + "  •  " + p.name : "Spectating") +
-    "\n" +
+    (p.hp ? "♥ " + p.hp : "Out") +
+    " • P" +
+    (session.indexOf(me) + 1) +
+    " • " +
     (r
-      ? "Wave " + world.level + " • " + world.foes.length + " left"
-      : "Alive " + world.players.filter((q) => q.hp).length) +
-    "   +" +
-    p.cap +
-    "  R" +
-    p.range;
-  if (world.bombs.length > lastBombs && !muted) audio.play().catch(() => {});
-  lastBombs = world.bombs.length;
+      ? "Round " +
+        w.level +
+        "\n" +
+        (w.hint || "Rooms " + w.opened + "/" + w.rooms + " • Keys " + w.keys)
+      : "Classic • " + Math.ceil(w.time) + "s");
   if (hostLink && paused && modal !== "Host paused")
     popup("Host paused", "Waiting for host", [["Leave", back]]);
   if (!paused && modal === "Host paused") closePopup();
   if (phase === "end" && !modal)
-    popup(world.title, r ? "Wave " + world.level : "Old Quarry", [
+    popup(w.title, r ? "Round " + w.level : "Old Quarry", [
       [
         hostLink ? "Leave room" : hosting ? "Return to lobby" : "Main menu",
         back,
       ],
     ]);
-  if (phase === "shop" || phase === "class") {
-    const shop = phase === "shop",
-      title = p.done
-        ? "Waiting for party"
-        : shop
-          ? "Shop • " + p.coins + " coins"
-          : "Choose a class";
-    if (modal === title) return;
-    const choose = (n) => {
-      if (hostLink) send(hostLink, { kind: "choice", n });
-      else choice(me, n);
-    };
-    const opts = p.done
-      ? []
-      : (shop ? upgrades : classes).map((s, i) => [s, () => choose(i)]);
-    if (shop && !p.done) opts.push(["Ready", () => choose(-1)]);
-    popup(
-      title,
-      p.done
-        ? "Next wave starts when everyone is ready"
-        : shop
-          ? "3 coins per upgrade"
-          : "Pick your ability",
-      opts.concat([[hosting ? "End run" : "Leave", back]]),
-    );
-  }
+  if (phase !== "shop") return;
+  const key = JSON.stringify([w.stage, w.message, w.ready, w.offers, w.bag]);
+  if (key === shopKey) return;
+  shopKey = key;
+  const options = w.ready
+    ? []
+    : w.offers.map(([name, desc, cost], i) => [
+        name + "  " + amounts(cost) + "\n" + desc,
+        () => choose(i),
+      ]);
+  if (!w.ready && w.refresh && w.stage === "Shop")
+    options.push(["Reroll", () => choose(-2)]);
+  if (["Shop", "Confirm"].includes(w.stage))
+    options.push([w.ready ? "Undo ready" : "Ready", () => choose(-1)]);
+  options.push(["My character", sheet], [hosting ? "End run" : "Leave", back]);
+  popup(
+    w.ready ? "Waiting for party" : w.merchant ? "Merchant" : w.stage,
+    w.message + "\n" + amounts(w.bag),
+    options,
+  );
 }
 let keys = new Set(),
   stick = [0, 0],
@@ -524,6 +643,19 @@ function input(now) {
     has("dash", "AltLeft", "AltRight"),
     has("skill", "KeyE"),
   ];
+  const controller = navigator.getGamepads?.()[0];
+  if (controller && !modal) {
+    const pressed = (i) => +!!controller.buttons[i]?.pressed;
+    a[0] ||=
+      pressed(15) - pressed(14) ||
+      (Math.abs(controller.axes[0]) > 0.2 ? controller.axes[0] : 0);
+    a[1] ||=
+      pressed(13) - pressed(12) ||
+      (Math.abs(controller.axes[1]) > 0.2 ? controller.axes[1] : 0);
+    a[2] ||= pressed(0);
+    a[3] ||= pressed(1);
+    a[4] ||= pressed(2);
+  }
   if (hostLink) {
     if (a.join() !== lastSent || now - sentAt > 400) {
       send(hostLink, { kind: "input", keys: a });
@@ -534,29 +666,31 @@ function input(now) {
 }
 let then = performance.now(),
   acc = 0,
-  net = 0;
+  heartbeat = 0;
 function frame(now) {
-  const dt = Math.min(0.1, (now - then) / 1000);
+  const dt = Math.min(0.18, (now - then) / 1000);
   then = now;
-  if (world) {
-    input(now);
-    if (!hostLink) {
-      if (!paused) {
-        acc += dt;
-        while (acc >= 1 / 60) {
-          step(1 / 60);
-          for (const a of Object.values(controls)) a.unread = false;
-          acc -= 1 / 60;
+  try {
+    if (world) {
+      input(now);
+      if (!hostLink) {
+        if (!paused && world.phase !== "end") {
+          acc += dt;
+          const n = Math.floor(acc * 30);
+          if (n) {
+            acc -= n / 30;
+            tickHost(n);
+          }
+        } else if (hosting && now - heartbeat > 1200) {
+          heartbeat = now;
+          broadcast();
         }
-      }
-      if ((net += dt) >= 0.05) {
-        net = 0;
-        broadcast();
-      }
-      display();
-    } else if (now - lastFrame > 15000) reset("Host stopped responding");
+      } else if (now - lastFrame > 30000) reset("Host stopped responding");
+    }
+    render(now);
+  } catch (e) {
+    gameError(e);
   }
-  render(now);
   requestAnimationFrame(frame);
 }
 menu();

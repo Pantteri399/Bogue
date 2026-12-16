@@ -715,7 +715,7 @@ def robot(s, x, y, i, k, stride=0, facing=0, dance=False, build=None):
         rect(dark, a - 1, -26, 3, 10)
         circle(dark, a, -26, 4)
         circle("white" if math.sin(t * 7) > 0 else col, a, -26, 2)
-    r = [4, 7, 3, 5][i]
+    r = [4, 7, 3, 5][i % 4]
     rect(dark, -23, -21, 46, 29, r)
     rect(col, -21, -19, 42, 25, r)
     rect("#ede3c5", -16, -19, 32, 1)

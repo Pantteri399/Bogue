@@ -324,7 +324,7 @@ class Ascent(Build):
         self.hint_time = 0
         g.players = g.players[: len(g.seats)]
         for i, p in enumerate(g.players):
-            p.pos = complex([10, 8, 12, 6][i], self.map.height - 3)
+            p.pos = complex((10, 8, 12, 6, 14)[i % 5], self.map.height - 3 - i // 5)
             b = p.build = self.builds[i]
             b.apply(p)
             p.dash_charges = p.dash_max

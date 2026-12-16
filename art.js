@@ -116,131 +116,54 @@ function render(t) {
       );
     return;
   }
-  const w = world,
-    mine = w.players.find((p) => p.id === me),
-    p = mine?.hp ? mine : w.players.find((p) => p.hp) || mine;
-  if (!p) return;
-  const size =
-    room || w.mode === "Rogue"
-      ? Math.max(28, Math.min(innerWidth, innerHeight) / 10)
-      : Math.min(innerWidth / w.width, innerHeight / (w.height + 2));
-  W = round((innerWidth * 20) / size);
-  H = round((innerHeight * 20) / size);
-  if (canvas.width !== W || canvas.height !== H) {
-    canvas.width = W;
-    canvas.height = H;
+  if (world.phase === "shop" || !dirty) return;
+  dirty = false;
+  const pixels = engine.paint();
+  const view = pixels.getBuffer("u8clamped");
+  try {
+    screenContext.putImageData(new ImageData(view.data, 1280, 720), 0, 0);
+  } finally {
+    view.release();
+    pixels.destroy();
   }
-  // Keep the playable edge clear of the HUD and both thumbs.
-  function cam(v, n, s, before, after) {
-    const target = v * 20 + 10 - s / 2;
-    const min = -before,
-      max = n * 20 + after - s;
-    if (max < min) return (max + min) / 2;
-    return Math.max(min, Math.min(max, target));
+  // Preserve the original artwork's aspect ratio. Reserve the sides for thumbs.
+  const phone = matchMedia("(pointer: coarse)").matches || innerWidth < 900;
+  const full = !phone && !room;
+  const player = world.players.find((p) => p.id === me);
+  let x = full ? 0 : 24,
+    y = 0,
+    w = full ? 1280 : 892,
+    h = full ? 720 : 698;
+  if (room && world.mode === "Classic" && player) {
+    w = 588;
+    h = 420;
+    x = Math.max(29, Math.min(911 - w, 29 + (player.x + 0.5) * 42 - w / 2));
+    y = Math.max(62, Math.min(692 - h, 62 + (player.y + 0.5) * 42 - h / 2));
   }
-  const scale = H / innerHeight;
-  const follow = room || w.mode === "Rogue";
-  const margin = follow ? Math.min(W * 0.18, 80 * scale) : 0;
-  const left = cam(p.x, w.width, W, margin, margin);
-  const top = cam(
-    p.y,
-    w.height,
-    H,
-    Math.min(H * 0.18, 58 * scale),
-    Math.min(H * 0.36, 150 * scale),
+  const width = innerWidth,
+    height = innerHeight;
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+  const header = phone ? 54 : 62;
+  const footer = phone && height > width ? 165 : 0;
+  const scale = Math.min(width / w, (height - header - footer) / h);
+  box(0, 0, width, height, "#151326");
+  ctx.drawImage(
+    screenCanvas,
+    x,
+    y,
+    w,
+    h,
+    (width - w * scale) / 2,
+    header + (height - header - footer - h * scale) / 2,
+    w * scale,
+    h * scale,
   );
-  box(0, 0, W, H, "#151326");
-  ctx.save();
-  ctx.translate(-round(left), -round(top));
-  for (let i = 0; i < w.height; i++)
-    for (let j = 0; j < w.width; j++) {
-      let x = j * 20,
-        y = i * 20,
-        k = w.grid[i][j];
-      if (x < left - 20 || x > left + W || y < top - 20 || y > top + H)
-        continue;
-      box(x, y, 20, 20, (i + j) % 2 ? "#3b3551" : "#403a59");
-      box(x + 3, y + 4, 2, 1, "#514866");
-      if (k === "#") {
-        box(x, y, 20, 20, ink);
-        box(x + 1, y + 1, 18, 17, "#4e4b71");
-        box(x + 1, y, 18, 14, "#79789b");
-        box(x + 2, y, 16, 2, "#a5a3bc");
-        box(x + 4, y + 5, 3, 2, "#8686ab");
-      } else if (k === "+") {
-        box(x + 1, y + 1, 18, 18, "#673546");
-        box(x + 2, y + 2, 16, 14, "#da8850");
-        box(x + 4, y + 4, 12, 10, "#954c3b");
-        for (let n = 0; n < 12; n++)
-          box(x + 3 + n, y + 13 - n, 3, 2, "#f4af62");
-        box(x + 2, y + 2, 16, 1, "#ffd680");
-      }
-    }
-  ctx.textAlign = "center";
-  ctx.font = "bold 8px monospace";
-  for (const a of w.items) {
-    box(a.x * 20 + 4, a.y * 20 + 4, 13, 13, "#ffcc61");
-    ctx.fillStyle = ink;
-    ctx.fillText(a.type, a.x * 20 + 10, a.y * 20 + 13);
-  }
-  for (const a of w.bombs) {
-    let x = a.x * 20,
-      y = a.y * 20;
-    box(x + 3, y + 5, 14, 12, ink);
-    box(x + 5, y + 3, 10, 16, a.t < 0.7 && round(t / 90) % 2 ? "#ff5367" : ink);
-    box(x + 6, y + 6, 3, 3, "white");
-    box(x + 10, y, 3, 4, "#ffaf3e");
-  }
-  for (const a of w.fire) {
-    box(a.x * 20, a.y * 20, 20, 20, "#ff6231");
-    box(a.x * 20 + 3, a.y * 20 + 3, 14, 14, "#ffed76");
-  }
-  for (const a of w.towers) {
-    box(a.x * 20 + 3, a.y * 20 + 2, 14, 16, ink);
-    box(a.x * 20 + 6, a.y * 20 + 5, 8, 5, "#72deee");
-  }
-  for (const a of w.foes) {
-    let x = a.x * 20 + 10,
-      y = a.y * 20 + 11,
-      s = a.king ? 13 : 8;
-    box(x - s, y - 5, s * 2, 12, ink);
-    box(x - s + 1, y - 6, s * 2 - 2, 11, a.slow > 0 ? "#84dafa" : "#ed657c");
-    for (let i of [-4, 2]) box(x + i, y - 3, 2, 4, ink);
-    box(x - s, y - 9, (s * 2 * a.hp) / a.max, 2, "#ffdc62");
-    if (a.king)
-      for (let i = -1; i <= 1; i++) box(x + i * 5 - 1, y - 15, 3, 5, "gold");
-  }
-  for (const a of w.players)
-    if (a.hp) {
-      const x = round(a.x * 20 + 10),
-        y = round(a.y * 20 + 10);
-      if (!a.shield || round(t / 100) % 2) robot(x, y, colors[a.id], t);
-      if (room) {
-        ctx.font = "bold 7px monospace";
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = ink;
-        const name = a.id === me ? "▼ YOU" : a.name;
-        ctx.strokeText(name, x, y - 13);
-        ctx.fillStyle = colors[a.id];
-        ctx.fillText(name, x, y - 13);
-      }
-    }
-  for (const a of w.effects) {
-    ctx.beginPath();
-    ctx.arc(a.x * 20 + 10, a.y * 20 + 10, a.r * 20, 0, 7);
-    ctx.strokeStyle = "#89ffdf";
-    ctx.stroke();
-  }
-  ctx.restore();
-
-  if (room || w.mode === "Rogue") {
-    // Small radar above the action controls, including enemies beyond the camera.
-    const x = W - w.width * 2 - 6,
-      y = round((60 * H) / innerHeight);
-    box(x - 2, y - 2, w.width * 2 + 4, w.height * 2 + 4, "#161126b0");
-    for (const f of w.foes) box(x + f.x * 2, y + f.y * 2, 2, 2, "#ff8480");
-    for (const q of w.players)
-      if (q.hp) box(x + q.x * 2, y + q.y * 2, 3, 3, colors[q.id]);
-    box(x + p.x * 2, y + p.y * 2, 2, 2, "white");
-  }
 }
+const screenCanvas = document.createElement("canvas");
+screenCanvas.width = 1280;
+screenCanvas.height = 720;
+const screenContext = screenCanvas.getContext("2d");
+window.addEventListener("resize", () => (dirty = true));

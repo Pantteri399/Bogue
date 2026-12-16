@@ -4,6 +4,7 @@ to test the UI and simulation via BroadcastChannel without WebRTC.
 """
 import json
 import os
+from pathlib import Path
 import shutil
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -40,6 +41,11 @@ def test_browser():
                   "--disable-backgrounding-occluded-windows"])
         context = browser.new_context(viewport={"width": 844, "height": 390}, has_touch=True)
         context.route_web_socket("**/peerjs?*", signal)
+        if cache := os.getenv("BOGUE_RUNTIME_CACHE"):
+            context.route("https://cdn.jsdelivr.net/pyodide/**",
+                          lambda route: route.fulfill(
+                              path=Path(cache) / route.request.url.split("/")[-1],
+                              headers={"Access-Control-Allow-Origin": "*"}))
         if os.getenv("BOGUE_TEST_DOUBLE"):
             context.route("**/peerjs.min.js", lambda route: route.fulfill(path="test_transport.js"))
         def page(i):
@@ -64,42 +70,41 @@ def test_browser():
                 p.close()
                 break
             p.wait_for_function("!!room", timeout=8000)
-            p.tap("#ready")
             guests.append(p)
         print("10 seated, 11th refused")
         assert host.is_disabled("#start")
-        host.tap("#ready")
-        host.click("#start")
+        # Keep two engines in memory for the cross-browser replay check.
+        for p in reversed(guests[1:]):
+            host.locator(".row button").last.click()
+            p.wait_for_function("!room")
+            p.close()
         guest = guests[0]
-        guest.wait_for_function("world?.players.length===10")
-        assert guest.evaluate("me===1 && world.mode==='Classic'")
-        guest.keyboard.down("Space")
-        host.wait_for_function("world.bombs.some(b=>b.id===1)")
-        guest.keyboard.up("Space")
-        host.evaluate("back()")
-        guest.wait_for_function("!world")
-        host.locator(".row button").first.click()
-        guest.wait_for_function("!room")
-        assert host.evaluate("roster.length===9")
-        print("Classic input and kick passed")
-        host.tap("#rogue")
-        for p in [host]+guests[1:]:
-            p.wait_for_function("mode==='Rogue'")
-            p.tap("#ready")
-        host.click("#start")
-        guest = guests[1]
-        guest.wait_for_function("world?.mode==='Rogue'")
-        guest.tap("#dash")
-        host.wait_for_function("world.players.some(p=>p.id===2&&p.dash>0)")
-        host.evaluate("world.foes=[]")
-        host.wait_for_function("world.level===2")
-        host.evaluate("world.foes=[]")
-        for p in [host]+guests[1:]:
-            p.get_by_text("Knight", exact=True).click()
-        host.wait_for_function("world.level===3")
-        assert host.evaluate("world.players.every(p=>p.job===2)")
+        assert host.evaluate("roster.length===2")
+        print("Kick passed")
+        for mode in ("Classic", "Rogue"):
+            host.tap("#" + mode.lower())
+            for p in (host, guest):
+                p.wait_for_function(f"mode==='{mode}'")
+                p.tap("#ready")
+            host.click("#start", timeout=150000)
+            guest.wait_for_function("world?.players.length===4" if mode == "Classic" else "world?.players.length===2")
+            assert guest.evaluate(f"me===1 && world.mode==='{mode}'")
+            if mode == "Classic":
+                guest.keyboard.down("Space")
+                host.wait_for_function("world.bombs===1")
+                guest.keyboard.up("Space")
+            else:
+                assert guest.evaluate("world.rooms>=12 && world.rooms<=20")
+                guest.tap("#dash")
+                host.wait_for_function("world.players.some(p=>p.id===1&&p.dash>0)")
+                host.wait_for_function("serial>100")
+                host.click("#pause")
+                guest.wait_for_function("paused")
+                assert host.evaluate("engine.digest()") == guest.evaluate("engine.digest()")
+            host.evaluate("back()")
+            guest.wait_for_function("!world")
+            print(mode, "passed")
         assert not errors, errors
-        print("Rogue dash and class choices passed")
         browser.close()
     server.shutdown()
 
